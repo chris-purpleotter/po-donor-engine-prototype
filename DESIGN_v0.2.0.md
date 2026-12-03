@@ -444,6 +444,19 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.12.0 (additive): the monthly-donor cohort wedge.** New certified `pocore__cohort_month__age`: one row per
+start month x month of life for monthly donors (the `first_recurring` rows of `pocore__cohort__age`, with cohorts by
+the calendar month of the first recurring payment instead of the fiscal year). Finished months only, so pivoting
+`age_months` across and `cohort_month` down gives the triangle. Built from the same person x month rows
+(`pocore_cohort__person__sustainer_age`), and tested to add up to the yearly table for every fiscal year x age. Whole
+cohorts only (monthly cohorts by channel are too small). "Giving" is a payment that calendar month: there is no
+schedule data, so quarterly or annual monthly-donors show gaps. Supporter Insights 0.8.0 shows it on Year by year.
+Same period on `pocore__year`: `same_period_end_date` (as_of moved into each fiscal year; Feb 29 -> Feb 28),
+`same_period_revenue` / `same_period_donors` (start of the year to that date) and `last_year_same_period_*`. A year in
+progress is compared with these, never with last year's whole total (11 months vs 12, and the biggest month
+missing). Built on `pocore_movement__person__year` (`amount_given_same_period`, `gave_same_period`). The bridge is
+not redone on matched periods: a donor who gave last December and again this March would count as "came back".
+
 **v0.11.0 (breaking for Supporter Insights only): consumers read certified (§5.5).**
 - Removed `pocore_export__insights_group_year` and `_group_cohort` (v0.10.0): report-shaped side tables
   that re-implemented `pocore__year` and read internal tables. Superseded by:

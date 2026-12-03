@@ -12,6 +12,10 @@
 
   Individuals only (consistent with groups). Deceased donors ARE included: they gave
   in those years, and dropping them would rewrite history.
+
+  Same period (v0.12.0): amount_given_same_period / gave_same_period cover only gifts up to the
+  as_of date's point in that fiscal year (e.g. Jan 1 - Nov 30 in every year when as_of is Nov 30),
+  so a year in progress can be compared with the same stretch of earlier years.
 #}
 
 
@@ -33,15 +37,32 @@ gifts as (
 
 ),
 
+-- same_period_end_date: as_of moved into the gift's fiscal year (as_of itself in the current year;
+-- a Feb 29 as_of becomes Feb 28 in other years). Gifts on or before it are "the same period".
+dated_gifts as (
+
+    select
+        gifts.*,
+        {{ pocore_helpers__fiscal_year('gifts.gift_date') }}      as giving_year,
+        cast({{ dbt.dateadd('year',
+                 '(' ~ pocore_helpers__fiscal_year('gifts.gift_date') ~ ' - ' ~ pocore_helpers__fiscal_year(pocore_client_config__as_of_date()) ~ ')',
+                 pocore_client_config__as_of_date()) }} as date)  as same_period_end_date
+    from gifts
+
+),
+
 donor_years as (
 
     select
         person_id,
-        {{ pocore_helpers__fiscal_year('gift_date') }}            as giving_year,
-        count(case when not is_refund then 1 end)      as gifts,
-        sum(amount)                                    as amount_given
-    from gifts
-    group by 1, 2
+        giving_year,
+        count(case when not is_refund then 1 end)                                   as gifts,
+        sum(amount)                                                                 as amount_given,
+        -- v0.12.0: the same giving up to the same point of the year as as_of
+        coalesce(sum(case when gift_date <= same_period_end_date then amount end), 0) as amount_given_same_period,
+        count(case when not is_refund and gift_date <= same_period_end_date then 1 end) > 0 as gave_same_period
+    from dated_gifts
+    group by person_id, giving_year
     -- a year counts as "gave" only with at least one real (non-refund) gift
     having count(case when not is_refund then 1 end) > 0
 
@@ -65,6 +86,8 @@ select
     min(giving_year) over (partition by person_id)                   as cohort_year,
     gifts,
     amount_given,
+    amount_given_same_period,
+    gave_same_period,
     prev_year                                                       as previous_giving_year,
     case
         when prev_year is null or giving_year - prev_year >= 5            then 'New'

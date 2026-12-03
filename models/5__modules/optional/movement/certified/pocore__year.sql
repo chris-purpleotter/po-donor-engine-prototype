@@ -19,6 +19,12 @@
     revenue_lost       last year's giving from donors who didn't give this year
     dollar_retention   revenue_retained / last_year_revenue: of every $1 last year's donors gave,
                        how much the same people gave this year. New and reactivated donors excluded.
+  Same period (v0.12.0), for comparing a year in progress fairly:
+    same_period_end_date   the as_of date moved into this fiscal year (as_of itself for the current year)
+    same_period_revenue / same_period_donors   giving / donors from the start of the year to that date
+    last_year_same_period_revenue / _donors     the same for the year before
+    In the current year same_period_revenue = revenue: compare it with last_year_same_period_revenue,
+    not last_year_revenue (a whole year).
   Flags:
     is_partial_year   the current fiscal year (year to date)
     has_full_history  5+ years of data before it, so New/Reactivated are reliable
@@ -38,6 +44,8 @@ person_years as (
         cohort_year,
         gifts,
         amount_given,
+        amount_given_same_period,
+        gave_same_period,
         previous_giving_year,
         donor_status,
         years_lapsed_before_reactivation
@@ -79,7 +87,9 @@ status_counts as (
         sum(amount_given)                                                          as revenue,
         sum(case when donor_status = 'New' then amount_given else 0 end)           as revenue_new,
         sum(case when donor_status <> 'New' then amount_given else 0 end)          as revenue_returning,
-        sum(case when donor_status = 'Reactivated' then amount_given else 0 end)   as revenue_reactivated
+        sum(case when donor_status = 'Reactivated' then amount_given else 0 end)   as revenue_reactivated,
+        sum(amount_given_same_period)                                              as same_period_revenue,
+        count(case when gave_same_period then 1 end)                               as same_period_donors
     from person_years
     group by fiscal_year
 
@@ -145,6 +155,9 @@ assembled as (
         coalesce(retained.upgraded_donors, 0)                      as upgraded_donors,
         coalesce(retained.same_donors, 0)                          as same_donors,
         coalesce(retained.downgraded_donors, 0)                    as downgraded_donors,
+        coalesce(status_counts.same_period_revenue, 0)             as same_period_revenue,
+        coalesce(status_counts.same_period_donors, 0)              as same_period_donors,
+        cast({{ dbt.dateadd('year', '(years.fiscal_year - years.current_year)', pocore_client_config__as_of_date()) }} as date) as same_period_end_date,
         (years.fiscal_year = years.current_year)               as is_partial_year,
         (years.fiscal_year - years.first_year >= 5)            as has_full_history
     from years
@@ -169,5 +182,7 @@ select
     lag(assembled.revenue) over (order by assembled.fiscal_year)                                 as last_year_revenue,
     case when lag(assembled.revenue) over (order by assembled.fiscal_year) > 0
          then cast(assembled.revenue_retained as {{ dbt.type_float() }})
-              / lag(assembled.revenue) over (order by assembled.fiscal_year) end                 as dollar_retention
+              / lag(assembled.revenue) over (order by assembled.fiscal_year) end                 as dollar_retention,
+    lag(assembled.same_period_revenue) over (order by assembled.fiscal_year)                     as last_year_same_period_revenue,
+    lag(assembled.same_period_donors) over (order by assembled.fiscal_year)                      as last_year_same_period_donors
 from assembled

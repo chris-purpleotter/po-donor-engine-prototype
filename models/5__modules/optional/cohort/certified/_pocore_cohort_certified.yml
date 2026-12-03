@@ -88,3 +88,44 @@ models:
         description: "first_gift only: capped_value_to_date / cohort_capped_value_to_date. 1.0 = the cohort's average donor; 1.26 = worth 26% more."
       - name: cohort_capped_value_to_date
         description: "first_gift only: the whole cohort's capped value per donor at this age (the value_index denominator)."
+
+  - name: pocore__cohort_month__age
+    description: >
+      The monthly-donor cohort wedge (v0.12.0): one row per start month x month of life, for
+      monthly donors only. The first_recurring rows of pocore__cohort__age with cohorts by the
+      calendar month of the first recurring payment instead of the fiscal year. Only finished
+      months have rows, so pivot age_months across and cohort_month down to get the triangle.
+      For any fiscal year and age, the monthly cohorts add up to the yearly one (people, giving,
+      revenue). "Giving" = a recurring payment that calendar month (no schedule data: quarterly
+      or annual donors show gaps). Small cohorts swing: hide those below min_group_size.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['cohort_type', 'cohort_month', 'age_months']}
+    columns:
+      - name: cohort_type
+        description: "Always first_recurring (so filters read the same as on pocore__cohort__age)."
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['first_recurring']}
+      - name: cohort_month
+        description: "First day of the calendar month of the donor's first recurring payment."
+        data_tests: [not_null]
+      - name: cohort_year
+        description: "Fiscal year of cohort_month (as pocore__cohort__age.cohort_year): group monthly cohorts by it to get the yearly ones."
+      - name: age_months
+        description: "1 = the start month, 2 = the next month ... Only months that are over."
+        data_tests: [not_null]
+      - name: people_started
+        description: "Cohort size, repeated on every age row: don't sum over ages."
+      - name: people_observed
+        description: "Starters who have reached this month (every row is a finished month, so this equals people_started). The denominator."
+      - name: people_giving
+        description: "Observed starters who made a recurring payment this calendar month."
+      - name: survival_rate
+        description: "people_giving / people_observed. To pool cohorts: sum(people_giving) / sum(people_observed)."
+      - name: revenue
+        description: "Net recurring revenue this month from the cohort (refunds of recurring gifts subtract)."
+      - name: value_to_date
+        description: "Recurring revenue per starter through this month: the sum over months 1..age of revenue / people_observed."
+      - name: has_full_history
+        description: "The cohort's fiscal year is 5+ years after the first year of data (as pocore__cohort__age). Earlier cohorts can hold long-time donors whose real start predates the data."

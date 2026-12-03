@@ -12,7 +12,7 @@ models:
       One row per fiscal year (the whole file, individuals): the donor movement funnel.
       total_donors = new + second_year + continuing + reactivated + reactivated_second_year, and it
       balances: this year's total = last year's total - lost + new + reactivated. Retention rates
-      are vs last year, with their denominators. is_partial_year = current year to date.
+      are vs last year, with their denominators. is_partial_year = current year to date; compare it with the same_period columns (v0.12.0), not last year's whole-year numbers.
       has_full_history = false for the first 5 years of data, when New/Reactivated over-count.
     data_tests:
       - pocore_unique_combination:
@@ -50,6 +50,19 @@ models:
           people gave this year. New and reactivated donors are excluded. To pool several years, sum the
           numerator and denominator first. Ignore the current year (is_partial_year): donors who haven't
           given yet count as lost.
+      - name: same_period_end_date
+        description: "v0.12.0: the as_of date moved into this fiscal year (as_of itself for the current year; Feb 29 becomes Feb 28). The end of the same-period columns."
+      - name: same_period_revenue
+        description: "Giving from the start of this fiscal year to same_period_end_date. For the current year it equals revenue."
+      - name: same_period_donors
+        description: "Donors with a real gift from the start of this fiscal year to same_period_end_date."
+      - name: last_year_same_period_revenue
+        description: >
+          The previous year's same_period_revenue: what had come in by the same point last year. Compare a
+          year in progress with this, never with last_year_revenue (a whole year): up/down % =
+          (same_period_revenue - last_year_same_period_revenue) / last_year_same_period_revenue.
+      - name: last_year_same_period_donors
+        description: "The previous year's same_period_donors."
 
   - name: pocore__cohort__year
     description: >
