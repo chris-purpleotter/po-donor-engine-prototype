@@ -428,6 +428,15 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.10.0 (additive): year by year for a group as of a month-end.** Two export tables for Supporter
+Insights, so its "Year by year" tab can show one group at one month-end (the same choice as "What
+happened"): `pocore_export__insights_group_year` (group x month-end x fiscal year: the dollar bridge
+of `pocore__year` for exactly those people, before and after the month-end; balances the same way,
+tested) and `pocore_export__insights_group_cohort` (group x month-end x first-gift cohort x age: the
+first-gift value sums, each donor capped at their whole cohort's cap). Sums and counts only. Not
+split by channel: on the demo that is ~280k rows per report (~11 MB), so the channel comparison stays
+organisation-wide. Each needs `insights` plus `movement` / `cohort`.
+
 **v0.9.0 (breaking: cohort column renames): dollar bridge, first-gift value, glossary.**
 - `pocore__year` gains the **dollar bridge** (additive): `revenue = last_year_revenue + revenue_upgrade
   - revenue_downgrade - revenue_lost + revenue_new + revenue_reactivated` (tested every year), plus

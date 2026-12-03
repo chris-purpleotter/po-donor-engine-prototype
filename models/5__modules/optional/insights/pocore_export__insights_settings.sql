@@ -15,6 +15,7 @@
     ('revenue_cap', var('revenue_cap')),
     ('engine_version', pocore_engine_config__version()),
     ('as_of', var('as_of')),
+    ('fiscal_year_start_month', var('fiscal_year_start_month')),
 ] -%}
 
 {% for k, v in rows %}

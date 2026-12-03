@@ -22,7 +22,7 @@ models:
         data_tests: [not_null]
 
   - name: pocore_export__insights_settings
-    description: "One row per Supporter Insights setting (client_name, window_days, holdout_pct, min_group_size, engine_version, as_of)."
+    description: "One row per Supporter Insights setting (client_name, window_days, holdout_pct, min_group_size, engine_version, as_of, fiscal_year_start_month)."
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['setting']}
@@ -73,3 +73,21 @@ models:
       - pocore_unique_combination:
           arguments: {columns: ['group_id', 'month_end_date', 'months_after']}
 
+
+  - name: pocore_export__insights_group_year
+    description: >
+      One row per group x month-end x fiscal year (v0.10.0): pocore__year's dollar bridge for exactly
+      the people in the group at that month-end, before and after it. Sums and counts only; balances
+      like pocore__year (tested). Needs modules insights and movement.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['group_id', 'month_end_date', 'fiscal_year']}
+
+  - name: pocore_export__insights_group_cohort
+    description: >
+      One row per group x month-end x first-gift cohort x age (v0.10.0): pocore__cohort__age's
+      first_gift sums for exactly the people in the group at that month-end, each donor capped at
+      their whole cohort's cap_amount. Needs modules insights and cohort.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['group_id', 'month_end_date', 'cohort_year', 'age_months']}
