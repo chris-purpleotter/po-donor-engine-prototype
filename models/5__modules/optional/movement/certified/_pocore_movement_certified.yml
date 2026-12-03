@@ -26,6 +26,30 @@ models:
         description: "Second-year donors / last year's new donors."
       - name: overall_retention
         description: "(Second year + continuing + reactivated second year) / last year's total donors."
+      - name: revenue_reactivated
+        description: "This year's giving from Reactivated donors (back after a 2-4 year gap)."
+      - name: revenue_retained
+        description: "This year's giving from retained donors: gave last year and this year (Second year, Continuing, Reactivated - second year)."
+      - name: revenue_upgrade
+        description: "Retained donors who gave more than last year: the total increase. Summable."
+      - name: revenue_downgrade
+        description: "Retained donors who gave less than last year: the total decrease, as a positive number. Summable."
+      - name: revenue_lost
+        description: "Last year's giving from donors who didn't give this year (the lost_donors)."
+      - name: upgraded_donors
+        description: "Retained donors who gave more than last year. upgraded + same + downgraded = retained donors."
+      - name: same_donors
+        description: "Retained donors who gave exactly the same amount as last year."
+      - name: downgraded_donors
+        description: "Retained donors who gave less than last year."
+      - name: last_year_revenue
+        description: "Last fiscal year's revenue (null for the first year of data). The dollar_retention denominator."
+      - name: dollar_retention
+        description: >
+          revenue_retained / last_year_revenue: of every $1 last year's donors gave, how much the same
+          people gave this year. New and reactivated donors are excluded. To pool several years, sum the
+          numerator and denominator first. Ignore the current year (is_partial_year): donors who haven't
+          given yet count as lost.
 
   - name: pocore__cohort__year
     description: >

@@ -2,7 +2,7 @@
 --   1. pocore__year = sums of pocore__person__year, per fiscal year (movement module)
 --   2. pocore_foundation__gift ties exactly to the gifts input (every gift once)
 --   3. pocore__group people_in_group = membership rows at the latest month-end
---   4. pocore__cohort__age__breakdown adds up to pocore__cohort__age (cohort module)
+--   4. pocore__cohort__age__breakdown adds up to pocore__cohort__age, per cohort_type (cohort module)
 
 with year_check as (
 {%- if po_core.pocore_client_config__module_enabled('movement') %}
@@ -52,14 +52,20 @@ cohort_check as (
     select c.cohort_year, c.age_months
     from {{ ref('pocore__cohort__age') }} as c
     inner join (
-        select cohort_year, age_months,
-               sum(sustainers_started) as started, sum(sustainers_observed) as observed,
-               sum(sustainers_giving) as giving, sum(revenue) as revenue
+        select cohort_type, cohort_year, age_months,
+               sum(people_started) as started, sum(people_observed) as observed,
+               sum(coalesce(people_giving, 0)) as giving, sum(coalesce(revenue, 0)) as revenue,
+               sum(coalesce(revenue_to_date, 0)) as revenue_to_date,
+               sum(coalesce(capped_revenue_to_date, 0)) as capped_revenue_to_date,
+               sum(coalesce(people_gave_again, 0)) as gave_again
         from {{ ref('pocore__cohort__age__breakdown') }}
-        group by cohort_year, age_months
-    ) as b on b.cohort_year = c.cohort_year and b.age_months = c.age_months
-    where b.started != c.sustainers_started or b.observed != c.sustainers_observed
-       or b.giving != c.sustainers_giving or abs(b.revenue - c.revenue) > 0.001
+        group by cohort_type, cohort_year, age_months
+    ) as b on b.cohort_type = c.cohort_type and b.cohort_year = c.cohort_year and b.age_months = c.age_months
+    where b.started != c.people_started or b.observed != c.people_observed
+       or b.giving != coalesce(c.people_giving, 0) or abs(b.revenue - coalesce(c.revenue, 0)) > 0.001
+       or abs(b.revenue_to_date - coalesce(c.revenue_to_date, 0)) > 0.001
+       or abs(b.capped_revenue_to_date - coalesce(c.capped_revenue_to_date, 0)) > 0.001
+       or b.gave_again != coalesce(c.people_gave_again, 0)
 )
 {%- endif %}
 

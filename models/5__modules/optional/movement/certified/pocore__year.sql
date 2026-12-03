@@ -9,6 +9,16 @@
   Rates:
     new_donor_retention = second_year / last year's new donors
     overall_retention   = retained / last year's total donors
+
+  Dollar bridge (v0.9.0): the same movement in dollars, and it balances:
+    revenue = last_year_revenue + revenue_upgrade - revenue_downgrade - revenue_lost
+              + revenue_new + revenue_reactivated
+    revenue_retained   this year's giving from retained donors (gave last year too)
+    revenue_upgrade / revenue_downgrade   how much more / less retained donors gave than last year
+                       (upgraded / same / downgraded_donors count them; they add up to retained)
+    revenue_lost       last year's giving from donors who didn't give this year
+    dollar_retention   revenue_retained / last_year_revenue: of every $1 last year's donors gave,
+                       how much the same people gave this year. New and reactivated donors excluded.
   Flags:
     is_partial_year   the current fiscal year (year to date)
     has_full_history  5+ years of data before it, so New/Reactivated are reliable
@@ -68,16 +78,42 @@ status_counts as (
         count(case when donor_status = 'Reactivated - second year' then 1 end)     as reactivated_second_year_donors,
         sum(amount_given)                                                          as revenue,
         sum(case when donor_status = 'New' then amount_given else 0 end)           as revenue_new,
-        sum(case when donor_status <> 'New' then amount_given else 0 end)          as revenue_returning
+        sum(case when donor_status <> 'New' then amount_given else 0 end)          as revenue_returning,
+        sum(case when donor_status = 'Reactivated' then amount_given else 0 end)   as revenue_reactivated
     from person_years
     group by fiscal_year
+
+),
+
+-- Retained = gave last year and this year (Second year, Continuing, Reactivated - second year):
+-- compare each retained donor's giving with their own giving last year.
+retained as (
+
+    select
+        this_year.fiscal_year,
+        sum(this_year.amount_given)                                                         as revenue_retained,
+        sum(case when this_year.amount_given > last_year.amount_given
+                 then this_year.amount_given - last_year.amount_given else 0 end)           as revenue_upgrade,
+        sum(case when this_year.amount_given < last_year.amount_given
+                 then last_year.amount_given - this_year.amount_given else 0 end)           as revenue_downgrade,
+        count(case when this_year.amount_given > last_year.amount_given then 1 end)         as upgraded_donors,
+        count(case when this_year.amount_given = last_year.amount_given then 1 end)         as same_donors,
+        count(case when this_year.amount_given < last_year.amount_given then 1 end)         as downgraded_donors
+    from person_years as this_year
+    inner join person_years as last_year
+        on  last_year.person_id   = this_year.person_id
+        and last_year.fiscal_year = this_year.fiscal_year - 1
+    group by this_year.fiscal_year
 
 ),
 
 -- Lost = gave last year, not this year (counted in this year).
 lost as (
 
-    select last_year.fiscal_year + 1 as fiscal_year, count(*) as lost_donors
+    select
+        last_year.fiscal_year + 1           as fiscal_year,
+        count(*)                            as lost_donors,
+        sum(last_year.amount_given)         as revenue_lost
     from person_years as last_year
     left join person_years as this_year
         on  this_year.person_id    = last_year.person_id
@@ -101,10 +137,19 @@ assembled as (
         coalesce(status_counts.revenue, 0)                         as revenue,
         coalesce(status_counts.revenue_new, 0)                     as revenue_new,
         coalesce(status_counts.revenue_returning, 0)               as revenue_returning,
+        coalesce(status_counts.revenue_reactivated, 0)             as revenue_reactivated,
+        coalesce(retained.revenue_retained, 0)                     as revenue_retained,
+        coalesce(retained.revenue_upgrade, 0)                      as revenue_upgrade,
+        coalesce(retained.revenue_downgrade, 0)                    as revenue_downgrade,
+        coalesce(lost.revenue_lost, 0)                             as revenue_lost,
+        coalesce(retained.upgraded_donors, 0)                      as upgraded_donors,
+        coalesce(retained.same_donors, 0)                          as same_donors,
+        coalesce(retained.downgraded_donors, 0)                    as downgraded_donors,
         (years.fiscal_year = years.current_year)               as is_partial_year,
         (years.fiscal_year - years.first_year >= 5)            as has_full_history
     from years
     left join status_counts on status_counts.fiscal_year = years.fiscal_year
+    left join retained      on retained.fiscal_year = years.fiscal_year
     left join lost          on lost.fiscal_year = years.fiscal_year
 
 )
@@ -120,5 +165,9 @@ select
               / lag(assembled.new_donors) over (order by assembled.fiscal_year) end              as new_donor_retention,
     case when lag(assembled.total_donors) over (order by assembled.fiscal_year) > 0
          then cast(assembled.second_year_donors + assembled.continuing_donors + assembled.reactivated_second_year_donors as {{ dbt.type_float() }})
-              / lag(assembled.total_donors) over (order by assembled.fiscal_year) end            as overall_retention
+              / lag(assembled.total_donors) over (order by assembled.fiscal_year) end            as overall_retention,
+    lag(assembled.revenue) over (order by assembled.fiscal_year)                                 as last_year_revenue,
+    case when lag(assembled.revenue) over (order by assembled.fiscal_year) > 0
+         then cast(assembled.revenue_retained as {{ dbt.type_float() }})
+              / lag(assembled.revenue) over (order by assembled.fiscal_year) end                 as dollar_retention
 from assembled

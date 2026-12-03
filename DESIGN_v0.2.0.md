@@ -428,6 +428,44 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.9.0 (breaking: cohort column renames): dollar bridge, first-gift value, glossary.**
+- `pocore__year` gains the **dollar bridge** (additive): `revenue = last_year_revenue + revenue_upgrade
+  - revenue_downgrade - revenue_lost + revenue_new + revenue_reactivated` (tested every year), plus
+  `revenue_retained`, `upgraded_donors` / `same_donors` / `downgraded_donors` and `dollar_retention`
+  (retained revenue / last year's revenue; new and reactivated excluded, as the Fundraising
+  Effectiveness Project does).
+- `pocore__cohort__age` (+ `__breakdown`) now holds **two cohort types**: `first_recurring` (as before)
+  and `first_gift` (all donors by the fiscal year of their first gift, at `module__cohort.value_horizons_months`,
+  default 3, 6, 12, 24, 36): value to date uncapped and capped, `second_gift_rate`, `return_per_dollar`,
+  and on the breakdown `value_index` (capped value / the whole cohort's). Always filter to one
+  `cohort_type`. Columns that don't apply to a type are null. Shared SQL: `pocore_sql__cohort_age`.
+- **The cap** (first_gift only): each donor's giving to date capped at the 95th percentile of the
+  cohort year x age, over the whole cohort (channels share it), nearest rank (portable window
+  functions). Fixed at 95 for every client so values compare across clients. It is a descriptive cap:
+  the experiment cap (`revenue_cap`, fixed dollars, set before launch) is unchanged.
+- **Breaking renames** on both cohort tables: `sustainers_started/_observed/_giving` →
+  `people_started/_observed/_giving`, `ltv_to_date` → `value_to_date`, `paid_sustainers_*` →
+  `paid_people_*`, `cost_per_new_sustainer` → `cost_per_new_person`, `paid_ltv_to_date` →
+  `paid_value_to_date`, `ltv_to_cpa` → `return_per_dollar`. Monthly-donor numbers are unchanged.
+  New on both types: `has_full_history` (cohort 5+ years after the first year of data, as `pocore__year`).
+- Reference for the value measures: the PO Benchmarks 2026 report (Public Outreach), Appendix A and p. 29.
+
+**Glossary (v0.9.0): one word per idea.** Kept apart because they combine:
+- **Type of giving** (a person in a period): `donor` = any eligible gift; `sustainer` = at least one
+  recurring payment; `one_time_donor` = gave, no recurring payments. Sustainers + one-time donors =
+  donors. Gifts are `recurring` / `one_time` (the contract's `gift_type`). Labels may say "monthly
+  donors"; columns say `sustainer` (it also covers quarterly and annual plans). Not built yet: a
+  `giving_type` column on foundation person tables, when the first table needs the split.
+- **Status** (this period vs earlier): New / Second year / Continuing / Reactivated / Reactivated -
+  second year / Lost, always for a **scope**: donor status exists (movement); sustainer status ("new
+  sustainer", including people converted from one-time giving) is not built yet.
+- **Cohort type** (what puts someone in a cohort): `first_gift`, `first_recurring`.
+- **Revenue scope**, stated in every revenue column's description: all eligible giving, recurring
+  payments only, or one-time only. `revenue_from_sustainers` (by person) is not `recurring_revenue` (by gift).
+- **Splits go in rows** on module tables (`breakdown_by` / `breakdown_value`), as columns on foundation tables.
+- Known exception: the `started_monthly` measure (v0.3.5) keeps its name until a breaking release
+  (the Supporter Insights report reads it).
+
 **v0.8.1:** `pocore_export__insights_tenure` gains `months_from` / `months_to` (each band in months
 before the row's month-end), and its labels say "before" ("that month", "1-2 years before"), so the
 report can show real months ("Joined Feb-Mar 2025") and no label reads as "now". Additive.

@@ -30,7 +30,9 @@
               joined that month, 1, 2, 3, 4-5, 6-11 months, 1-2 years, 2+ years before)
     movement  enabled
     cohort    enabled; survival_months [2, 6, 12, 24] ("still giving in month N");
-              ltv_horizons_months [12, 24, 60] (cumulative revenue per starter through month N)
+              ltv_horizons_months [12, 24, 60] (cumulative revenue per starter through month N);
+              value_horizons_months [3, 6, 12, 24, 36] (first-gift cohorts: the ages, in months
+              since the first gift, that get a row: value, capped value, second gift, return per $1)
     insights  enabled; client_name (default: the client's project name); window_days 180
               (30/90/180/365: the cube's window); holdout_pct 15; min_group_size 5 (smaller
               groups hidden); dimensions (the "Build a group" dropdowns)
@@ -59,6 +61,7 @@
             'enabled': true,
             'survival_months': [2, 6, 12, 24],
             'ltv_horizons_months': [12, 24, 60],
+            'value_horizons_months': [3, 6, 12, 24, 36],
         },
         'insights': {
             'enabled': true,

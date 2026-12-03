@@ -17,3 +17,29 @@ models:
         data_tests: [not_null]
       - name: is_observed
         data_tests: [not_null]
+
+  - name: pocore_cohort__person__first_gift_age
+    description: >
+      One row per donor x age (module__cohort.value_horizons_months, months since the first gift):
+      given_to_date (net eligible giving in [first gift date, first gift date + age), uncapped),
+      gave_again (another qualifying gift in that window), is_observed (the whole window has
+      happened). Every donor has a row for every age.
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns: ['person_id', 'age_months']
+    columns:
+      - name: given_to_date
+        data_tests: [not_null]
+      - name: is_observed
+        data_tests: [not_null]
+
+  - name: pocore_cohort__first_gift__age
+    description: >
+      One row per first-gift cohort x breakdown x age. Internal: whole-cohort rows (breakdown_by =
+      'all') and channel rows; the certified pocore__cohort__age and __age__breakdown each select one
+      kind. Holds the 95th-percentile cap (whole cohort, shared by channels) and the value index.
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns: ['cohort_year', 'breakdown_by', 'breakdown_value', 'age_months']
