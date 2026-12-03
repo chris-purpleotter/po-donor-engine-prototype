@@ -20,13 +20,24 @@
   gave_count_<N>d / retained_count_<N>d are the numerators behind the rates, so a BI tool can
   pool rates correctly over any set of months: sum(gave_count_90d) / sum(people_in_group)
   (filter is_complete_90d first). Never average the rate columns.
+
+  LONG RUN (v0.11.0): gave_count_730d / _1095d, gave_rate_*, revenue_per_person_uncapped_* and
+  is_complete_*: of the people in the group at the month-end, how many gave within 2 and 3 years,
+  and what they gave per person (actual dollars). From pocore_foundation__person__month_end's long-run
+  columns; not test windows. e.g. the group at each fiscal year-end, followed for 1-3 years:
+  gave_count_365d / _730d / _1095d over people_in_group, where is_fiscal_year_end.
 #}
 
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
 {%- set measure_ids = pocore_engine_config__measure_ids() -%}
+{%- set long_windows = pocore_engine_config__long_windows() -%}
 
 with
+
+pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+
+pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
 pocore_group__baselines__month as (select * from {{ ref('pocore_group__baselines__month') }}),
 
@@ -61,6 +72,25 @@ outcomes as (
     from pocore_group__baselines__month
     group by group_id, group_label, group_source, parent_group_id, split_by, split_value,
              group_set_id, anchor_date
+
+),
+
+-- long-run outcomes of the group's people (not test windows, so not in the baselines)
+long_run as (
+
+    select
+        pocore_group__membership__month.group_id,
+        pocore_group__membership__month.month_end_date                                            as snapshot_date
+        {%- for w in long_windows %},
+        sum(pocore_foundation__person__month_end.gave_{{ w }}d)                                    as gave_count_{{ w }}d,
+        sum(pocore_foundation__person__month_end.revenue_uncapped_{{ w }}d)                        as revenue_uncapped_{{ w }}d,
+        max(case when pocore_foundation__person__month_end.is_complete_{{ w }}d then 1 else 0 end) = 1 as is_complete_{{ w }}d
+        {%- endfor %}
+    from pocore_group__membership__month
+    inner join pocore_foundation__person__month_end
+        on  pocore_foundation__person__month_end.person_id      = pocore_group__membership__month.person_id
+        and pocore_foundation__person__month_end.month_end_date = pocore_group__membership__month.month_end_date
+    group by pocore_group__membership__month.group_id, pocore_group__membership__month.month_end_date
 
 ),
 
@@ -103,6 +133,10 @@ select
     with_primary.group_set_id,
     with_primary.snapshot_date                                                                   as month_end_date,
     with_primary.people_in_group,
+    -- the last month-end of a fiscal year (the next day is in the next fiscal year): where to start
+    -- "follow the group for 1-3 years" so each year after is a whole fiscal year
+    ({{ pocore_helpers__fiscal_year('with_primary.snapshot_date') }}
+        <> {{ pocore_helpers__fiscal_year("cast(" ~ dbt.dateadd('day', 1, 'with_primary.snapshot_date') ~ " as date)") }}) as is_fiscal_year_end,
     pocore_group__flows__month.donors_entering                                                                 as people_entering,
     pocore_group__flows__month.donors_leaving                                                                  as people_leaving,
     with_primary.primary_kpi,
@@ -139,7 +173,18 @@ select
     with_primary.revenue_per_person_uncapped_{{ w }}d,
     with_primary.is_complete_{{ w }}d
     {%- endfor %}
+    {%- for w in long_windows %},
+    cast(long_run.gave_count_{{ w }}d as {{ dbt.type_int() }})                                    as gave_count_{{ w }}d,
+    case when with_primary.people_in_group > 0
+         then cast(long_run.gave_count_{{ w }}d as {{ dbt.type_float() }}) / with_primary.people_in_group end as gave_rate_{{ w }}d,
+    case when with_primary.people_in_group > 0
+         then cast(long_run.revenue_uncapped_{{ w }}d as {{ dbt.type_float() }}) / with_primary.people_in_group end as revenue_per_person_uncapped_{{ w }}d,
+    long_run.is_complete_{{ w }}d
+    {%- endfor %}
 from with_primary
 left join pocore_group__flows__month
     on  pocore_group__flows__month.group_id    = with_primary.group_id
     and pocore_group__flows__month.snapshot_date = with_primary.snapshot_date
+left join long_run
+    on  long_run.group_id      = with_primary.group_id
+    and long_run.snapshot_date = with_primary.snapshot_date

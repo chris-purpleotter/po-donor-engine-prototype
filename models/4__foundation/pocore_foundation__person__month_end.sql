@@ -12,6 +12,9 @@
       revenue_<N>d (capped), revenue_uncapped_<N>d, retained_<N>d, and is_complete_<N>d
       (false while the window hasn't fully happened yet: never treat those as final), and
       next_gave_date (the first qualifying gift in the 365 days after; null if none).
+    LONG-RUN (v0.11.0): gave_730d / gave_1095d, revenue_uncapped_730d / _1095d and is_complete_730d /
+      _1095d: did they give, and how much, within 2 and 3 years. Same definitions as the 365-day
+      columns; not test windows (no baselines or power are built for them).
 
   This is the table every engine baseline is built from, and a leakage-safe training set
   for prediction models (features as of each month-end, outcomes after it).
@@ -24,6 +27,7 @@
 
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
+{%- set long_windows = pocore_engine_config__long_windows() -%}
 
 with
 
@@ -51,6 +55,11 @@ select
     pocore_rollup__person__month_end_lookahead.retained_{{ w }}d,
     {%- endif %}
     pocore_rollup__person__month_end_lookahead.is_complete_{{ w }}d{{ ',' if not loop.last }}
+    {%- endfor %}
+    {%- for w in long_windows %},
+    pocore_rollup__person__month_end_lookahead.gave_{{ w }}d,
+    pocore_rollup__person__month_end_lookahead.revenue_uncapped_{{ w }}d,
+    pocore_rollup__person__month_end_lookahead.is_complete_{{ w }}d
     {%- endfor %}
 from pocore_rollup__person__month_end_lookback
 inner join pocore_rollup__person__month_end_lookahead

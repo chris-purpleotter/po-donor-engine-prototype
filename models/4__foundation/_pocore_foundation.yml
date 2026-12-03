@@ -62,6 +62,8 @@ models:
       gifts only (derived values next to ingredients, plus rollup_* columns). Looking AHEAD:
       outcomes in the 30/90/180/365 days after it (gave_<N>d, revenue_<N>d, retained_<N>d for 90+,
       is_complete_<N>d), and next_gave_date (first qualifying gift in the 365 days after, or null).
+      Long run (v0.11.0): gave_730d / gave_1095d, revenue_uncapped_730d / _1095d, is_complete_730d /
+      _1095d (within 2 and 3 years; same definitions, not test windows).
       Never sum across month-ends; sum across people at one month-end.
     data_tests:
       - pocore_unique_combination:
@@ -74,6 +76,8 @@ models:
               arguments: {to: ref('pocore_foundation__person'), field: person_id}
       - name: month_end_date
         data_tests: [not_null]
+      - name: gave_1095d
+        description: "1 if a qualifying gift arrived within 1095 days (3 years) after month_end_date (long run, v0.11.0; the same rule as gave_<N>d). Also gave_730d. Check is_complete_1095d."
       - name: is_complete_90d
         description: "True when the 90 days after month_end_date have fully happened by as_of. Rows where this is false have partial outcomes: never treat them as final. (Same for each window.)"
 

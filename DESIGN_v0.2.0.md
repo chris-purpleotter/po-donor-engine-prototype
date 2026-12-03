@@ -163,6 +163,22 @@ Each word in a table name maps to fixed key columns.
 14. **Build only what's used.** The registry is a vocabulary, not a promise to build every grain.
 15. **New primary entities need a decision record** in the SPEC.
 
+### 5.5 Consumers (Supporter Insights and anything like it)
+Anything a report shows, an analyst can rebuild in two documented steps: foundation → certified (rule 12,
+each table's description), then certified → report by plain arithmetic. Reporting is mechanical.
+16. **Consumers read certified tables**, like any BI tool. If a report needs a number the certified
+    tables don't have, the fix is a certified table or column that passes these rules, never a
+    report-shaped side table.
+17. **Exports only for what can't be certified:** report configuration (settings, dimensions, measures,
+    and any engine constant the report needs, e.g. the test-planning z value) and the privacy-safe
+    "Build a group" cube. An export never re-implements engine logic.
+18. **No business rules in the report.** It filters, sums, divides, compares and formats. Statuses,
+    windows, caps, fiscal years and formulas are defined once, in the engine. The one exception, the
+    test-size formula on "Build a group" (populations nobody configured, so nothing to pre-compute),
+    uses the engine's formula and constants from the settings export.
+19. **Every number on the page has a recipe:** table + filter + formula, listed in pocore-insights'
+    RECIPES.md. A number without a recipe is a design error.
+
 **Kimball mapping** (useful for handover):
 
 | table has… | fact-table type | e.g. |
@@ -428,7 +444,20 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
-**v0.10.0 (additive): year by year for a group as of a month-end.** Two export tables for Supporter
+**v0.11.0 (breaking for Supporter Insights only): consumers read certified (§5.5).**
+- Removed `pocore_export__insights_group_year` and `_group_cohort` (v0.10.0): report-shaped side tables
+  that re-implemented `pocore__year` and read internal tables. Superseded by:
+- **Long-run windows**, `pocore_engine_config__long_windows()` = 730 and 1095 days, kept apart from the
+  KPI (test) windows: no baselines, power or test options. `pocore_foundation__person__month_end` gains
+  `gave_*`, `revenue_uncapped_*`, `is_complete_*` at 730 / 1095; `pocore__group__month` gains
+  `gave_count_*`, `gave_rate_*`, `revenue_per_person_uncapped_*`, `is_complete_*` at 730 / 1095 and
+  `is_fiscal_year_end`. "Follow a group from a fiscal year-end for 1-3 years" is now plain certified
+  columns (tested against the members' foundation values). `next_gave_date` still looks 365 days ahead.
+- `pocore_export__insights_settings` gains `test_z` (the client's alpha and power, as `pocore_group__power`),
+  so the report's test-size maths can't drift from the engine's.
+- Cost on the demo: the lookahead join grows from 1.9M to 3.5M person x gift pairs.
+
+**v0.10.0 (additive; removed in v0.11.0): year by year for a group as of a month-end.** Two export tables for Supporter
 Insights, so its "Year by year" tab can show one group at one month-end (the same choice as "What
 happened"): `pocore_export__insights_group_year` (group x month-end x fiscal year: the dollar bridge
 of `pocore__year` for exactly those people, before and after the month-end; balances the same way,

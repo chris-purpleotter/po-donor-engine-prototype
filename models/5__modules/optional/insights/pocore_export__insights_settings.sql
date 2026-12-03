@@ -7,6 +7,10 @@
 #}
 
 {%- set s = pocore_client_config__insights_settings() -%}
+{#- the test-planning z (the same as pocore_group__power), so the report's "Build a group" test size
+    uses the client's alpha and power instead of a hardcoded default -#}
+{%- set g = pocore_client_config__module('group') -%}
+{%- set test_z = pocore_helpers__z(1 - (g.alpha | float) / 2) + pocore_helpers__z(g.power | float) -%}
 {%- set rows = [
     ('client_name', s.client_name),
     ('window_days', s.window_days),
@@ -16,6 +20,7 @@
     ('engine_version', pocore_engine_config__version()),
     ('as_of', var('as_of')),
     ('fiscal_year_start_month', var('fiscal_year_start_month')),
+    ('test_z', '%.6f' | format(test_z)),
 ] -%}
 
 {% for k, v in rows %}

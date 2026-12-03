@@ -74,12 +74,17 @@ models:
       For the group's OWN measure use the primary_* columns (no need to pick a measure column):
       primary_rate / primary_count / is_primary_complete at the group's window, and
       primary_rate_<N>d / primary_count_<N>d at every window.
+      Long run (v0.11.0): gave_count / gave_rate / revenue_per_person_uncapped / is_complete at
+      730 and 1095 days (within 2 and 3 years). Follow a group from a fiscal year-end:
+      gave_count_365d, _730d, _1095d over people_in_group, where is_fiscal_year_end.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['group_id', 'month_end_date']}
     columns:
       - name: people_in_group
         description: "People in the group at that month-end (point in time: don't add across months)."
+      - name: is_fiscal_year_end
+        description: "True for the last month-end of a fiscal year (v0.11.0). Start here to follow a group for 1-3 whole years (gave_count_365d / _730d / _1095d)."
       - name: people_entering
         description: "People in the group at this month-end who weren't at the previous one (a monthly flow: fine to add across months). Null for the first month."
       - name: people_leaving
@@ -97,6 +102,10 @@ models:
         description: "True when the group's window has fully passed for this month-end."
       - name: primary_count_90d
         description: "The group's measure within 90 days (count); primary_rate_<N>d is the share. Same for each window; null where the measure has no such window (retained at 30 days). Check is_complete_<N>d."
+      - name: gave_count_1095d
+        description: "People in the group at this month-end who gave a qualifying gift within 3 years after (long run; also _730d). gave_rate_1095d = this / people_in_group. Check is_complete_1095d."
+      - name: revenue_per_person_uncapped_1095d
+        description: "Actual giving per person in the 3 years after the month-end (also _730d). x people_in_group = the group's giving."
       - name: revenue_per_person_uncapped_365d
         description: "Average ACTUAL revenue per person in the 365 days after the month-end (no cap). x people_in_group = the group's revenue. The capped revenue_per_person_<N>d columns are for planning maths, where a few very large gifts would swing averages. Same for each window."
 

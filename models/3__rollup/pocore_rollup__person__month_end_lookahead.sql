@@ -24,15 +24,21 @@
                 so there is no retained_30d.
     is_complete_Nd  the whole window has elapsed by as_of. Incomplete windows are
                     partial and must never be treated as final.
-    next_gave_date  the date of the first QUALIFYING gift in the longest window (365 days) after
+    next_gave_date  the date of the first QUALIFYING gift in the longest KPI window (365 days) after
                     the month-end; null if none. The same gifts gave_Nd counts, so
                     gave_Nd = 1 exactly when next_gave_date <= anchor + N days. It says WHEN the
                     group's people gave (the report's "when they gave" bars, by calendar month).
+
+  LONG-RUN windows (pocore_engine_config__long_windows(): 730, 1095 days; v0.11.0): gave_Nd,
+  revenue_uncapped_Nd and is_complete_Nd only, with the same definitions. Not KPI windows: no
+  baselines, power or test options are built for them.
 #}
 
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
+{%- set long_windows = pocore_engine_config__long_windows() -%}
 {%- set max_window = windows | max -%}
+{%- set max_lookahead = long_windows | max -%}
 {%- set revenue_cap = var('revenue_cap') -%}
 {%- if revenue_cap is none -%}
     {{ exceptions.raise_compiler_error("po_core: revenue_cap must be a number (it caps per-person revenue so outliers don't swamp means); null is not allowed") }}
@@ -71,7 +77,9 @@ outcomes as (
     select
         anchors.person_id,
         anchors.anchor_date,
-        min(case when gifts_flagged.is_qualifying then gifts_flagged.gift_date end)    as next_gave_date,
+        min(case when gifts_flagged.is_qualifying
+                  and gifts_flagged.gift_date <= cast({{ dbt.dateadd('day', max_window, 'anchors.anchor_date') }} as date)
+                 then gifts_flagged.gift_date end)                             as next_gave_date,
         {%- for w in windows %}
         max(case when gifts_flagged.is_qualifying
                   and gifts_flagged.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
@@ -89,11 +97,18 @@ outcomes as (
         {%- endif %}
         {%- if not loop.last %},{% endif %}
         {%- endfor %}
+        {%- for w in long_windows %},
+        max(case when gifts_flagged.is_qualifying
+                  and gifts_flagged.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+                 then 1 else 0 end)                                            as gave_{{ w }}d,
+        coalesce(sum(case when gifts_flagged.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+                          then gifts_flagged.amount end), 0)                               as revenue_uncapped_{{ w }}d
+        {%- endfor %}
     from anchors
     left join gifts_flagged
         on  gifts_flagged.person_id  = anchors.person_id
         and gifts_flagged.gift_date > anchors.anchor_date
-        and gifts_flagged.gift_date <= cast({{ dbt.dateadd('day', max_window, 'anchors.anchor_date') }} as date)
+        and gifts_flagged.gift_date <= cast({{ dbt.dateadd('day', max_lookahead, 'anchors.anchor_date') }} as date)
     group by anchors.person_id, anchors.anchor_date
 
 )
@@ -112,5 +127,10 @@ select
     {%- endif %}
     (cast({{ dbt.dateadd('day', w, 'anchor_date') }} as date) <= {{ pocore_client_config__as_of_date() }}) as is_complete_{{ w }}d
     {%- if not loop.last %},{% endif %}
+    {%- endfor %}
+    {%- for w in long_windows %},
+    gave_{{ w }}d,
+    revenue_uncapped_{{ w }}d,
+    (cast({{ dbt.dateadd('day', w, 'anchor_date') }} as date) <= {{ pocore_client_config__as_of_date() }}) as is_complete_{{ w }}d
     {%- endfor %}
 from outcomes
