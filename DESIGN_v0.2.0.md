@@ -151,7 +151,7 @@ Each word in a table name maps to fixed key columns.
 9. **Columns of different kinds are labelled.** Running totals and rolling windows (`net_giving_12m` on a monthly row) are *not* summable across rows, and the column descriptions say so.
 
 ### 5.3 Certified
-10. **At most three grain levels:** one primary, an optional time, an optional split or setting. Bridges join two primaries.
+10. **At most three grain levels:** one primary, an optional time, an optional split or setting. Bridges join two primaries. Why: every extra level is one more filter a business user, a dashboard or an AI must get right, or the number is silently double-counted. When a table needs a fourth level, split it by kind (e.g. one cohort table per cohort type) instead.
 11. **Safe to drag and drop:** summable columns are summable, and every rate ships with its numerator and denominator.
 12. **Built only from foundation** (directly, or through `mtr` statistics computed from foundation).
 13. **One split level at most.** For several splits:
