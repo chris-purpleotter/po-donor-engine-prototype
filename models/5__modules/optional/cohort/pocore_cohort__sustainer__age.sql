@@ -14,12 +14,13 @@
     revenue            net recurring revenue this month from observed starters
     ltv_to_date        sum over months 1..age of (revenue / observed): average recurring revenue
                        per starter through this month. Null when nobody has reached it.
-  Cost (only when acquisition_cost is in people_extra_columns; otherwise null): the same for
+  Cost (when the client gives acquisition_cost per person or spend (spend_model); otherwise null;
+  per person from pocore_cohort__person__acquisition_cost): the same for
   starters with acquisition_cost > 0, the cohort's cost per new sustainer, and ltv_to_cpa.
 #}
 
 {%- set max_months = (pocore_client_config__module('cohort').survival_months + pocore_client_config__module('cohort').ltv_horizons_months) | max -%}
-{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') -%}
+{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
 with
@@ -28,17 +29,23 @@ pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') 
 
 pocore_cohort__person__sustainer_age as (select * from {{ ref('pocore_cohort__person__sustainer_age') }}),
 
+pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
+
+-- v0.13.0: cost comes from pocore_cohort__person__acquisition_cost (the client's per-person cost, or
+-- spend / new donors by channel and year)
 people as (
 
     select
-        person_id,
-        coalesce(acquisition_channel, 'unknown')                         as acquisition_channel,
+        pocore_foundation__person.person_id,
+        coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
         {%- if has_cost %}
-        cast(attr_acquisition_cost as {{ float }})                       as acquisition_cost
+        pocore_cohort__person__acquisition_cost.acquisition_cost_monthly                       as acquisition_cost
         {%- else %}
         cast(null as {{ float }})                                        as acquisition_cost
         {%- endif %}
     from pocore_foundation__person
+    left join pocore_cohort__person__acquisition_cost
+        on pocore_cohort__person__acquisition_cost.person_id = pocore_foundation__person.person_id
 
 ),
 

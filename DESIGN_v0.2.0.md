@@ -444,6 +444,17 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.13.0 (additive): acquisition spend as an input.** Decision record (rule 15): clients have spend reports,
+not a cost per donor, so the contract takes what they have. Optional `spend_model`: month x channel x amount, vendor
+optional, `channel` spelled as `people.acquisition_channel`. Foundation `pocore_foundation__spend` (month x channel x
+vendor, summed). The cohort module owns the arithmetic in `pocore_cohort__person__acquisition_cost`: cost per new
+donor = the channel's spend in a fiscal year / its new donors that year (by year, not month: sign-ups and first
+payments fall in different months). One channel definition for grouping and costing, so they can't disagree. A
+client's own per-person `acquisition_cost` still wins where given. Monthly-donor cost (collected per $1 on the
+`first_recurring` rows) uses spend only where most of the channel-year's new donors started monthly: spend doesn't
+say which donors it bought, so a mailing's cost per monthly sign-up would be meaningless. Spend for a channel-year
+with no new donors isn't allocated. Downstream tables are unchanged (they read one per-person cost, as before).
+
 **v0.12.0 (additive): the monthly-donor cohort wedge.** New certified `pocore__cohort_month__age`: one row per
 start month x month of life for monthly donors (the `first_recurring` rows of `pocore__cohort__age`, with cohorts by
 the calendar month of the first recurring payment instead of the fiscal year). Finished months only, so pivoting

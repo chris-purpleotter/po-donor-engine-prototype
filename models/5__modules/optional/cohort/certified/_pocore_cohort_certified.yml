@@ -58,7 +58,7 @@ models:
       - name: second_gift_rate
         description: "first_gift only: people_gave_again / people_observed. The 12-month row is the usual 'second gift within 12 months'."
       - name: paid_people_started
-        description: "People with acquisition_cost > 0. Null without acquisition_cost in people_extra_columns."
+        description: "New people with a recruitment cost: the client's own per-person cost, or spend / new donors by channel and fiscal year (v0.13.0, spend_model). Null without either."
       - name: paid_people_observed
         description: "Paid people who have reached this age."
       - name: paid_revenue
@@ -66,7 +66,7 @@ models:
       - name: paid_revenue_to_date
         description: "first_gift only: giving to date of observed paid people."
       - name: cost_per_new_person
-        description: "Acquisition cost / paid_people_started. Null without acquisition_cost."
+        description: "Recruitment cost of the paid people / paid_people_started. For monthly-donor cohorts from spend, only channels whose new donors mostly start monthly (otherwise null). Null without cost data."
       - name: paid_value_to_date
         description: "Value to date per observed paid person (same definition as value_to_date for the cohort_type)."
       - name: return_per_dollar

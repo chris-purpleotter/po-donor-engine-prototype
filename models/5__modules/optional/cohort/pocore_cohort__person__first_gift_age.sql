@@ -21,7 +21,7 @@
 {%- if horizons | length == 0 or horizons != horizons | sort or horizons[0] < 1 -%}
     {{ exceptions.raise_compiler_error("po_core: module__cohort.value_horizons_months must be whole months in increasing order, the first at least 1 (e.g. [3, 6, 12, 24, 36]); got " ~ horizons) }}
 {%- endif -%}
-{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') -%}
+{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
 with
@@ -30,18 +30,24 @@ pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
 
+pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
+
+-- v0.13.0: cost comes from pocore_cohort__person__acquisition_cost (the client's per-person cost, or
+-- spend / new donors by channel and year)
 people as (
 
     select
-        person_id,
-        coalesce(acquisition_channel, 'unknown')                         as acquisition_channel,
+        pocore_foundation__person.person_id,
+        coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
         {%- if has_cost %}
-        cast(attr_acquisition_cost as {{ float }})                       as acquisition_cost
+        pocore_cohort__person__acquisition_cost.acquisition_cost                       as acquisition_cost
         {%- else %}
         cast(null as {{ float }})                                        as acquisition_cost
         {%- endif %}
     from pocore_foundation__person
-    where person_type = 'individual'
+    left join pocore_cohort__person__acquisition_cost
+        on pocore_cohort__person__acquisition_cost.person_id = pocore_foundation__person.person_id
+    where pocore_foundation__person.person_type = 'individual'
 
 ),
 

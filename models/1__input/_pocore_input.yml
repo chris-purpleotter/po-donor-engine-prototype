@@ -148,3 +148,25 @@ models:
         data_tests:
           - not_null:
               config: {severity: warn}
+
+  - name: pocore_input__spend
+    description: >
+      Optional contract (v0.13.0): acquisition spend, enabled by var spend_model. One row per spend
+      line; the realistic minimum is month x channel x amount (a finance ledger by cost centre),
+      vendor optional. channel must use the same values as people.acquisition_channel. Several rows
+      for the same month and channel are fine: the foundation sums them.
+    columns:
+      - name: month
+        data_type: date
+        description: "The month the money was spent (any day in it; truncated to the first)."
+        data_tests: [not_null]
+      - name: channel
+        data_type: string
+        description: "Recruitment channel, spelled exactly as in people.acquisition_channel."
+        data_tests: [not_null]
+      - name: vendor
+        data_type: string
+        description: "Optional: agency, list broker or ad platform."
+      - name: amount
+        description: "Money spent."
+        data_tests: [not_null]

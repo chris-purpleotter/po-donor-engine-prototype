@@ -16,6 +16,7 @@ vars:
   po_core:
     people_model: conform_people
     gifts_model: conform_gifts
+    spend_model: conform_spend
     # Fixed date so the expected lifecycle stages in tests/ never drift.
     as_of: '2026-09-30'
     # Extra (non-contract) columns brought through from the conform models (SPEC §6.5).

@@ -23,6 +23,16 @@ models:
       - name: source_record_id
         description: "Lineage: the record's id in source_system."
 
+  - name: pocore_foundation__spend
+    description: >
+      PERIODIC FACT (optional, v0.13.0; only with spend_model). One row per month x channel x vendor:
+      acquisition spend as the client reported it, summed (vendor 'unspecified' where none was given),
+      with the month's fiscal_year. Adds up freely. Cost per new donor is worked out from it in the
+      cohort module (pocore_cohort__person__acquisition_cost), by channel and fiscal year.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['month', 'channel', 'vendor']}
+
   - name: pocore_foundation__gift
     description: >
       TRANSACTION FACT. One row per gift: every gift and refund in the `gifts` contract, eligible

@@ -4,20 +4,22 @@
 -- A window [first gift, first gift + N months) is observed when it ends on or before 2026-10-01.
 --
 --   donor  channel       first gift   eligible giving                       cost
---   D09    Direct Mail   2021-04-18   30                                    -
+--   D09    Direct Mail   2021-04-18   30                                    -   (2021: no spend)
 --   D01    Web           2023-01-15   50; +75 on 2024-12-10 (month 23)      10
---   D02    Direct Mail   2023-03-02   25                                    -
+--   D02    Direct Mail   2023-03-02   25                                    80 (spend: DM 2023 $80 / 1)
 --   D03    Event         2024-06-10   100; +150 on 2025-11-20 (month 17)    -
---   D04    Web           2025-09-01   40                                    -
---   D06    Web           2025-01-05   60, refunded 2025-01-20 -> 0          -
+--   D04    Web           2025-09-01   40                                    150 (spend: Web 2025 $300 / 2)
+--   D06    Web           2025-01-05   60, refunded 2025-01-20 -> 0          150
 --   D10    Major Gifts   2025-06-01   250 (the 2026 $5,000 is ineligible)   -
---   D05    Face to Face  2026-07-01   20 recurring x 3 (Jul-Sep) -> 60      30
+--   D05    Face to Face  2026-07-01   20 recurring x 3 (Jul-Sep) -> 60      30 (own cost beats spend's 500)
 --
 -- Cap = nearest-rank 95th percentile of giving to date among observed donors above $0: with one or
 -- two donors that's the largest, so on this fixture the cap never binds (capped = uncapped). The
 -- cap's behaviour on real volumes is checked on BigQuery against PERCENTILE_CONT.
 -- Second gift: D01 by month 24, D03 by month 24. D05's routine recurring payments don't count.
--- Return per $1: 2023 (D01: 50 / 10 = 5.0, then 125 / 10 = 12.5); 2026 (D05: 60 / 30 = 2.0).
+-- Return per $1 (v0.13.0, with seeds/raw_spend.csv): 2023 cost per new person (10 + 80) / 2 = 45; value
+-- (50 + 25) / 2 = 37.5 -> 0.8333, then (125 + 25) / 2 = 75 -> 1.6667. 2025: cost 150; (40 + 0) / 2 = 20 -> 0.1333
+-- (D10 has no cost). 2026 (D05: 60 / 30 = 2.0).
 -- has_full_history: only 2026 (5 years after the first year of data, 2021).
 -- Value index (channel rows, month 12 for 2025): Web (40 + 0) / 2 = 20 vs cohort 290 / 3 -> 0.2069;
 -- Major Gifts 250 -> 2.5862. Month 24 for 2023: Web 125 vs 75 -> 1.6667; Direct Mail 25 -> 0.3333.
@@ -28,19 +30,19 @@ with expected as (
     select 2021, 12, 1, 1,  30.0,  30.0,  30.0,  30.0, 0, null union all
     select 2021, 24, 1, 1,  30.0,  30.0,  30.0,  30.0, 0, null union all
     select 2021, 36, 1, 1,  30.0,  30.0,  30.0,  30.0, 0, null union all
-    select 2023,  3, 2, 2,  75.0,  37.5,  50.0,  75.0, 0,  5.0 union all
-    select 2023,  6, 2, 2,  75.0,  37.5,  50.0,  75.0, 0,  5.0 union all
-    select 2023, 12, 2, 2,  75.0,  37.5,  50.0,  75.0, 0,  5.0 union all
-    select 2023, 24, 2, 2, 150.0,  75.0, 125.0, 150.0, 1, 12.5 union all
-    select 2023, 36, 2, 2, 150.0,  75.0, 125.0, 150.0, 1, 12.5 union all
+    select 2023,  3, 2, 2,  75.0,  37.5,  50.0,  75.0, 0, 0.8333333333 union all
+    select 2023,  6, 2, 2,  75.0,  37.5,  50.0,  75.0, 0, 0.8333333333 union all
+    select 2023, 12, 2, 2,  75.0,  37.5,  50.0,  75.0, 0, 0.8333333333 union all
+    select 2023, 24, 2, 2, 150.0,  75.0, 125.0, 150.0, 1, 1.6666666667 union all
+    select 2023, 36, 2, 2, 150.0,  75.0, 125.0, 150.0, 1, 1.6666666667 union all
     select 2024,  3, 1, 1, 100.0, 100.0, 100.0, 100.0, 0, null union all
     select 2024,  6, 1, 1, 100.0, 100.0, 100.0, 100.0, 0, null union all
     select 2024, 12, 1, 1, 100.0, 100.0, 100.0, 100.0, 0, null union all
     select 2024, 24, 1, 1, 250.0, 250.0, 250.0, 250.0, 1, null union all
     select 2024, 36, 1, 0,   0.0,  null,  null,   0.0, 0, null union all
-    select 2025,  3, 3, 3, 290.0, 290.0 / 3, 250.0, 290.0, 0, null union all
-    select 2025,  6, 3, 3, 290.0, 290.0 / 3, 250.0, 290.0, 0, null union all
-    select 2025, 12, 3, 3, 290.0, 290.0 / 3, 250.0, 290.0, 0, null union all
+    select 2025,  3, 3, 3, 290.0, 290.0 / 3, 250.0, 290.0, 0, 0.1333333333 union all
+    select 2025,  6, 3, 3, 290.0, 290.0 / 3, 250.0, 290.0, 0, 0.1333333333 union all
+    select 2025, 12, 3, 3, 290.0, 290.0 / 3, 250.0, 290.0, 0, 0.1333333333 union all
     select 2025, 24, 3, 0,   0.0,  null,  null,   0.0, 0, null union all
     select 2025, 36, 3, 0,   0.0,  null,  null,   0.0, 0, null union all
     select 2026,  3, 1, 1,  60.0,  60.0,  60.0,  60.0, 0,  2.0 union all

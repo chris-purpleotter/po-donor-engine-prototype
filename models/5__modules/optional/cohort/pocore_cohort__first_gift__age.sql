@@ -16,12 +16,13 @@
     capped_revenue_to_date  the same with each donor capped at cap_amount (never the total)
     people_gave_again       observed donors with another qualifying gift by this age
     value_index             (breakdown rows) the row's capped value per donor / the whole cohort's
-  Cost (only when acquisition_cost is in people_extra_columns; otherwise null): donors with
+  Cost (when the client gives acquisition_cost per person or spend (spend_model); otherwise null;
+  per person from pocore_cohort__person__acquisition_cost): donors with
   acquisition_cost > 0 ("paid"), the cohort's cost per new donor, and their giving to date.
 #}
 
 {%- set cap_percentile = 95 -%}
-{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') -%}
+{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
 with
