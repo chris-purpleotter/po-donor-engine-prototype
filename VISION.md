@@ -26,8 +26,14 @@ Every standard report belongs to one section, and each section answers one quest
 ## Three ideas
 
 - **Attribute:** a fact about a person: track, stage, value level, acquisition channel, region, client fields.
-- **Segment:** a named filter over attributes, defined and refined with the client ("Spring 2025 F2F recruits").
-  Replaces groups, split groups, group sets and breakdowns in everything a client sees.
+- **Segment:** one of a handful (5-10) of strategic populations, defined and refined with the client and stable
+  over time ("Mid-level donors", "Monthly donors recruited face to face"). Replaces groups, split groups and group
+  sets in everything a client sees.
+
+**Segment or rows in a view?** Would they want to see the whole suite through this lens, every month? Then it's
+a segment. If they only want to compare its values side by side (each campaign, appeal, channel, region), it's
+rows inside the views that need it (Acquire by recruiting channel, Scoreboard by appeal), never a segment.
+Breakdowns become this: rows in a view.
 - **Cohort:** people who started at the same time (first gift, first monthly payment). Membership never changes.
 
 Value levels (major, mid-level, core) are an attribute: standard names, thresholds set per client.
