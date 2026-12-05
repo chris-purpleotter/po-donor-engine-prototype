@@ -444,6 +444,26 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.18.0 (additive): experiment module, test results (§9.6 built).** Optional module `experiment`, on only when
+var `experiment_assignments_model` is set. Tests come from config (`module__experiment.tests`: id, label, measure
+(default gave), window_days (default 90), held_back_pct, group_id optional; checked by
+`pocore_client_config__experiment_tests`); who was on which side comes from the client: input
+`pocore_input__experiment_assignment` (experiment_id, person_id, arm `contacted` | `held_back`, assigned_date; unique
+per test x person). The engine never draws a split.
+- `pocore_experiment__person`: one row per test x person. Outcome with the group definitions, anchored on
+  assigned_date: gifts in (assigned_date, assigned_date + window]. Capped revenue; gave_before (a qualifying gift in the
+  365 days up to assigned_date).
+- `pocore__experiment` (certified): one row per configured test, even with nobody assigned. Rates, difference and
+  revenue only once every person's window has passed (`is_finished`). Range = difference -/+ z * pooled two-proportion
+  standard error, z from the group module's alpha (the same pooled error decides `result`: lift / drop /
+  no_difference / not_finished). `extra_revenue` = capped revenue per person difference x contacted people.
+  Checks: `is_split_as_intended` (held-back share within `split_tolerance`, default 0.03, of held_back_pct),
+  `is_balanced` (gave-before difference within the margin), `is_trustworthy` = both. Not checked yet: whether
+  held-back people were contacted anyway (needs contact history), and a range for the revenue difference.
+- Wording: the two sides are "contacted" and "held back", never "groups" (a group is a rule-defined population).
+- Integration test `assert_experiment_readout` (hand-calculated: a finished test, a refunded gift, an unfinished
+  test with a bad split, a configured test with nobody on it, assignments for an unconfigured test left out).
+
 **v0.17.0 (additive): `pocore__channel__payback`.** One row per channel x recruiting year: cost per new donor,
 raised per donor at 3 / 6 / 12 / 24 months, and the payback month. Why: "back per $1" by cohort age needed a
 paragraph of notes (a ratio to decode, partial years marked †). This table puts dollars next to dollars and only

@@ -170,3 +170,40 @@ models:
       - name: amount
         description: "Money spent."
         data_tests: [not_null]
+
+  - name: pocore_input__experiment_assignment
+    description: >
+      Optional contract (v0.18.0): who was contacted and who was held back in each test, enabled by var
+      experiment_assignments_model. One row per test x person, from whatever tool drew the list. The
+      engine reads this; it never assigns anyone itself (DESIGN §9.6).
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns: [experiment_id, person_id]
+    columns:
+      - name: experiment_id
+        data_type: string
+        description: "The test, matching an id in module__experiment.tests."
+        data_tests: [not_null]
+      - name: person_id
+        data_type: string
+        description: "The person, as in people.person_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_input__people')
+                field: person_id
+              config: {severity: warn}
+      - name: arm
+        data_type: string
+        description: "'contacted' or 'held_back'."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['contacted', 'held_back']
+      - name: assigned_date
+        data_type: date
+        description: "The day the list was drawn. Results count gifts after this day."
+        data_tests: [not_null]

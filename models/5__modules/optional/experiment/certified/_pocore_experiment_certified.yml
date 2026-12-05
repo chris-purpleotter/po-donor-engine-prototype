@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: pocore__experiment
+    description: >
+      One row per test in module__experiment.tests: people on each side, and (once the window has
+      passed for everyone) each side's rate, the difference with its range, whether it is real
+      (result), and the extra capped revenue. Checks: was the held-back share what was intended, and
+      were the two sides alike before the test (gave in the 365 days before)? Both true =
+      is_trustworthy. The engine reads the client's split; it never draws one (DESIGN §9.6).
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['experiment_id']}
+    columns:
+      - name: experiment_id
+        data_tests: [not_null]
+      - name: result
+        description: "'lift', 'drop', 'no_difference', or 'not_finished' (the window hasn't passed for everyone)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['lift', 'drop', 'no_difference', 'not_finished']

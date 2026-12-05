@@ -3,7 +3,7 @@
 # See SPEC.md and DESIGN_v0.2.0.md for the design and decisions.
 
 name: 'po_core'
-version: '0.17.0'
+version: '0.18.0'
 config-version: 2
 
 # Refuse to run on untested dbt versions (widen deliberately after testing).
@@ -57,6 +57,11 @@ models:
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']
+        experiment:
+          +tags: ['pocore_experiment']  # test results: contacted vs held back (the client's own split)
+          certified:
+            +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
+            +tags: ['pocore_certified']
         insights:
           +schema: pocore               # EXPORT: tables shaped for Supporter Insights (module 'insights')
           +tags: ['pocore_export']
@@ -75,6 +80,10 @@ vars:
     # Optional (v0.13.0): acquisition spend, one row per month x channel (vendor optional), e.g.
     # 'conform_spend'. Turns on cost per new donor and return per $1 (cohort module). null = no spend.
     spend_model: null
+    # Optional (v0.18.0): who was contacted and who was held back in each test, one row per test x
+    # person (experiment_id, person_id, arm 'contacted' | 'held_back', assigned_date), e.g.
+    # 'conform_test_assignments'. Turns on the experiment module's results. null = no tests.
+    experiment_assignments_model: null
     # Extra columns brought through from the conform models, as attr_<name>
     people_extra_columns: []          # person attributes: usable in group rules and report dropdowns
     gifts_extra_columns: []
@@ -94,6 +103,7 @@ vars:
     module__group: {}       # REQUIRED (no switch): groups (one rule each), test-planning settings
     module__movement: {}    # optional: yearly donor status (pocore__year, __cohort__year, __person__year)
     module__cohort: {}      # optional: monthly givers by months since they started (survival_months, ltv_horizons_months)
+    module__experiment: {}  # optional: test results (tests: id, label, measure, window_days, held_back_pct); needs experiment_assignments_model
     module__insights: {}    # optional: the Supporter Insights report (client_name, window_days, dimensions ...)
 
     # ── ADMIN: sign-off checks ───────────────────────────────────────────────────────────────────

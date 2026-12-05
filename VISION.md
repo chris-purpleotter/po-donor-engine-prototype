@@ -20,8 +20,11 @@ Every standard report belongs to one section, and each section answers one quest
 | **Retain** | Are donors staying, on both tracks? |
 | **Upgrade** | Who is moving up in value, and who could? |
 | **Reactivate** | Are lapsed donors coming back? |
-| **Plan** | Where is improvement worth the most, and is a test worth running? |
+| **Plan** | Where is improvement worth the most, and is a test worth running? Did it work? |
 | **Act** | Exactly who should we contact? |
+
+Sections are our map of the questions, not tab names. Supporter Insights names its tabs for what is on them:
+Scoreboard, Acquire, Retain, Test planning, Build a group, Test results (Plan and its readout).
 
 ## Three ideas
 
@@ -163,7 +166,7 @@ sources in each client project.
 | Upgrade | Who could be major? | scores input | gift officer | later |
 | Reactivate | Are lapsed donors coming back? | lapsed groups | fundraising lead | built |
 | Plan | Where is a point of improvement worth most? Is a test worth running? | `pocore__group`, `pocore__group__test_option` | fundraising lead | built |
-| Plan | Did the test work? | experiment readout (DESIGN §9.6) | fundraising lead | later |
+| Plan | Did the test work? | `pocore__experiment` (DESIGN §9.6, v0.18.0) | fundraising lead | built |
 | Act | Who exactly should we contact? | `pocore__person__group` | gift officer, fundraising staff | built |
 
 ## Not in scope (for now)
@@ -182,5 +185,5 @@ accepts scores as an input; it doesn't make them).
 5. Segment tables for the sections, keeping DESIGN rule 10 (at most three grain levels) by splitting tables by
    kind, e.g. first-gift and monthly-donor cohort tables, so a segment fits as the third level.
 6. One-time to monthly conversion.
-7. Experiment readout.
+7. Experiment readout: built in v0.18.0 (ahead of order). Still to do: contamination check (needs contact history).
 8. Conform once per source CRM, not per client.

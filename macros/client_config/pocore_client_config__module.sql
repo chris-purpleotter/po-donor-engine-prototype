@@ -11,7 +11,7 @@
           module__insights:
             client_name: "Acme"
 
-  Optional modules (movement, cohort, insights) have `enabled` (default true). The required module
+  Optional modules (movement, cohort, insights, experiment) have `enabled` (default true). The required module
   (group) has no `enabled`: the certified group tables, insights and admin depend on it. A setting
   a module doesn't have (a typo, or `enabled` on group) stops the build and lists the real ones.
 
@@ -32,6 +32,11 @@
               ltv_horizons_months [12, 24, 60] (cumulative revenue per starter through month N);
               value_horizons_months [3, 6, 12, 24, 36] (first-gift cohorts: the ages, in months
               since the first gift, that get a row: value, capped value, second gift, return per $1)
+    experiment enabled (and only when experiment_assignments_model is set); tests [] (one per test the
+              client ran: id, label, measure (default gave), window_days (default 90; one of the
+              measure's windows), held_back_pct (the share they meant to hold back), group_id
+              (optional: the group the test was drawn from)); split_tolerance 0.03 (how far the actual
+              held-back share may be from held_back_pct before the result is flagged)
     insights  enabled; client_name (default: the client's project name); window_days 180
               (30/90/180/365: the cube's window); holdout_pct 15; min_group_size 5 (smaller
               groups hidden); dimensions (the "Build a group" dropdowns)
@@ -59,6 +64,11 @@
             'survival_months': [2, 6, 12, 24],
             'ltv_horizons_months': [12, 24, 60],
             'value_horizons_months': [3, 6, 12, 24, 36],
+        },
+        'experiment': {
+            'enabled': true,
+            'tests': [],
+            'split_tolerance': 0.03,
         },
         'insights': {
             'enabled': true,

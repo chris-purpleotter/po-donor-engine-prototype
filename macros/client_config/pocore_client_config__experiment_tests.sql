@@ -1,0 +1,49 @@
+{#
+  The client's tests (module__experiment.tests), checked and with defaults filled in (v0.18.0).
+
+      module__experiment:
+        tests:
+          - id: ye_appeal_2025          # matches experiment_id in the assignments input
+            label: "Year-end appeal 2025"
+            measure: gave               # optional, default gave (one of the engine's measures)
+            window_days: 90             # optional, default 90 (one of the measure's windows)
+            held_back_pct: 10           # the share they meant to hold back
+            group_id: std_lapsed        # optional: the group the list was drawn from
+
+  Returns a list of dicts with every key present. Anything wrong stops the build and says what.
+#}
+{% macro pocore_client_config__experiment_tests() %}
+    {%- set tests = pocore_client_config__module('experiment').tests or [] -%}
+    {%- set allowed = ['id', 'label', 'measure', 'window_days', 'held_back_pct', 'group_id'] -%}
+    {%- set out = [] -%}
+    {%- set seen = [] -%}
+    {%- for t in tests -%}
+        {%- for key in t -%}
+            {%- if key not in allowed -%}
+                {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.get('id') ~ "' has no setting '" ~ key ~ "'. Settings: " ~ allowed | join(', ')) }}
+            {%- endif -%}
+        {%- endfor -%}
+        {%- if not t.get('id') or not t.get('label') -%}
+            {{ exceptions.raise_compiler_error("po_core: every module__experiment test needs an id and a label") }}
+        {%- endif -%}
+        {%- if t.id in seen -%}
+            {{ exceptions.raise_compiler_error("po_core: module__experiment test id '" ~ t.id ~ "' is listed twice") }}
+        {%- endif -%}
+        {%- do seen.append(t.id) -%}
+        {%- set measure = t.get('measure', 'gave') -%}
+        {%- if measure not in pocore_engine_config__measure_ids() -%}
+            {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.id ~ "': measure '" ~ measure ~ "' is not one of " ~ pocore_engine_config__measure_ids() | join(', ')) }}
+        {%- endif -%}
+        {%- set window = t.get('window_days', 90) | int -%}
+        {%- if window not in pocore_engine_config__kpi_windows(measure) -%}
+            {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.id ~ "': window_days " ~ window ~ " is not one of " ~ pocore_engine_config__kpi_windows(measure) | join(', ') ~ " for " ~ measure) }}
+        {%- endif -%}
+        {%- set pct = t.get('held_back_pct') -%}
+        {%- if pct is none or (pct | float) <= 0 or (pct | float) >= 100 -%}
+            {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.id ~ "': held_back_pct must be a number between 0 and 100") }}
+        {%- endif -%}
+        {%- do out.append({'id': t.id, 'label': t.label, 'measure': measure, 'window_days': window,
+                           'held_back_pct': pct | float, 'group_id': t.get('group_id')}) -%}
+    {%- endfor -%}
+    {{ return(out) }}
+{% endmacro %}

@@ -17,6 +17,7 @@ vars:
     people_model: conform_people
     gifts_model: conform_gifts
     spend_model: conform_spend
+    experiment_assignments_model: conform_test_assignments
     # Fixed date so the expected lifecycle stages in tests/ never drift.
     as_of: '2026-09-30'
     # Extra (non-contract) columns brought through from the conform models (SPEC §6.5).
@@ -63,6 +64,13 @@ vars:
       # 12 and 6 prove months nobody has reached yet come back null, not 0.
       survival_months: [2, 6]
       ltv_horizons_months: [3, 12]
+    # Test results (v0.18.0): tests from config, sides from conform_test_assignments. See assert_experiment_readout.
+    module__experiment:
+      tests:
+        - {id: ye_2024, label: "Year-end appeal 2024", window_days: 90, held_back_pct: 50, group_id: cust_givers_v1}
+        - {id: spring_2025, label: "Spring renewal (who's refunded)", window_days: 30, held_back_pct: 50}
+        - {id: monthly_2026, label: "Monthly ask 2026", measure: started_monthly, window_days: 90, held_back_pct: 20}
+        - {id: planned_2027, label: "Planned, nobody assigned yet", held_back_pct: 10}
     # Supporter Insights export: a client attr_ column, bands, and an apostrophe on purpose (D10 trap 7).
     module__insights:
       client_name: "Integration test (who's tested)"
