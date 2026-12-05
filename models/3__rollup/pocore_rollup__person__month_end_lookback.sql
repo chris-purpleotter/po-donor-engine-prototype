@@ -271,25 +271,14 @@ select
     pocore_entity__person.is_deceased,
     pocore_entity__person.region,
     pocore_entity__person.acquisition_channel,
+    pocore_entity__person.acquisition_channel_band,
     pocore_entity__person.acquisition_theme,
 
     -- first gift
     flagged.first_gift_date,
     flagged.days_since_first_gift,  -- building block: custom "new" rules
     flagged.first_gift_amount,
-    case
-        when flagged.first_gift_amount is null
-        then null
-        when flagged.first_gift_amount < 25
-        then '<25'
-        when flagged.first_gift_amount < 100
-        then '25-99'
-        when flagged.first_gift_amount < 250
-        then '100-249'
-        when flagged.first_gift_amount < 1000
-        then '250-999'
-        else '1000+'
-    end as first_gift_band,
+    {{ pocore_helpers__band_case('flagged.first_gift_amount', pocore_engine_config__bands().first_gift_band.bands, 'No gift yet') }} as first_gift_band,
     extract(year from flagged.first_gift_date) as first_gift_year,
 
     -- recency
@@ -302,6 +291,7 @@ select
     flagged.net_giving_12m,
     flagged.gift_count_lifetime,
     flagged.net_giving_lifetime,
+    {{ pocore_helpers__band_case('flagged.net_giving_lifetime', pocore_engine_config__bands().lifetime_giving_band.bands) }} as lifetime_giving_band,
     flagged.net_giving_ytd,
     flagged.net_giving_prior_year,
 
@@ -339,7 +329,7 @@ select
     end as lifecycle_stage
     {#- Client-chosen donor attributes (SPEC §6.5): usable in group rules and breakdowns.
         (A Jinja comment, not SQL `--`: the trimmed comma below would otherwise land inside it.) #}
-    {%- for c in var("people_extra_columns") %}, pocore_entity__person.attr_{{ c }} {%- endfor %}
+    {%- for c in pocore_client_config__people_attr_columns() %}, pocore_entity__person.{{ c }} {%- endfor %}
     {#- Custom rollups (var `rollups`, macro pocore_client_config__rollups). #}
     {%- for r in rollups %}, flagged.{{ r.name }} {%- endfor %}
 

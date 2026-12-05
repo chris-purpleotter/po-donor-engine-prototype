@@ -24,7 +24,7 @@ Every standard report belongs to one section, and each section answers one quest
 | **Act** | Exactly who should we contact? |
 
 Sections are our map of the questions, not tab names. Supporter Insights names its tabs for what is on them:
-Scoreboard, Acquire, Retain, Test planning, Build a group, Test results (Plan and its readout).
+Scoreboard, Acquire, Retain, Test planning (with "Try a different group"), Test results (Plan and its readout).
 
 ## Three ideas
 
@@ -185,5 +185,6 @@ accepts scores as an input; it doesn't make them).
 5. Segment tables for the sections, keeping DESIGN rule 10 (at most three grain levels) by splitting tables by
    kind, e.g. first-gift and monthly-donor cohort tables, so a segment fits as the third level.
 6. One-time to monthly conversion.
-7. Experiment readout: built in v0.18.0 (ahead of order). Still to do: contamination check (needs contact history).
+7. Experiment readout: built in v0.18.0 (ahead of order), test / control since v0.19.0. Still to do: did control
+   people get the test treatment anyway (needs contact history).
 8. Conform once per source CRM, not per client.

@@ -19,7 +19,7 @@
         'last_gift_date', 'last_gift_year',
         'days_since_first_gift', 'days_since_last_gift', 'days_since_last_recurring',
         'days_since_reactivation', 'reactivations_lifetime',
-        'gift_count_12m', 'net_giving_12m', 'gift_count_lifetime', 'net_giving_lifetime',
+        'gift_count_12m', 'net_giving_12m', 'gift_count_lifetime', 'net_giving_lifetime', 'lifetime_giving_band',
         'net_giving_ytd', 'net_giving_prior_year',
         'largest_gift_lifetime', 'largest_gift_12m', 'last_gift_amount'
     ] -%}

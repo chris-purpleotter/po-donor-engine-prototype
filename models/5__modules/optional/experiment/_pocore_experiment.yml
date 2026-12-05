@@ -5,7 +5,7 @@ version: 2
 models:
   - name: pocore_experiment__person
     description: >
-      One row per test x person: the side they were on (contacted / held_back), and what they did in
+      One row per test x person: the side they were on (test / control), and what they did in
       the window after assigned_date, with the same definitions as the group outcomes (DESIGN §9.6).
     data_tests:
       - pocore_unique_combination:
@@ -15,6 +15,6 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ['contacted', 'held_back']
+                values: ['test', 'control']
       - name: outcome
         data_tests: [not_null]

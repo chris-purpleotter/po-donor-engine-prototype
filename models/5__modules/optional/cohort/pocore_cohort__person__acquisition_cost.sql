@@ -18,7 +18,7 @@
   (see the test assert_spend_allocation). Individuals only, like every cohort.
 #}
 
-{%- set has_attr = 'acquisition_cost' in var('people_extra_columns') -%}
+{%- set has_attr = pocore_client_config__has_people_extra('acquisition_cost') -%}
 {%- set has_spend = var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 

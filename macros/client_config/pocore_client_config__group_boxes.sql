@@ -1,0 +1,44 @@
+{#
+  "Start from" in the report (v0.19.0): for each group that declares boxes, the checkbox values that make
+  it up, as the report shows them. A group is offered only when every one of its box dimensions is a
+  report dimension (module__insights.dimensions); otherwise it is left out. Values are checked: a
+  lifecycle stage id or band label that doesn't exist stops the build.
+
+    pocore_client_config__group_boxes() -> [{'group_id', 'boxes': [{'dimension', 'values': [labels]}]}]
+
+  pocore_group_boxes_match (tests/) checks each group's people now = the report's count for its boxes.
+#}
+{% macro pocore_client_config__group_boxes() %}
+    {%- set dims = {} -%}
+    {%- for d in pocore_client_config__insights_settings().dimensions -%}{%- do dims.update({d.name: d}) -%}{%- endfor -%}
+    {%- set stages = {} -%}
+    {%- for st in pocore_engine_config__lifecycle_stages() -%}{%- do stages.update({st.id: st.label}) -%}{%- endfor -%}
+    {%- set out = [] -%}
+    {%- for g in pocore_client_config__all_groups() if g.boxes -%}
+        {%- set boxes = [] -%}
+        {%- set fits = [] -%}
+        {%- for dim, values in g.boxes.items() -%}
+            {%- if values is string or values | length == 0 -%}
+                {{ exceptions.raise_compiler_error("po_core: group " ~ g.id ~ " boxes." ~ dim ~ " must be a non-empty list") }}
+            {%- endif -%}
+            {%- if dim in dims -%}
+                {%- set labels = [] -%}
+                {%- set known = dims[dim].bands | map(attribute='label') | list -%}
+                {%- for v in values -%}
+                    {%- set label = stages.get(v) if dim == 'lifecycle_stage' else v -%}
+                    {%- if label is none or (known and label not in known) -%}
+                        {{ exceptions.raise_compiler_error("po_core: group " ~ g.id ~ " boxes." ~ dim ~ ": '" ~ v ~ "' is not one of its values" ~ ((": " ~ (stages.keys() | join(', ') if dim == 'lifecycle_stage' else known | join(', '))) if known else "")) }}
+                    {%- endif -%}
+                    {%- do labels.append(label) -%}
+                {%- endfor -%}
+                {%- do boxes.append({'dimension': dim, 'values': labels}) -%}
+            {%- else -%}
+                {%- do fits.append(false) -%}
+            {%- endif -%}
+        {%- endfor -%}
+        {%- if fits | length == 0 -%}
+            {%- do out.append({'group_id': g.id, 'boxes': boxes}) -%}
+        {%- endif -%}
+    {%- endfor -%}
+    {{ return(out) }}
+{% endmacro %}

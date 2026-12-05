@@ -1,4 +1,4 @@
-{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') or var('spend_model', none) is not none -%}
+{%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {{ config(enabled=pocore_client_config__module_enabled('cohort') and has_cost) }}
 
 {#

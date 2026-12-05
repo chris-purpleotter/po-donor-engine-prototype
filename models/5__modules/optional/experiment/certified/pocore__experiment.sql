@@ -4,25 +4,25 @@
   pocore__experiment — ONE ROW PER TEST (v0.18.0): did contacting people change what they did?
   Every test in module__experiment.tests gets a row, even before anyone is assigned to it.
 
-    experiment_id, experiment_label, group_id, measure, window_days, intended_held_back_pct   from config
-    contacted_people, held_back_people     people on each side
-    held_back_share                        held_back_people / all people on the test
+    experiment_id, experiment_label, group_id, measure, window_days, intended_control_pct   from config
+    test_people, control_people     people on each side
+    control_share                        control_people / all people on the test
     first_assigned_date, last_assigned_date
     result_date                            last_assigned_date + window_days: results are final from this day
     is_finished                            result_date <= as_of, and both sides have people
   Finished numbers only (null until is_finished):
-    contacted_rate, held_back_rate         share of each side whose outcome is 1 (pocore_experiment__person)
-    rate_difference                        contacted_rate - held_back_rate
+    test_rate, control_rate         share of each side whose outcome is 1 (pocore_experiment__person)
+    rate_difference                        test_rate - control_rate
     difference_low, difference_high        rate_difference -/+ z * se, where z is the group module's
                                            z for alpha (two-sided) and se the two-proportion standard error
-                                           with the two sides pooled: sqrt(p (1 - p) (1/n_contacted + 1/n_held_back))
+                                           with the two sides pooled: sqrt(p (1 - p) (1/n_test + 1/n_held_back))
     result                                 'lift' (difference_low > 0), 'drop' (difference_high < 0),
                                            'no_difference', or 'not_finished'
-    contacted_revenue_per_person, held_back_revenue_per_person   capped (revenue_cap), in the window
-    extra_revenue                          (contacted - held_back revenue per person) * contacted_people
+    test_revenue_per_person, control_revenue_per_person   capped (revenue_cap), in the window
+    extra_revenue                          (test - control revenue per person) * test_people
   Checks (were the two sides drawn fairly?), available as soon as people are assigned:
-    contacted_gave_before_rate, held_back_gave_before_rate   share who gave in the 365 days before the list
-    is_split_as_intended                   |held_back_share - intended_held_back_pct / 100| <= split_tolerance
+    test_gave_before_rate, control_gave_before_rate   share who gave in the 365 days before the list
+    is_split_as_intended                   |control_share - intended_control_pct / 100| <= split_tolerance
     is_balanced                            the gave-before difference is within z * se (same formula)
     is_trustworthy                         is_split_as_intended and is_balanced
 #}
@@ -42,7 +42,7 @@ tests as (
     {%- if tests | length == 0 %}
     select cast(null as {{ dbt.type_string() }}) as experiment_id, cast(null as {{ dbt.type_string() }}) as experiment_label,
            cast(null as {{ dbt.type_string() }}) as group_id, cast(null as {{ dbt.type_string() }}) as measure,
-           cast(null as {{ dbt.type_int() }}) as window_days, cast(null as {{ float }}) as intended_held_back_pct
+           cast(null as {{ dbt.type_int() }}) as window_days, cast(null as {{ float }}) as intended_control_pct
     where 1 = 0
     {%- else %}
     {%- for t in tests %}
@@ -51,7 +51,7 @@ tests as (
            {% if t.group_id %}{{ pocore_helpers__string_literal(t.group_id) }}{% else %}cast(null as {{ dbt.type_string() }}){% endif %} as group_id,
            {{ pocore_helpers__string_literal(t.measure) }}                    as measure,
            cast({{ t.window_days }} as {{ dbt.type_int() }})                  as window_days,
-           cast({{ t.held_back_pct }} as {{ float }})                         as intended_held_back_pct
+           cast({{ t.control_pct }} as {{ float }})                         as intended_control_pct
     {%- if not loop.last %} union all{% endif %}
     {%- endfor %}
     {%- endif %}
@@ -61,14 +61,14 @@ sides as (
 
     select
         experiment_id,
-        sum(case when arm = 'contacted' then 1 else 0 end)                          as contacted_people,
-        sum(case when arm = 'held_back' then 1 else 0 end)                          as held_back_people,
-        sum(case when arm = 'contacted' then outcome else 0 end)                    as contacted_outcomes,
-        sum(case when arm = 'held_back' then outcome else 0 end)                    as held_back_outcomes,
-        sum(case when arm = 'contacted' then revenue else 0 end)                    as contacted_revenue,
-        sum(case when arm = 'held_back' then revenue else 0 end)                    as held_back_revenue,
-        sum(case when arm = 'contacted' then gave_before else 0 end)                as contacted_gave_before,
-        sum(case when arm = 'held_back' then gave_before else 0 end)                as held_back_gave_before,
+        sum(case when arm = 'test' then 1 else 0 end)                          as test_people,
+        sum(case when arm = 'control' then 1 else 0 end)                          as control_people,
+        sum(case when arm = 'test' then outcome else 0 end)                    as test_outcomes,
+        sum(case when arm = 'control' then outcome else 0 end)                    as control_outcomes,
+        sum(case when arm = 'test' then revenue else 0 end)                    as test_revenue,
+        sum(case when arm = 'control' then revenue else 0 end)                    as control_revenue,
+        sum(case when arm = 'test' then gave_before else 0 end)                as test_gave_before,
+        sum(case when arm = 'control' then gave_before else 0 end)                as control_gave_before,
         min(assigned_date)                                                          as first_assigned_date,
         max(assigned_date)                                                          as last_assigned_date,
         max(result_date)                                                            as result_date
@@ -85,20 +85,20 @@ joined as (
         tests.group_id,
         tests.measure,
         tests.window_days,
-        tests.intended_held_back_pct,
-        coalesce(sides.contacted_people, 0)                                         as contacted_people,
-        coalesce(sides.held_back_people, 0)                                         as held_back_people,
-        sides.contacted_outcomes,
-        sides.held_back_outcomes,
-        sides.contacted_revenue,
-        sides.held_back_revenue,
-        sides.contacted_gave_before,
-        sides.held_back_gave_before,
+        tests.intended_control_pct,
+        coalesce(sides.test_people, 0)                                         as test_people,
+        coalesce(sides.control_people, 0)                                         as control_people,
+        sides.test_outcomes,
+        sides.control_outcomes,
+        sides.test_revenue,
+        sides.control_revenue,
+        sides.test_gave_before,
+        sides.control_gave_before,
         sides.first_assigned_date,
         sides.last_assigned_date,
         sides.result_date,
         coalesce(sides.result_date <= {{ as_of }}
-                 and sides.contacted_people > 0 and sides.held_back_people > 0, false) as is_finished
+                 and sides.test_people > 0 and sides.control_people > 0, false) as is_finished
     from tests
     left join sides
         on sides.experiment_id = tests.experiment_id
@@ -109,20 +109,20 @@ rates as (
 
     select
         joined.*,
-        case when contacted_people > 0 and held_back_people > 0 then
-            cast(contacted_outcomes as {{ float }}) / contacted_people end           as contacted_rate_raw,
-        case when contacted_people > 0 and held_back_people > 0 then
-            cast(held_back_outcomes as {{ float }}) / held_back_people end           as held_back_rate_raw,
-        case when contacted_people > 0 and held_back_people > 0 then
-            cast(contacted_outcomes + held_back_outcomes as {{ float }}) / (contacted_people + held_back_people) end as pooled_rate,
-        case when contacted_people > 0 and held_back_people > 0 then
-            cast(contacted_gave_before as {{ float }}) / contacted_people end        as contacted_gave_before_rate,
-        case when contacted_people > 0 and held_back_people > 0 then
-            cast(held_back_gave_before as {{ float }}) / held_back_people end        as held_back_gave_before_rate,
-        case when contacted_people > 0 and held_back_people > 0 then
-            cast(contacted_gave_before + held_back_gave_before as {{ float }}) / (contacted_people + held_back_people) end as pooled_gave_before_rate,
-        case when contacted_people > 0 and held_back_people > 0 then
-            1.0 / contacted_people + 1.0 / held_back_people end                      as inverse_sizes
+        case when test_people > 0 and control_people > 0 then
+            cast(test_outcomes as {{ float }}) / test_people end           as test_rate_raw,
+        case when test_people > 0 and control_people > 0 then
+            cast(control_outcomes as {{ float }}) / control_people end           as control_rate_raw,
+        case when test_people > 0 and control_people > 0 then
+            cast(test_outcomes + control_outcomes as {{ float }}) / (test_people + control_people) end as pooled_rate,
+        case when test_people > 0 and control_people > 0 then
+            cast(test_gave_before as {{ float }}) / test_people end        as test_gave_before_rate,
+        case when test_people > 0 and control_people > 0 then
+            cast(control_gave_before as {{ float }}) / control_people end        as control_gave_before_rate,
+        case when test_people > 0 and control_people > 0 then
+            cast(test_gave_before + control_gave_before as {{ float }}) / (test_people + control_people) end as pooled_gave_before_rate,
+        case when test_people > 0 and control_people > 0 then
+            1.0 / test_people + 1.0 / control_people end                      as inverse_sizes
     from joined
 
 ),
@@ -143,40 +143,40 @@ select
     group_id,
     measure,
     window_days,
-    intended_held_back_pct,
-    contacted_people,
-    held_back_people,
-    case when contacted_people + held_back_people > 0 then
-        cast(held_back_people as {{ float }}) / (contacted_people + held_back_people) end   as held_back_share,
+    intended_control_pct,
+    test_people,
+    control_people,
+    case when test_people + control_people > 0 then
+        cast(control_people as {{ float }}) / (test_people + control_people) end   as control_share,
     first_assigned_date,
     last_assigned_date,
     result_date,
     is_finished,
-    case when is_finished then contacted_rate_raw end                                        as contacted_rate,
-    case when is_finished then held_back_rate_raw end                                        as held_back_rate,
-    case when is_finished then contacted_rate_raw - held_back_rate_raw end                   as rate_difference,
-    case when is_finished then contacted_rate_raw - held_back_rate_raw - rate_margin end     as difference_low,
-    case when is_finished then contacted_rate_raw - held_back_rate_raw + rate_margin end     as difference_high,
+    case when is_finished then test_rate_raw end                                        as test_rate,
+    case when is_finished then control_rate_raw end                                        as control_rate,
+    case when is_finished then test_rate_raw - control_rate_raw end                   as rate_difference,
+    case when is_finished then test_rate_raw - control_rate_raw - rate_margin end     as difference_low,
+    case when is_finished then test_rate_raw - control_rate_raw + rate_margin end     as difference_high,
     case
         when not is_finished                                                then 'not_finished'
-        when contacted_rate_raw - held_back_rate_raw - rate_margin > 0      then 'lift'
-        when contacted_rate_raw - held_back_rate_raw + rate_margin < 0      then 'drop'
+        when test_rate_raw - control_rate_raw - rate_margin > 0      then 'lift'
+        when test_rate_raw - control_rate_raw + rate_margin < 0      then 'drop'
         else 'no_difference'
     end                                                                                      as result,
-    case when is_finished then cast(contacted_revenue as {{ float }}) / contacted_people end as contacted_revenue_per_person,
-    case when is_finished then cast(held_back_revenue as {{ float }}) / held_back_people end as held_back_revenue_per_person,
+    case when is_finished then cast(test_revenue as {{ float }}) / test_people end as test_revenue_per_person,
+    case when is_finished then cast(control_revenue as {{ float }}) / control_people end as control_revenue_per_person,
     case when is_finished then
-        (cast(contacted_revenue as {{ float }}) / contacted_people
-         - cast(held_back_revenue as {{ float }}) / held_back_people) * contacted_people end as extra_revenue,
-    contacted_gave_before_rate,
-    held_back_gave_before_rate,
-    case when contacted_people + held_back_people > 0 then
-        abs(cast(held_back_people as {{ float }}) / (contacted_people + held_back_people)
-            - intended_held_back_pct / 100) <= {{ settings.split_tolerance }} end            as is_split_as_intended,
+        (cast(test_revenue as {{ float }}) / test_people
+         - cast(control_revenue as {{ float }}) / control_people) * test_people end as extra_revenue,
+    test_gave_before_rate,
+    control_gave_before_rate,
+    case when test_people + control_people > 0 then
+        abs(cast(control_people as {{ float }}) / (test_people + control_people)
+            - intended_control_pct / 100) <= {{ settings.split_tolerance }} end            as is_split_as_intended,
     case when gave_before_margin is not null then
-        abs(contacted_gave_before_rate - held_back_gave_before_rate) <= gave_before_margin + 1e-9 end as is_balanced,
-    case when contacted_people > 0 and held_back_people > 0 then
-        abs(cast(held_back_people as {{ float }}) / (contacted_people + held_back_people)
-            - intended_held_back_pct / 100) <= {{ settings.split_tolerance }}
-        and abs(contacted_gave_before_rate - held_back_gave_before_rate) <= gave_before_margin + 1e-9 end as is_trustworthy
+        abs(test_gave_before_rate - control_gave_before_rate) <= gave_before_margin + 1e-9 end as is_balanced,
+    case when test_people > 0 and control_people > 0 then
+        abs(cast(control_people as {{ float }}) / (test_people + control_people)
+            - intended_control_pct / 100) <= {{ settings.split_tolerance }}
+        and abs(test_gave_before_rate - control_gave_before_rate) <= gave_before_margin + 1e-9 end as is_trustworthy
 from margins

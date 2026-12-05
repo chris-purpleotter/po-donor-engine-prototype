@@ -444,6 +444,32 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.19.0 (breaking): bands live on columns; test / control; "Start from" boxes.**
+- **Bands on columns, defined once.** `people_extra_columns` entries are always `- name: x` (the plain string form
+  stops the build with the new form), optionally with `bands` -> `attr_x_band` next to `attr_x` everywhere person
+  columns go (group rules, foundation, `pocore__person__group`, the report). New var `acquisition_channel_bands` ->
+  `acquisition_channel_band` (a copy of `acquisition_channel` without it). Engine band columns: `first_gift_band`
+  (labels now "Under $25" ... "$1,000+", "No gift yet" instead of null) and new `lifetime_giving_band`. One list:
+  `pocore_engine_config__bands()`. A band is `{label, values: [...]}` or `{label, min, max}` (min inclusive, max
+  exclusive); one kind per column; overlaps stop the build; values in no band get the column's missing label
+  (default "Not recorded"). Helpers: `pocore_helpers__check_bands`, `__band_case`, `__band_labels`.
+- **Adding a column is not showing it.** `people_extra_columns` puts a column in the foundation and group rules;
+  only `module__insights.dimensions` puts it in the report.
+- **Report dimensions are `{name, label, section}` only** (`bands` on a dimension stops the build, pointing to column
+  bands). section: who / giving / reach (default: who for person columns, giving otherwise), exported on
+  `pocore_export__insights_dimensions`. At most 8 dimensions. Values in order are exported for lifecycle stages and
+  band columns. Defaults shrink to columns every client has: lifecycle stage, lifetime giving band, first gift band
+  (region and channel are client-specific). Warn test `pocore_dimension_cardinality`: a dimension with more than 8
+  values today.
+- **Groups can declare `boxes`** ({dimension: [values]}: lifecycle stage ids, band labels), the report checkboxes that
+  make the group up exactly; the six standard stage groups have them. `pocore_export__insights_group_boxes` (groups
+  whose box dimensions are all report dimensions) feeds "Start from" in the report; test `pocore_group_boxes_match`
+  checks people now = the cube's count for the boxes. In the demo it caught an inexact guess ("gave in the last 12
+  months" is not exactly stages sustainer + new + active: 395 vs 394), which was removed.
+- **Test sides renamed** `test` / `control` (the control is whatever would normally have happened: the usual letter,
+  or nothing). Config `control_pct`; columns `test_*` / `control_*`, `control_share`, `intended_control_pct`. Two
+  sides only; a three-version test is sent as two tests sharing the control people.
+
 **v0.18.0 (additive): experiment module, test results (§9.6 built).** Optional module `experiment`, on only when
 var `experiment_assignments_model` is set. Tests come from config (`module__experiment.tests`: id, label, measure
 (default gave), window_days (default 90), held_back_pct, group_id optional; checked by

@@ -31,6 +31,7 @@ select
     membership.month_end_date,
     month_end.lifecycle_stage,
     person.acquisition_channel,
+    person.acquisition_channel_band,
     person.region,
     month_end.first_gift_date,
     month_end.first_gift_band,
@@ -38,11 +39,12 @@ select
     month_end.days_since_last_gift,
     month_end.gift_count_lifetime,
     month_end.net_giving_lifetime,
+    month_end.lifetime_giving_band,
     month_end.net_giving_12m,
     month_end.is_recurring_active,
     month_end.is_reactivated
-    {%- for c in var('people_extra_columns') %},
-    person.attr_{{ c }}
+    {%- for c in pocore_client_config__people_attr_columns() %},
+    person.{{ c }}
     {%- endfor %}
 from pocore_group__membership__month as membership
 inner join latest

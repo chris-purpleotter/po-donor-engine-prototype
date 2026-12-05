@@ -1,10 +1,10 @@
 TestId,ContactId,Side,ListDate
-ye_2024,D01,Contacted,2024-11-01
-ye_2024,D03,Contacted,2024-11-01
-ye_2024,D02,Holdout,2024-11-01
-ye_2024,D05,Holdout,2024-11-01
-spring_2025,D06,Contacted,2025-01-01
-spring_2025,D08,Holdout,2025-01-01
-monthly_2026,D04,Contacted,2026-08-15
-monthly_2026,D10,Holdout,2026-08-15
-not_configured,D01,Contacted,2026-01-01
+ye_2024,D01,Mailed new letter,2024-11-01
+ye_2024,D03,Mailed new letter,2024-11-01
+ye_2024,D02,Control,2024-11-01
+ye_2024,D05,Control,2024-11-01
+spring_2025,D06,Mailed new letter,2025-01-01
+spring_2025,D08,Control,2025-01-01
+monthly_2026,D04,Mailed new letter,2026-08-15
+monthly_2026,D10,Control,2026-08-15
+not_configured,D01,Mailed new letter,2026-01-01

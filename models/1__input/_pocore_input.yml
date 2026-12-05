@@ -173,7 +173,7 @@ models:
 
   - name: pocore_input__experiment_assignment
     description: >
-      Optional contract (v0.18.0): who was contacted and who was held back in each test, enabled by var
+      Optional contract (v0.18.0): who got the test treatment and who was the control in each test, enabled by var
       experiment_assignments_model. One row per test x person, from whatever tool drew the list. The
       engine reads this; it never assigns anyone itself (DESIGN §9.6).
     data_tests:
@@ -197,12 +197,12 @@ models:
               config: {severity: warn}
       - name: arm
         data_type: string
-        description: "'contacted' or 'held_back'."
+        description: "'test' or 'control'."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['contacted', 'held_back']
+                values: ['test', 'control']
       - name: assigned_date
         data_type: date
         description: "The day the list was drawn. Results count gifts after this day."

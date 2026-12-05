@@ -22,7 +22,7 @@
 #}
 
 {%- set cap_percentile = 95 -%}
-{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') or var('spend_model', none) is not none -%}
+{%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
 with

@@ -1,6 +1,6 @@
 -- Hand-calculated pocore__experiment (as_of 2026-09-30, alpha 0.05 -> z 1.959964). Zero rows = pass.
--- ye_2024 (gave, 90 days from 2024-11-01 to 2025-01-30): contacted D01 (gave $75 on 2024-12-10), D03 (next gift
---   2025-11-20: no); held back D02, D05 (no gifts in the window). Rates 0.5 vs 0. Pooled p 0.25,
+-- ye_2024 (gave, 90 days from 2024-11-01 to 2025-01-30): test D01 (gave $75 on 2024-12-10), D03 (next gift
+--   2025-11-20: no); control D02, D05 (no gifts in the window). Rates 0.5 vs 0. Pooled p 0.25,
 --   se sqrt(.25 * .75 * (1/2 + 1/2)) = 0.433013, margin 0.848686 -> range -0.348686 to 1.348686: no_difference.
 --   Revenue per person 37.5 vs 0, extra 75. Gave before (365 days to 2024-11-01): D03 only -> 0.5 vs 0,
 --   within the margin: balanced. Held back 2 of 4 = 50%: as intended. Trustworthy.
@@ -34,13 +34,13 @@ from expected
 full outer join actual
     on actual.experiment_id = expected.experiment_id
 where expected.experiment_id is null or actual.experiment_id is null
-   or actual.contacted_people != expected.c_people or actual.held_back_people != expected.h_people
+   or actual.test_people != expected.c_people or actual.control_people != expected.h_people
    or actual.is_finished != expected.finished
    or actual.result != expected.result
-   {%- for a, e in [('contacted_rate', 'c_rate'), ('held_back_rate', 'h_rate'), ('difference_low', 'low'),
-                    ('difference_high', 'high'), ('contacted_revenue_per_person', 'c_rev'),
-                    ('held_back_revenue_per_person', 'h_rev'), ('extra_revenue', 'extra'),
-                    ('contacted_gave_before_rate', 'c_before'), ('held_back_gave_before_rate', 'h_before')] %}
+   {%- for a, e in [('test_rate', 'c_rate'), ('control_rate', 'h_rate'), ('difference_low', 'low'),
+                    ('difference_high', 'high'), ('test_revenue_per_person', 'c_rev'),
+                    ('control_revenue_per_person', 'h_rev'), ('extra_revenue', 'extra'),
+                    ('test_gave_before_rate', 'c_before'), ('control_gave_before_rate', 'h_before')] %}
    or (actual.{{ a }} is null) != (expected.{{ e }} is null)
    or abs(coalesce(actual.{{ a }}, 0) - coalesce(expected.{{ e }}, 0)) > 0.00001
    {%- endfor %}

@@ -7,14 +7,14 @@
             label: "Year-end appeal 2025"
             measure: gave               # optional, default gave (one of the engine's measures)
             window_days: 90             # optional, default 90 (one of the measure's windows)
-            held_back_pct: 10           # the share they meant to hold back
+            control_pct: 10              # the share they meant to put in the control
             group_id: std_lapsed        # optional: the group the list was drawn from
 
   Returns a list of dicts with every key present. Anything wrong stops the build and says what.
 #}
 {% macro pocore_client_config__experiment_tests() %}
     {%- set tests = pocore_client_config__module('experiment').tests or [] -%}
-    {%- set allowed = ['id', 'label', 'measure', 'window_days', 'held_back_pct', 'group_id'] -%}
+    {%- set allowed = ['id', 'label', 'measure', 'window_days', 'control_pct', 'group_id'] -%}
     {%- set out = [] -%}
     {%- set seen = [] -%}
     {%- for t in tests -%}
@@ -38,12 +38,12 @@
         {%- if window not in pocore_engine_config__kpi_windows(measure) -%}
             {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.id ~ "': window_days " ~ window ~ " is not one of " ~ pocore_engine_config__kpi_windows(measure) | join(', ') ~ " for " ~ measure) }}
         {%- endif -%}
-        {%- set pct = t.get('held_back_pct') -%}
+        {%- set pct = t.get('control_pct') -%}
         {%- if pct is none or (pct | float) <= 0 or (pct | float) >= 100 -%}
-            {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.id ~ "': held_back_pct must be a number between 0 and 100") }}
+            {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.id ~ "': control_pct must be a number between 0 and 100") }}
         {%- endif -%}
         {%- do out.append({'id': t.id, 'label': t.label, 'measure': measure, 'window_days': window,
-                           'held_back_pct': pct | float, 'group_id': t.get('group_id')}) -%}
+                           'control_pct': pct | float, 'group_id': t.get('group_id')}) -%}
     {%- endfor -%}
     {{ return(out) }}
 {% endmacro %}

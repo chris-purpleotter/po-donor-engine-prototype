@@ -20,7 +20,7 @@
 #}
 
 {%- set max_months = (pocore_client_config__module('cohort').survival_months + pocore_client_config__module('cohort').ltv_horizons_months) | max -%}
-{%- set has_cost = 'acquisition_cost' in var('people_extra_columns') or var('spend_model', none) is not none -%}
+{%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
 with
