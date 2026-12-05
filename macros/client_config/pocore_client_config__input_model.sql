@@ -1,5 +1,8 @@
 {#
-  Return the CLIENT model that provides one of the engine's inputs ('donors', 'gifts', ...).
+  Return the CLIENT model that provides one of the engine's inputs: 'people', 'gifts', and the
+  optional 'spend' and 'experiment_assignments'. Each input has a var <input>_model naming the
+  client model (defaults in dbt_project.yml: people_model 'people', gifts_model 'gifts'; the
+  optional ones default to null, which switches their input models off).
 
       {{ pocore_client_config__input_model('gifts') }}
         -> var('gifts_model')               e.g. 'conform_gifts' (engine default: 'gifts')

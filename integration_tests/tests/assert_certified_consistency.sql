@@ -1,8 +1,8 @@
 -- Certified tables must agree with each other and with foundation (DESIGN §6.2). Zero rows = pass.
 --   1. pocore__year = sums of pocore__person__year, per fiscal year (movement module)
 --   2. pocore_foundation__gift ties exactly to the gifts input (every gift once)
---   3. pocore__segment people_in_segment = membership rows at the latest month-end
---   4. pocore__cohort__age__breakdown adds up to pocore__cohort__age (cohort module)
+--   3. pocore__group people_in_group = membership rows at the latest month-end
+--   4. pocore__cohort__age__breakdown adds up to pocore__cohort__age, per cohort_type (cohort module)
 
 with year_check as (
 {%- if po_core.pocore_client_config__module_enabled('movement') %}
@@ -34,16 +34,16 @@ gift_check as (
     where f.n != c.n or abs(f.amt - c.amt) > 0.001
 ),
 
-segment_check as (
-    select s.segment_id
-    from {{ ref('pocore__segment') }} as s
+group_check as (
+    select s.group_id
+    from {{ ref('pocore__group') }} as s
     left join (
-        select segment_id, count(*) as n
+        select group_id, count(*) as n
         from {{ ref('pocore_group__membership__month') }}
         where month_end_date = (select max(month_end_date) from {{ ref('pocore_group__membership__month') }})
-        group by segment_id
-    ) as m on m.segment_id = s.segment_id
-    where coalesce(m.n, 0) != s.people_in_segment
+        group by group_id
+    ) as m on m.group_id = s.group_id
+    where coalesce(m.n, 0) != s.people_in_group
 )
 
 {%- if po_core.pocore_client_config__module_enabled('cohort') %},
@@ -52,26 +52,32 @@ cohort_check as (
     select c.cohort_year, c.age_months
     from {{ ref('pocore__cohort__age') }} as c
     inner join (
-        select cohort_year, age_months,
-               sum(sustainers_started) as started, sum(sustainers_observed) as observed,
-               sum(sustainers_giving) as giving, sum(revenue) as revenue
+        select cohort_type, cohort_year, age_months,
+               sum(people_started) as started, sum(people_observed) as observed,
+               sum(coalesce(people_giving, 0)) as giving, sum(coalesce(revenue, 0)) as revenue,
+               sum(coalesce(revenue_to_date, 0)) as revenue_to_date,
+               sum(coalesce(capped_revenue_to_date, 0)) as capped_revenue_to_date,
+               sum(coalesce(people_gave_again, 0)) as gave_again
         from {{ ref('pocore__cohort__age__breakdown') }}
-        group by cohort_year, age_months
-    ) as b on b.cohort_year = c.cohort_year and b.age_months = c.age_months
-    where b.started != c.sustainers_started or b.observed != c.sustainers_observed
-       or b.giving != c.sustainers_giving or abs(b.revenue - c.revenue) > 0.001
+        group by cohort_type, cohort_year, age_months
+    ) as b on b.cohort_type = c.cohort_type and b.cohort_year = c.cohort_year and b.age_months = c.age_months
+    where b.started != c.people_started or b.observed != c.people_observed
+       or b.giving != coalesce(c.people_giving, 0) or abs(b.revenue - coalesce(c.revenue, 0)) > 0.001
+       or abs(b.revenue_to_date - coalesce(c.revenue_to_date, 0)) > 0.001
+       or abs(b.capped_revenue_to_date - coalesce(c.capped_revenue_to_date, 0)) > 0.001
+       or b.gave_again != coalesce(c.people_gave_again, 0)
 )
 {%- endif %}
 
 -- uncapped revenue can never be below capped revenue
-select 'uncapped < capped revenue' as check_name, cast(segment_id as {{ dbt.type_string() }}) as detail
-from {{ ref('pocore__segment__month') }}
+select 'uncapped < capped revenue' as check_name, cast(group_id as {{ dbt.type_string() }}) as detail
+from {{ ref('pocore__group__month') }}
 where revenue_per_person_uncapped_365d < revenue_per_person_365d - 0.001
    or revenue_per_person_uncapped_90d  < revenue_per_person_90d  - 0.001
 union all
 select 'year vs person_year' as check_name, cast(fiscal_year as {{ dbt.type_string() }}) as detail from year_check
 union all select 'foundation gift vs input', null from gift_check
-union all select 'segment size vs membership', segment_id from segment_check
+union all select 'group size vs membership', group_id from group_check
 {%- if po_core.pocore_client_config__module_enabled('cohort') %}
 union all select 'cohort breakdown vs cohort', cast(cohort_year as {{ dbt.type_string() }}) from cohort_check
 {%- endif %}

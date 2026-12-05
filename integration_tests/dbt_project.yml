@@ -16,10 +16,18 @@ vars:
   po_core:
     people_model: conform_people
     gifts_model: conform_gifts
+    spend_model: conform_spend
+    experiment_assignments_model: conform_test_assignments
     # Fixed date so the expected lifecycle stages in tests/ never drift.
     as_of: '2026-09-30'
     # Extra (non-contract) columns brought through from the conform models (SPEC §6.5).
-    people_extra_columns: [is_board_member, acquisition_cost]
+    # v0.19.0: one form (- name: x), bands optional -> attr_x_band (ranges here; Not recorded for the rest)
+    people_extra_columns:
+      - name: is_board_member
+      - name: acquisition_cost
+        bands:
+          - {label: "Under $20", max: 20}
+          - {label: "$20+", min: 20}
     # Finance-reported revenue for the sign-off check: 2024 matches, 2025 is deliberately off.
     finance_totals_model: finance_totals
     gifts_extra_columns: [campaign_code]
@@ -31,13 +39,17 @@ vars:
       - {source: gift, agg: max, column: amount, window: lifetime}
       - {source: gift, agg: days_since, label: recurring, where: "gift_type = 'recurring'", window: lifetime}
       - {source: gift, agg: any, window: ytd}
-    # Module group (required): segments, splits, sets and test-planning settings.
+    # Module group (required): groups (one rule each) and test-planning settings.
     module__group:
-      # Custom segments, as a client would add them (prove custom rules + attributes work).
-      segments:
+      # Custom groups, as a client would add them (prove custom rules + attributes work).
+      groups:
         - id: cust_lapsed_100_v1
           label: "Lapsed, $100+ lifetime"
           rule: "lifecycle_stage = 'lapsed' and net_giving_lifetime >= 100"
+          # the same people as report checkboxes ("Start from"); pocore_group_boxes_match checks it
+          boxes:
+            lifecycle_stage: [lapsed]
+            lifetime_giving_band: ["$100 - $249", "$250 - $999", "$1,000+"]
         - id: cust_board_v1
           label: "Board members (who've served)"   # apostrophe on purpose: tests quoting (D10 trap 7)
           rule: "attr_is_board_member"
@@ -47,27 +59,28 @@ vars:
           rule: "not is_recurring_active"
           primary_kpi: started_monthly
           primary_window_days: 90
-        # split_by: also one segment per value (cust_givers_v1__web, cust_givers_v1__direct_mail ...)
         - id: cust_big_gift_v1
           label: "Gave $100+ in one gift"
           rule: "rollup_gift_count_100_plus_lifetime >= 1"
         - id: cust_givers_v1
           label: "Has given"
           rule: "gift_count_lifetime > 0"
-          split_by: acquisition_channel
-      # Break down a STANDARD segment without redefining it.
-      standard_splits:
-        std_lapsed_v1: region
-      # A set: non-overlapping populations, first match wins, plus everyone else.
-      segment_sets:
-        - id: set_lapsed_value_v1
-          segments: [cust_lapsed_100_v1, std_lapsed_v1]
-          include_remainder: true
+        # what a split used to do (v0.14.0 removed split_by): one value, written as its own group
+        - id: cust_givers_web_v1
+          label: "Has given, recruited on the web"
+          rule: "gift_count_lifetime > 0 and acquisition_channel = 'Web'"
     module__cohort:
       # Short horizons so the 3-month fixture sustainer (D05) produces checkable numbers;
       # 12 and 6 prove months nobody has reached yet come back null, not 0.
       survival_months: [2, 6]
       ltv_horizons_months: [3, 12]
+    # Test results (v0.18.0): tests from config, sides from conform_test_assignments. See assert_experiment_readout.
+    module__experiment:
+      tests:
+        - {id: ye_2024, label: "Year-end appeal 2024", window_days: 90, control_pct: 50, group_id: cust_givers_v1}
+        - {id: spring_2025, label: "Spring renewal (who's refunded)", window_days: 30, control_pct: 50}
+        - {id: monthly_2026, label: "Monthly ask 2026", measure: started_monthly, window_days: 90, control_pct: 20}
+        - {id: planned_2027, label: "Planned, nobody assigned yet", control_pct: 10}
     # Supporter Insights export: a client attr_ column, bands, and an apostrophe on purpose (D10 trap 7).
     module__insights:
       client_name: "Integration test (who's tested)"
@@ -75,8 +88,5 @@ vars:
       dimensions:
         - {name: lifecycle_stage, label: "Stage"}
         - {name: attr_is_board_member, label: "Board member"}
-        - name: lifetime_giving
-          label: "Lifetime giving"
-          bands:
-            - {label: "Under $100", sql: "net_giving_lifetime < 100"}
-            - {label: "$100+", sql: "net_giving_lifetime >= 100"}
+        - {name: lifetime_giving_band, label: "Lifetime giving"}
+        - {name: attr_acquisition_cost_band, label: "Recruitment cost", section: reach}

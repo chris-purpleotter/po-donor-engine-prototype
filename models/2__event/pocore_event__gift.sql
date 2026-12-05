@@ -1,18 +1,31 @@
 {#
-pocore_event__gift — ONE ROW PER GIFT (every gift in the contract, refunds and
-ineligible gifts included). The gift's own columns plus the engine's gift-level
-definitions. The single source for both: rollups and the foundation read gifts ONLY from
-here, never from pocore_input__gifts, so the definitions can't drift. EVENT layer: one row
-per thing that happened, labelled; no aggregation.
-Column definitions: _pocore_event.yml.
+  pocore_event__gift — ONE ROW PER GIFT: every gift in the contract, refunds and ineligible
+  gifts included. EVENT layer: one row per thing that happened, labelled; no aggregation.
+
+  The gift's own columns (from pocore_input__gifts, plus the client's attr_* gift columns from
+  pocore_input__gifts_attr) and the engine's gift-level definitions. The single source for both:
+  rollups and the foundation read gifts ONLY from here, never from pocore_input__gifts, so the
+  definitions can't drift. Column definitions: _pocore_event.yml.
+
+  "Real gift" below means KPI-eligible and not a refund. The definitions:
+    is_qualifying               counts as "gave": a real gift that is one-time, or the first
+                                payment of a recurring schedule (a new sign-up)
+    is_recurring_payment        a real recurring payment (any payment in a schedule)
+    is_first_recurring_payment  a real recurring payment on its schedule's first payment date
+    gift_number / is_first_gift / previous_gift_date / days_since_previous_gift
+                                the person's real gifts in order (date, then gift_id);
+                                null / false for refunds and ineligible gifts
+    is_reactivation_gift        a real gift more than pocore_engine_config__active_days() (365)
+                                days after the person's previous real gift
 #}
 with
     pocore_input__gifts as (select * from {{ ref("pocore_input__gifts") }}),
 
     pocore_input__gifts_attr as (select * from {{ ref("pocore_input__gifts_attr") }}),
 
-    -- Eligible, real gifts: the ones that count as giving.
-    eligible_gifts as (
+    -- Each person's real gifts in order, with the gap since the one before.
+    -- gift_id breaks ties between gifts on the same day, so the order is stable.
+    eligible_gift_sequence as (
 
         select
             gift_id,
@@ -21,13 +34,25 @@ with
             ) as gift_number,
             lag(gift_date) over (
                 partition by person_id order by gift_date, gift_id
-            ) as previous_gift_date
+            ) as previous_gift_date,
+            gift_date
         from pocore_input__gifts
         where is_kpi_eligible and not is_refund
 
     ),
 
-    -- First payment of each recurring schedule = the sign-up.
+    eligible_gift_gaps as (
+
+        select
+            gift_id,
+            gift_number,
+            previous_gift_date,
+            {{ dbt.datediff("previous_gift_date", "gift_date", "day") }} as days_since_previous_gift  -- null for the first gift
+        from eligible_gift_sequence
+
+    ),
+
+    -- First real payment of each recurring schedule = the sign-up date.
     schedule_starts as (
 
         select recurring_schedule_id, min(gift_date) as first_payment_date
@@ -41,6 +66,7 @@ select
     pocore_input__gifts.gift_id,
     pocore_input__gifts.person_id,
     pocore_input__gifts.gift_date,
+
     -- the gift as the contract has it (so person-level models need nothing else)
     pocore_input__gifts.amount,
     pocore_input__gifts.gift_type,
@@ -54,7 +80,10 @@ select
     {%- for c in var("gifts_extra_columns") %}
         pocore_input__gifts_attr.attr_{{ c }},
     {%- endfor %}
-    -- the engine's definitions
+
+    -- the engine's definitions.
+    -- coalesce(..., false): schedule_starts.first_payment_date is null for one-time gifts and
+    -- gifts with no schedule id (left join), which would otherwise make the flag null.
     coalesce(
         pocore_input__gifts.is_kpi_eligible
         and not pocore_input__gifts.is_refund
@@ -63,7 +92,7 @@ select
             or pocore_input__gifts.gift_date = schedule_starts.first_payment_date
         ),
         false
-    ) as is_qualifying,  -- counts as "gave" -- eligible, not a refund, and one-time or first recurring gift in a schedule.
+    ) as is_qualifying,
     (
         pocore_input__gifts.is_kpi_eligible
         and not pocore_input__gifts.is_refund
@@ -76,32 +105,26 @@ select
         and pocore_input__gifts.gift_date = schedule_starts.first_payment_date,
         false
     ) as is_first_recurring_payment,
-    eligible_gifts.gift_number,
-    coalesce(eligible_gifts.gift_number = 1, false) as is_first_gift,
-    eligible_gifts.previous_gift_date,
-    {{
-        dbt.datediff(
-            "eligible_gifts.previous_gift_date",
-            "pocore_input__gifts.gift_date",
-            "day",
-        )
-    }} as days_since_previous_gift,
+
+    -- the person's real gifts in order (null / false for refunds and ineligible gifts: no
+    -- eligible_gift_gaps row)
+    eligible_gift_gaps.gift_number,
+    coalesce(eligible_gift_gaps.gift_number = 1, false) as is_first_gift,
+    eligible_gift_gaps.previous_gift_date,
+    eligible_gift_gaps.days_since_previous_gift,
+    -- a win-back: more than active_days (365) since the person's previous real gift; first gifts never count
     coalesce(
-        eligible_gifts.previous_gift_date is not null
-        and {{
-            dbt.datediff(
-                "eligible_gifts.previous_gift_date",
-                "pocore_input__gifts.gift_date",
-                "day",
-            )
-        }} > {{ pocore_engine_config__active_days() }},
+        eligible_gift_gaps.previous_gift_date is not null
+        and eligible_gift_gaps.days_since_previous_gift > {{ pocore_engine_config__active_days() }},
         false
-    ) as is_reactivation_gift  -- a win-back: more than 365 days (pocore_engine_config__active_days) since the person's previous gift; first gifts never count
+    ) as is_reactivation_gift
 from pocore_input__gifts
 left join
     pocore_input__gifts_attr
     on pocore_input__gifts_attr.gift_id = pocore_input__gifts.gift_id
-left join eligible_gifts on eligible_gifts.gift_id = pocore_input__gifts.gift_id
+left join
+    eligible_gift_gaps
+    on eligible_gift_gaps.gift_id = pocore_input__gifts.gift_id
 left join
     schedule_starts
     on schedule_starts.recurring_schedule_id = pocore_input__gifts.recurring_schedule_id

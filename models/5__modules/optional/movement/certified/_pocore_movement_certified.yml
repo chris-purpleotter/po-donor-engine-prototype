@@ -12,7 +12,7 @@ models:
       One row per fiscal year (the whole file, individuals): the donor movement funnel.
       total_donors = new + second_year + continuing + reactivated + reactivated_second_year, and it
       balances: this year's total = last year's total - lost + new + reactivated. Retention rates
-      are vs last year, with their denominators. is_partial_year = current year to date.
+      are vs last year, with their denominators. is_partial_year = current year to date; compare it with the same_period columns (v0.12.0), not last year's whole-year numbers.
       has_full_history = false for the first 5 years of data, when New/Reactivated over-count.
     data_tests:
       - pocore_unique_combination:
@@ -26,21 +26,67 @@ models:
         description: "Second-year donors / last year's new donors."
       - name: overall_retention
         description: "(Second year + continuing + reactivated second year) / last year's total donors."
+      - name: revenue_reactivated
+        description: "This year's giving from Reactivated donors (back after a 2-4 year gap)."
+      - name: revenue_retained
+        description: "This year's giving from retained donors: gave last year and this year (Second year, Continuing, Reactivated - second year)."
+      - name: revenue_upgrade
+        description: "Retained donors who gave more than last year: the total increase. Summable."
+      - name: revenue_downgrade
+        description: "Retained donors who gave less than last year: the total decrease, as a positive number. Summable."
+      - name: revenue_lost
+        description: "Last year's giving from donors who didn't give this year (the lost_donors)."
+      - name: upgraded_donors
+        description: "Retained donors who gave more than last year. upgraded + same + downgraded = retained donors."
+      - name: same_donors
+        description: "Retained donors who gave exactly the same amount as last year."
+      - name: downgraded_donors
+        description: "Retained donors who gave less than last year."
+      - name: last_year_revenue
+        description: "Last fiscal year's revenue (null for the first year of data). The dollar_retention denominator."
+      - name: dollar_retention
+        description: >
+          revenue_retained / last_year_revenue: of every $1 last year's donors gave, how much the same
+          people gave this year. New and reactivated donors are excluded. To pool several years, sum the
+          numerator and denominator first. Ignore the current year (is_partial_year): donors who haven't
+          given yet count as lost.
+      - name: same_period_end_date
+        description: "v0.12.0: the as_of date moved into this fiscal year (as_of itself for the current year; Feb 29 becomes Feb 28). The end of the same-period columns."
+      - name: same_period_revenue
+        description: "Giving from the start of this fiscal year to same_period_end_date. For the current year it equals revenue."
+      - name: same_period_donors
+        description: "Donors with a real gift from the start of this fiscal year to same_period_end_date."
+      - name: last_year_same_period_revenue
+        description: >
+          The previous year's same_period_revenue: what had come in by the same point last year. Compare a
+          year in progress with this, never with last_year_revenue (a whole year): up/down % =
+          (same_period_revenue - last_year_same_period_revenue) / last_year_same_period_revenue.
+      - name: last_year_same_period_donors
+        description: "The previous year's same_period_donors."
 
   - name: pocore__cohort__year
     description: >
-      One row per first-gift cohort x fiscal year (cohort_type = 'first_gift'; cohort_year = fiscal
-      year of the first-ever gift). Follows each cohort through later years: total_donors (members
-      who gave that year, by annual status) and pct_of_cohort (the retention curve). Don't add
-      total_donors across years: the same person gives in several.
+      One row per cohort type x first-gift cohort x fiscal year (cohort_year = fiscal year of the
+      first-ever gift). cohort_type 'first_gift' = everyone; 'first_one_time' (v0.15.0) = only people
+      whose first gift was one-time (the one-time track; any gift that year counts as giving, so
+      going monthly counts as staying). Follows each cohort through later years: total_donors
+      (members who gave that year, by annual status) and pct_of_cohort (the retention curve). Filter
+      ONE cohort_type. Don't add total_donors across years: the same person gives in several.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['cohort_type', 'cohort_year', 'fiscal_year']}
     columns:
       - name: years_since_acquisition
         description: "0 = the acquisition year."
+      - name: cohort_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['first_gift', 'first_one_time']
       - name: pct_of_cohort
-        description: "Share of the cohort that gave this year."
+        description: "Share of the cohort that gave this year: total_donors / cohort_size."
+      - name: is_partial_year
+        description: "fiscal_year is the year in progress: the number so far."
 
   - name: pocore__person__year
     description: >

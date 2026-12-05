@@ -1,42 +1,59 @@
 {#
-  pocore_group__power — what an experiment on each segment could detect if launched now
-  (SPEC §3.2). INTERNAL statistics: the full grid the certified tables read from.
-  One row per segment_id x kpi_id x outcome_window_days x baseline_lookback_months x holdout_pct.
-  Split and set segments are ordinary segments here, so "is this split big enough to test on
-  its own?" is answered too.
+  pocore_group__power — what an experiment on each group could detect if launched now
+  (SPEC §3.2). INTERNAL statistics: the full grid the certified tables read from
+  (pocore__group via pocore_sql__group_summary, and pocore__group__test_option).
 
-    n_eligible         size at the latest anchor (the as_of month-end)
-    baseline_value     pooled over the most recent N COMPLETE anchors: sum(value*n) / sum(n)
-    baseline_recent    pooled over only the last few complete anchors: today's normal
-    baseline_variance  pooled from each anchor's mean and variance (exact for rates: p(1-p))
-    mde_abs            smallest absolute lift detectable with this holdout:
-                       (z_{1-alpha/2} + z_{power}) * sqrt(variance * (1/n_treatment + 1/n_holdout))
-    mde_abs_recent     the same, using today's normal (use this when is_unstable)
+  ONE ROW = one group x KPI x outcome window x baseline lookback x holdout %.
+  Reads pocore_group__baselines__month (one row per group x KPI x window x anchor month-end).
+  A "series" below = one group x KPI x window: the run of anchor month-ends we pool over.
+
+  Baselines: "what rate should we expect from the control group?"
+    n_eligible         group size at the latest anchor (the as_of month-end)
+    baseline_value     pooled over the most recent N COMPLETE anchors (N = the lookback),
+                       weighting each month by its group size: sum(value*n) / sum(n)
+    baseline_recent    the same, over only the last few complete anchors
+                       (baseline_recent_anchors): "today's normal"
     baseline_same_season  pooled over the complete anchors 11-13 months before as_of: the
                        same season last year. A test launched now runs through the same months,
                        so this is the best guess at the control group's rate (year-end giving
                        makes "recent" misleading every autumn).
     baseline_planning  same-season if available, else recent (planning_basis says which).
-                       mde_abs_planning / is_testable / the srv planning numbers use it.
+                       mde_abs_planning / is_testable / the certified planning numbers use it.
+    baseline_variance  pooled from each anchor's mean and variance (see `pooled_by_lookback`).
     revenue_gap_recent rate KPIs: revenue_gap_per_success pooled over the recent anchors
                        (what one extra success has been worth); null for mean KPIs
-    is_testable        detectable lift (vs the planning baseline) is no bigger than
-                       max_plausible_relative_lift; otherwise a test will almost certainly
-                       come back inconclusive
+
+  Detectable lift (MDE, "minimum detectable effect"), in plain words: the smallest true
+  improvement a test of this size would catch with probability `power` (default 80%) while
+  wrongly "finding" an effect no more than `alpha` of the time (default 5%, two-sided):
+      mde_abs = (z_{1-alpha/2} + z_{power}) * sqrt(variance * (1/n_treatment + 1/n_holdout))
+  sqrt(...) is the standard error of the difference between the treated and held-out
+  groups' rates (or means); the z's turn alpha and power into "how many standard errors".
+  Bigger groups and holdouts closer to 50% shrink it.
+    mde_abs            vs the pooled baseline
+    mde_abs_recent     vs today's normal (use this when is_unstable)
+    mde_abs_planning   vs the planning baseline (what the certified tables show)
+    mde_relative*      the same as a fraction of the matching baseline (+0.10 = +10%)
+    is_testable        mde_relative_planning is no bigger than max_plausible_relative_lift;
+                       otherwise a test will almost certainly come back inconclusive
+
+  Jinja names below: lb = a baseline lookback (months), h = a holdout %.
 #}
 
-{%- set alpha = pocore_client_config__module('group').alpha | float -%}
-{%- set power = pocore_client_config__module('group').power | float -%}
+{%- set group_settings = pocore_client_config__module('group') -%}
+{%- set alpha = group_settings.alpha | float -%}
+{%- set power = group_settings.power | float -%}
+{#- z_{1-alpha/2} + z_{power}: e.g. 1.96 + 0.84 = 2.80 for alpha 0.05, power 0.8 -#}
 {%- set z_total = pocore_helpers__z(1 - alpha / 2) + pocore_helpers__z(power) -%}
-{%- set holdouts = pocore_client_config__module('group').holdout_grid -%}
-{%- set lookbacks = pocore_client_config__module('group').baseline_lookback_months -%}
-{%- set recent_anchors = pocore_client_config__module('group').baseline_recent_anchors | int -%}
-{%- set instability_threshold = pocore_client_config__module('group').baseline_instability_threshold | float -%}
-{%- set max_lift = pocore_client_config__module('group').max_plausible_relative_lift | float -%}
+{%- set holdouts = group_settings.holdout_grid -%}
+{%- set lookbacks = group_settings.baseline_lookback_months -%}
+{%- set recent_anchors = group_settings.baseline_recent_anchors | int -%}
+{%- set instability_threshold = group_settings.baseline_instability_threshold | float -%}
+{%- set max_lift = group_settings.max_plausible_relative_lift | float -%}
 {%- set float_type = dbt.type_float() -%}
-{#- The keys that identify one baseline series (a segment, or a slice of one). -#}
-{%- set keys = ['segment_id', 'kpi_id', 'outcome_window_days'] -%}
-{%- set desc_cols = ['segment_label', 'segment_source', 'parent_segment_id', 'split_by', 'split_value', 'segment_set_id'] -%}
+{#- The keys that identify one baseline series: a group x KPI x window. -#}
+{%- set keys = ['group_id', 'kpi_id', 'outcome_window_days'] -%}
+{%- set desc_cols = ['group_label', 'group_source'] -%}
 
 with
 
@@ -48,13 +65,14 @@ baselines as (
 
 ),
 
--- Size today = n at the LATEST month-end (as_of's), for every series; 0 when the segment
--- (or slice) has nobody now. Using each series' own latest anchor instead would show a
--- stale size for a segment that has since emptied. Window completeness doesn't matter for size.
-latest as (
+-- Size today = n at the LATEST month-end (as_of's), for every series; 0 when the group
+-- has nobody now. Using each series' own latest anchor instead would show a stale size for
+-- a group that has since emptied. Window completeness doesn't matter for size.
+latest_anchor as (
     select max(anchor_date) as latest_anchor_date from baselines
 ),
 
+-- Every series that has ever existed, with its descriptive columns.
 series as (
     select
         {{ keys | join(', ') }},
@@ -70,17 +88,18 @@ eligible as (
 
     select
         series.*,
-        latest.latest_anchor_date,
+        latest_anchor.latest_anchor_date,
         coalesce(baselines.n, 0)    as n_eligible
     from series
-    cross join latest
+    cross join latest_anchor
     left join baselines
-        on {% for k in keys %}baselines.{{ k }} = series.{{ k }} and {% endfor %}baselines.anchor_date = latest.latest_anchor_date
+        on {% for k in keys %}baselines.{{ k }} = series.{{ k }} and {% endfor %}baselines.anchor_date = latest_anchor.latest_anchor_date
 
 ),
 
--- Most recent complete anchors first.
-ranked as (
+-- Only COMPLETE anchors (the whole outcome window has passed), numbered most recent first
+-- within each series. All the baselines below pool from these.
+complete_anchors_ranked as (
 
     select
         baselines.*,
@@ -90,7 +109,13 @@ ranked as (
 
 ),
 
-pooled as (
+-- Pooled baseline over the last `lb` complete anchors, one block per configured lookback.
+-- Pooled variance = (average of each person's squared outcome) - (pooled mean)^2, where an
+-- anchor's average squared outcome is its variance + its mean^2. Weighted by n, so this is
+-- the variance you'd get from stacking all those month-ends' people together. (For rates,
+-- variance = p(1-p) makes this exact; for revenue it uses each month's sample variance,
+-- so it is a close approximation.)
+pooled_by_lookback as (
     {% for lb in lookbacks %}
     select
         {{ keys | join(', ') }},
@@ -99,25 +124,25 @@ pooled as (
         min(value)                                                  as baseline_min,
         max(value)                                                  as baseline_max,
         sum(value * n) / sum(n)                                     as baseline_value,
-        -- pooled second moment minus pooled mean squared
         sum(n * (variance + value * value)) / sum(n)
             - (sum(value * n) / sum(n)) * (sum(value * n) / sum(n)) as baseline_variance
-    from ranked
+    from complete_anchors_ranked
     where recency_rank <= {{ lb }}
     group by {{ keys | join(', ') }}
     {% if not loop.last %}union all{% endif %}
     {% endfor %}
 ),
 
--- Same season last year: complete anchors whose month is 11-13 months before as_of's month.
-seasonal as (
+-- Same season last year: complete anchors whose month is 11-13 months before as_of's month
+-- (three month-ends centred on "a year ago"). Same pooling as above.
+same_season_last_year as (
 
     select
         {{ keys | join(', ') }},
         sum(value * n) / sum(n)                                     as baseline_same_season,
         sum(n * (variance + value * value)) / sum(n)
             - (sum(value * n) / sum(n)) * (sum(value * n) / sum(n)) as baseline_same_season_variance
-    from ranked
+    from complete_anchors_ranked
     where cast({{ dbt.date_trunc('month', 'anchor_date') }} as date)
           between cast({{ dbt.dateadd('month', -13, dbt.date_trunc('month', pocore_client_config__as_of_date())) }} as date)
               and cast({{ dbt.dateadd('month', -11, dbt.date_trunc('month', pocore_client_config__as_of_date())) }} as date)
@@ -125,7 +150,8 @@ seasonal as (
 
 ),
 
--- "Today's normal": pooled over only the most recent few complete anchors.
+-- "Today's normal": pooled over only the most recent few complete anchors. Same pooling as
+-- above. revenue_gap_recent is n-weighted over the anchors that have a gap (rate KPIs).
 recent as (
 
     select
@@ -135,80 +161,86 @@ recent as (
             - (sum(value * n) / sum(n)) * (sum(value * n) / sum(n)) as baseline_recent_variance,
         sum(revenue_gap_per_success * n)
             / nullif(sum(case when revenue_gap_per_success is not null then n end), 0) as revenue_gap_recent
-    from ranked
+    from complete_anchors_ranked
     where recency_rank <= {{ recent_anchors }}
     group by {{ keys | join(', ') }}
 
 ),
 
--- Every lookback for every series, so a segment with NO complete history yet (a new custom
--- segment, a new split value) still gets rows: its size, with empty rates, instead of vanishing.
+-- Every lookback for every series, so a group with NO complete history yet (a new custom
+-- group) still gets rows: its size, with empty rates, instead of vanishing.
 lookback_list as (
     {% for lb in lookbacks %}
     select {{ lb }} as baseline_lookback_months {% if not loop.last %}union all{% endif %}
     {% endfor %}
 ),
 
-holdouts as (
+holdout_list as (
     {% for h in holdouts %}
     select {{ h }} as holdout_pct {% if not loop.last %}union all{% endif %}
     {% endfor %}
 ),
 
+-- The output grid: every series x lookback x holdout %, with its baselines, stability flags,
+-- variances (negative rounding noise clamped to 0) and the treated / held-out group sizes.
 sized as (
 
     select
-        eligible.segment_id, {% for c in desc_cols %}eligible.{{ c }}, {% endfor %}
+        eligible.group_id, {% for c in desc_cols %}eligible.{{ c }}, {% endfor %}
         eligible.kpi_id, eligible.metric_type, eligible.outcome_window_days,
         lookback_list.baseline_lookback_months,
-        holdouts.holdout_pct,
+        holdout_list.holdout_pct,
         eligible.latest_anchor_date,
         eligible.n_eligible,
-        coalesce(pooled.anchors_used, 0)                                         as anchors_used,
-        (coalesce(pooled.anchors_used, 0) < lookback_list.baseline_lookback_months)         as is_short_history,
-        pooled.baseline_value,
+        coalesce(pooled_by_lookback.anchors_used, 0)                                          as anchors_used,
+        (coalesce(pooled_by_lookback.anchors_used, 0) < lookback_list.baseline_lookback_months) as is_short_history,
+        pooled_by_lookback.baseline_value,
         recent.baseline_recent,
         recent.revenue_gap_recent,
-        seasonal.baseline_same_season,
-        coalesce(seasonal.baseline_same_season, recent.baseline_recent)               as baseline_planning,
-        case when seasonal.baseline_same_season is not null then 'same_season'
-             when recent.baseline_recent is not null then 'recent' end          as planning_basis,
-        pooled.baseline_min,
-        pooled.baseline_max,
-        -- Unstable = today's normal differs a lot from the pooled history, or the
-        -- history swings widely. Plan against baseline_recent when this is true.
+        same_season_last_year.baseline_same_season,
+        coalesce(same_season_last_year.baseline_same_season, recent.baseline_recent)          as baseline_planning,
+        case when same_season_last_year.baseline_same_season is not null then 'same_season'
+             when recent.baseline_recent is not null then 'recent' end                        as planning_basis,
+        pooled_by_lookback.baseline_min,
+        pooled_by_lookback.baseline_max,
+        -- Unstable = today's normal differs from the pooled history by more than
+        -- instability_threshold (relative), or the best month is more than double the worst.
+        -- Plan against baseline_recent when this is true.
         coalesce(
-            (pooled.baseline_value > 0
-                and abs(recent.baseline_recent - pooled.baseline_value) / pooled.baseline_value > {{ instability_threshold }})
-            or (pooled.baseline_min > 0 and pooled.baseline_max / pooled.baseline_min > 2),
-            false)                                                          as is_unstable,
-        case when pooled.baseline_variance < 0 then 0 else pooled.baseline_variance end as baseline_variance,
-        case when recent.baseline_recent_variance < 0 then 0 else recent.baseline_recent_variance end as baseline_recent_variance,
-        {{ pocore_helpers__clamp("coalesce(case when seasonal.baseline_same_season is not null
-                               then seasonal.baseline_same_season_variance end,
-                          recent.baseline_recent_variance)", low=0) }}           as baseline_planning_variance,
-        cast(eligible.n_eligible as {{ float_type }}) * holdouts.holdout_pct / 100        as n_holdout,
-        cast(eligible.n_eligible as {{ float_type }}) * (100 - holdouts.holdout_pct) / 100 as n_treatment
+            (pooled_by_lookback.baseline_value > 0
+                and abs(recent.baseline_recent - pooled_by_lookback.baseline_value) / pooled_by_lookback.baseline_value > {{ instability_threshold }})
+            or (pooled_by_lookback.baseline_min > 0 and pooled_by_lookback.baseline_max / pooled_by_lookback.baseline_min > 2),
+            false)                                                                            as is_unstable,
+        case when pooled_by_lookback.baseline_variance < 0 then 0 else pooled_by_lookback.baseline_variance end as baseline_variance,
+        case when recent.baseline_recent_variance < 0 then 0 else recent.baseline_recent_variance end           as baseline_recent_variance,
+        -- the variance that goes with baseline_planning: same-season if there is one, else recent
+        {{ pocore_helpers__clamp("coalesce(case when same_season_last_year.baseline_same_season is not null
+                               then same_season_last_year.baseline_same_season_variance end,
+                          recent.baseline_recent_variance)", low=0) }}                        as baseline_planning_variance,
+        cast(eligible.n_eligible as {{ float_type }}) * holdout_list.holdout_pct / 100         as n_holdout,
+        cast(eligible.n_eligible as {{ float_type }}) * (100 - holdout_list.holdout_pct) / 100 as n_treatment
     from eligible
     cross join lookback_list
-    left join pooled
-        on {% for k in keys %}pooled.{{ k }} = eligible.{{ k }} and {% endfor %}pooled.baseline_lookback_months = lookback_list.baseline_lookback_months
+    left join pooled_by_lookback
+        on {% for k in keys %}pooled_by_lookback.{{ k }} = eligible.{{ k }} and {% endfor %}pooled_by_lookback.baseline_lookback_months = lookback_list.baseline_lookback_months
     left join recent
         on {% for k in keys %}recent.{{ k }} = eligible.{{ k }}{% if not loop.last %} and {% endif %}{% endfor %}
-    left join seasonal
-        on {% for k in keys %}seasonal.{{ k }} = eligible.{{ k }}{% if not loop.last %} and {% endif %}{% endfor %}
-    cross join holdouts
+    left join same_season_last_year
+        on {% for k in keys %}same_season_last_year.{{ k }} = eligible.{{ k }}{% if not loop.last %} and {% endif %}{% endfor %}
+    cross join holdout_list
 
 ),
 
+-- The detectable lift (absolute) against each baseline. Null when either arm would have
+-- fewer than one person.
 with_mde as (
 
     select
         sized.*,
         case when n_holdout >= 1 and n_treatment >= 1
-             then {{ z_total }} * sqrt(baseline_variance * (1 / n_treatment + 1 / n_holdout)) end        as mde_abs,
+             then {{ z_total }} * sqrt(baseline_variance * (1 / n_treatment + 1 / n_holdout)) end          as mde_abs,
         case when n_holdout >= 1 and n_treatment >= 1
-             then {{ z_total }} * sqrt(baseline_recent_variance * (1 / n_treatment + 1 / n_holdout)) end as mde_abs_recent,
+             then {{ z_total }} * sqrt(baseline_recent_variance * (1 / n_treatment + 1 / n_holdout)) end   as mde_abs_recent,
         case when n_holdout >= 1 and n_treatment >= 1
              then {{ z_total }} * sqrt(baseline_planning_variance * (1 / n_treatment + 1 / n_holdout)) end as mde_abs_planning
     from sized
@@ -216,7 +248,7 @@ with_mde as (
 )
 
 select
-    segment_id, {{ desc_cols | join(', ') }},
+    group_id, {{ desc_cols | join(', ') }},
     kpi_id, metric_type, outcome_window_days,
     baseline_lookback_months, holdout_pct,
     latest_anchor_date, n_eligible, n_treatment, n_holdout,
@@ -233,8 +265,10 @@ select
     case when baseline_recent > 0 then mde_abs_recent / baseline_recent end as mde_relative_recent,
     mde_abs_planning,
     case when baseline_planning > 0 then mde_abs_planning / baseline_planning end as mde_relative_planning,
+    -- detectable relative lift is within what's plausible (false when it can't be computed)
     coalesce(
         baseline_planning > 0 and mde_abs_planning / baseline_planning <= {{ max_lift }},
         false)                                                              as is_testable,
-    cast({{ dbt.dateadd('day', 'outcome_window_days', pocore_client_config__as_of_date()) }} as date)        as readout_date_if_launched_now
+    -- when this row's outcome window would end if the test started at as_of
+    cast({{ dbt.dateadd('day', 'outcome_window_days', pocore_client_config__as_of_date()) }} as date) as readout_date_if_launched_now
 from with_mde

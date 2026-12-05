@@ -9,34 +9,147 @@ version: 2
 models:
   - name: pocore__cohort__age
     description: >
-      One row per sustainer cohort x month of life (cohort_type = 'first_recurring'; cohort_year =
-      fiscal year of the first recurring payment; age_months 1 = that month). Survival
-      (sustainers_giving / sustainers_observed), LTV to date, and when acquisition cost is supplied
-      CPA and LTV:CPA. sustainers_started is the cohort size, repeated on every row: don't sum it
-      over ages. Sustainers module only.
+      One row per cohort x age (whole cohorts). ALWAYS FILTER TO ONE cohort_type: a monthly donor is
+      in both. first_recurring = monthly donors by the fiscal year of their first recurring payment,
+      one row per month of life (1 = that month): survival, recurring revenue, value to date.
+      first_gift = all donors by the fiscal year of their first gift, one row per value horizon
+      (3, 6, 12, 24, 36 months by default): value to date capped and uncapped, second-gift rate.
+      Both: return per $1 of acquisition cost when it is supplied. Columns that don't apply to a
+      cohort_type are null. people_started is the cohort size, repeated on every age row: don't sum
+      it over ages.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['cohort_type', 'cohort_year', 'age_months']}
-    columns: &cohort_age_columns
-      - name: sustainers_observed
-        description: "Starters who have reached this month of life (it has fully happened)."
-      - name: sustainers_giving
-        description: "Observed starters who made a recurring payment this month."
+    columns:
+      - name: cohort_type
+        description: "What puts someone in the cohort: first_recurring (first recurring payment) or first_gift (first gift of any kind)."
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['first_recurring', 'first_gift']}
+      - name: cohort_year
+        description: "Fiscal year of the event that starts the cohort."
+      - name: age_months
+        description: "Months since the start. first_recurring: every month (1 = the month of the first payment). first_gift: the value horizons; the window is [first gift date, first gift date + age_months)."
+      - name: people_started
+        description: "Cohort size (the same on every age row; don't sum over ages)."
+      - name: people_observed
+        description: "People in the cohort who have reached this age (it has fully happened). The denominator of every per-person value."
+      - name: people_giving
+        description: "first_recurring only: observed people who made a recurring payment in this month."
       - name: survival_rate
-        description: "sustainers_giving / sustainers_observed. To pool cohorts: sum(sustainers_giving) / sum(sustainers_observed)."
-      - name: ltv_to_date
-        description: "Average recurring revenue per starter through this month (sum of monthly revenue per observed starter). Not summable."
-      - name: cost_per_new_sustainer
-        description: "Acquisition cost / paid starters (cost > 0). Null without acquisition_cost."
-      - name: ltv_to_cpa
-        description: "paid_ltv_to_date / cost_per_new_sustainer: revenue returned per $1 of acquisition cost by this month (paid starters on both sides)."
+        description: "first_recurring only: people_giving / people_observed. To pool cohorts: sum(people_giving) / sum(people_observed)."
+      - name: revenue
+        description: "first_recurring only: net recurring revenue in this month from observed people."
+      - name: value_to_date
+        description: >
+          Average giving per person from the start up to this age (not summable). first_recurring:
+          recurring payments only (sum of monthly revenue per observed person). first_gift: all
+          KPI-eligible giving, revenue_to_date / people_observed. Uncapped.
+      - name: revenue_to_date
+        description: "first_gift only: net giving of observed people from their first gift up to this age. Summable across channels."
+      - name: cap_amount
+        description: "first_gift only: the cohort's 95th percentile of giving to date among observed donors who gave more than $0 (nearest rank). Each donor is capped at this, never the total."
+      - name: capped_revenue_to_date
+        description: "first_gift only: revenue_to_date with each donor capped at cap_amount. Summable across channels (they share the cap)."
+      - name: capped_value_to_date
+        description: "first_gift only: capped_revenue_to_date / people_observed. Compare with value_to_date: a big gap means a few large donors."
+      - name: people_gave_again
+        description: "first_gift only: observed people with another qualifying gift by this age (a later one-time gift or a new recurring sign-up; routine recurring payments don't count)."
+      - name: second_gift_rate
+        description: "first_gift only: people_gave_again / people_observed. The 12-month row is the usual 'second gift within 12 months'."
+      - name: paid_people_started
+        description: "New people with a recruitment cost: the client's own per-person cost, or spend / new donors by channel and fiscal year (v0.13.0, spend_model). Null without either."
+      - name: paid_people_observed
+        description: "Paid people who have reached this age."
+      - name: paid_revenue
+        description: "first_recurring only: recurring revenue in this month from observed paid people."
+      - name: paid_revenue_to_date
+        description: "first_gift only: giving to date of observed paid people."
+      - name: cost_per_new_person
+        description: "Recruitment cost of the paid people / paid_people_started. Cost per person = the channel's spend that year / its new donors that year, or the client's own cost. Null without cost data."
+      - name: paid_value_to_date
+        description: "Value to date per observed paid person (same definition as value_to_date for the cohort_type)."
+      - name: return_per_dollar
+        description: "paid_value_to_date / cost_per_new_person: giving returned per $1 of acquisition cost by this age, before servicing costs (paid people on both sides). Uncapped."
+      - name: has_full_history
+        description: "The cohort started 5+ years after the first year of data. Earlier cohorts can hold people whose real start predates the data: treat them with care."
 
   - name: pocore__cohort__age__breakdown
     description: >
-      One row per sustainer cohort x month of life x breakdown value: the same columns as
-      pocore__cohort__age, split by acquisition channel (breakdown_by = 'acquisition_channel').
-      Within one breakdown_by, counts and revenue add up to the cohort. Sustainers module only.
+      One row per cohort x age x breakdown value: the same columns as pocore__cohort__age, split by
+      acquisition channel (breakdown_by = 'acquisition_channel'), plus value_index and
+      cohort_capped_value_to_date for first_gift cohorts. ALWAYS FILTER TO ONE cohort_type. Within
+      one cohort_type and breakdown_by, counts and revenue add up to pocore__cohort__age.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['cohort_type', 'cohort_year', 'age_months', 'breakdown_by', 'breakdown_value']}
-    columns: *cohort_age_columns
+    columns:
+      - name: value_index
+        description: "first_gift only: capped_value_to_date / cohort_capped_value_to_date. 1.0 = the cohort's average donor; 1.26 = worth 26% more."
+      - name: cohort_capped_value_to_date
+        description: "first_gift only: the whole cohort's capped value per donor at this age (the value_index denominator)."
+
+  - name: pocore__cohort_month__age
+    description: >
+      The monthly-donor cohort wedge (v0.12.0): one row per start month x month of life, for
+      monthly donors only. The first_recurring rows of pocore__cohort__age with cohorts by the
+      calendar month of the first recurring payment instead of the fiscal year. Only finished
+      months have rows, so pivot age_months across and cohort_month down to get the triangle.
+      For any fiscal year and age, the monthly cohorts add up to the yearly one (people, giving,
+      revenue). "Giving" = a recurring payment that calendar month (no schedule data: quarterly
+      or annual donors show gaps). Small cohorts swing: hide those below min_group_size.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['cohort_type', 'cohort_month', 'age_months']}
+    columns:
+      - name: cohort_type
+        description: "Always first_recurring (so filters read the same as on pocore__cohort__age)."
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['first_recurring']}
+      - name: cohort_month
+        description: "First day of the calendar month of the donor's first recurring payment."
+        data_tests: [not_null]
+      - name: cohort_year
+        description: "Fiscal year of cohort_month (as pocore__cohort__age.cohort_year): group monthly cohorts by it to get the yearly ones."
+      - name: age_months
+        description: "1 = the start month, 2 = the next month ... Only months that are over."
+        data_tests: [not_null]
+      - name: people_started
+        description: "Cohort size, repeated on every age row: don't sum over ages."
+      - name: people_observed
+        description: "Starters who have reached this month (every row is a finished month, so this equals people_started). The denominator."
+      - name: people_giving
+        description: "Observed starters who made a recurring payment this calendar month."
+      - name: survival_rate
+        description: "people_giving / people_observed. To pool cohorts: sum(people_giving) / sum(people_observed)."
+      - name: revenue
+        description: "Net recurring revenue this month from the cohort (refunds of recurring gifts subtract)."
+      - name: value_to_date
+        description: "Recurring revenue per starter through this month: the sum over months 1..age of revenue / people_observed."
+      - name: has_full_history
+        description: "The cohort's fiscal year is 5+ years after the first year of data (as pocore__cohort__age). Earlier cohorts can hold long-time donors whose real start predates the data."
+
+  - name: pocore__channel__payback
+    description: >
+      One row per acquisition channel x recruiting year (v0.17.0; only when recruitment costs are in the
+      data). Did recruiting through the channel pay for itself, and how fast? cost_per_new_donor next to
+      raised_per_donor at 3 / 6 / 12 / 24 months (everything given since the first gift, per donor), and
+      payback_months (the first month raised per donor reached the cost). Only finished numbers: a
+      checkpoint is null until every donor in the row has reached it, so a row never mixes finished and
+      unfinished donors. Before the cost of looking after donors.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['acquisition_channel', 'recruiting_year']}
+    columns:
+      - name: new_donors
+        description: "New donors with a recruitment cost, recruited that year through the channel."
+      - name: cost_per_new_donor
+        description: "Their recruitment cost / new_donors: the channel's spend that year / its new donors that year, or the client's own per-person cost."
+      - name: raised_per_donor_12m
+        description: "Everything they gave in the 12 months from their first gift (one-time and monthly, refunds subtracted) / new_donors. Null until every donor has reached 12 months. Same for _3m, _6m, _24m."
+      - name: payback_months
+        description: "The first month (since the first gift) by which raised per donor reached cost_per_new_donor. Null = not paid back in the months_finished so far."
+      - name: months_finished
+        description: "How many months every donor in the row has reached (up to 60)."
+

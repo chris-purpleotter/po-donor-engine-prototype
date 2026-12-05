@@ -5,7 +5,10 @@
   Who each person is: contract attributes and the client's attr_* columns, as they are NOW
   (current values, D7), plus where the record came from (lineage). No state and no measures:
   "what was true at a month-end" lives on pocore_foundation__person__month_end; "what happened
-  in a month / year" on the _span tables; join on person_id.
+  in a period" on pocore_foundation__gift; join on person_id.
+
+  A straight copy of pocore_entity__person (where the columns and bands are built): the
+  foundation exposes it under its public name. Columns: macro pocore_columns__person.
 #}
 
 with

@@ -3,7 +3,7 @@
 # See SPEC.md and DESIGN_v0.2.0.md for the design and decisions.
 
 name: 'po_core'
-version: '0.7.0'
+version: '0.19.0'
 config-version: 2
 
 # Refuse to run on untested dbt versions (widen deliberately after testing).
@@ -14,7 +14,7 @@ require-dbt-version: [">=1.11.0", "<1.12.0"]
 
 model-paths: ["models"]
 macro-paths: ["macros"]
-analysis-paths: ["analyses"]   # examples to copy (compiled, never built): e.g. the segment explorer
+analysis-paths: ["analyses"]   # examples to copy (compiled, never built): e.g. the group explorer
 seed-paths: ["seeds"]
 test-paths: ["tests"]
 
@@ -42,7 +42,7 @@ models:
     5__modules:
       required:                       # always built: insights and admin depend on it (no switch)
         group:
-          +tags: ['pocore_group']       # segments: who was in a situation at each month-end, and how they did
+          +tags: ['pocore_group']       # groups: who was in a situation at each month-end, and how they did
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']
@@ -54,6 +54,11 @@ models:
             +tags: ['pocore_certified']
         cohort:
           +tags: ['pocore_cohort']      # people who started together, and how they aged
+          certified:
+            +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
+            +tags: ['pocore_certified']
+        experiment:
+          +tags: ['pocore_experiment']  # test results: test vs control (the client's own split)
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']
@@ -72,8 +77,21 @@ vars:
     # Inputs: engine slot -> the client's conform model NAME (not a path)
     people_model: people
     gifts_model: gifts
+    # Optional (v0.13.0): acquisition spend, one row per month x channel (vendor optional), e.g.
+    # 'conform_spend'. Turns on cost per new donor and return per $1 (cohort module). null = no spend.
+    spend_model: null
+    # Optional (v0.18.0): who got the test treatment and who was the control in each test, one row per test x
+    # person (experiment_id, person_id, arm 'test' | 'control', assigned_date), e.g.
+    # 'conform_test_assignments'. Turns on the experiment module's results. null = no tests.
+    experiment_assignments_model: null
     # Extra columns brought through from the conform models, as attr_<name>
-    people_extra_columns: []          # person attributes: usable in segment rules, split_by and report dropdowns
+    # Person attributes (v0.19.0: always `- name: x`, optionally with bands -> attr_x and attr_x_band).
+    # Adding a column is not showing it: it reaches the report only if listed in module__insights.dimensions.
+    people_extra_columns: []
+    # Optional bands for acquisition_channel (v0.19.0) -> acquisition_channel_band, e.g.
+    #   - {label: "Online", values: ["Web", "Email Campaign"]}
+    # Without them acquisition_channel_band is a copy of acquisition_channel.
+    acquisition_channel_bands: []
     gifts_extra_columns: []
     # Time
     # `as_of` deliberately has NO default: it must come from the client (env var PO_AS_OF). See D3.
@@ -88,9 +106,10 @@ vars:
     # ── MODULES: one block per module, `module__<name>`; write only what you change ──────────────────
     # Every setting and its default: macros/client_config/pocore_client_config__module.sql
     # Optional modules take `enabled: false` to switch off (the rest of the block can stay).
-    module__group: {}       # REQUIRED (no switch): segments, standard_splits, segment_sets, test-planning settings
+    module__group: {}       # REQUIRED (no switch): groups (one rule each), test-planning settings
     module__movement: {}    # optional: yearly donor status (pocore__year, __cohort__year, __person__year)
     module__cohort: {}      # optional: monthly givers by months since they started (survival_months, ltv_horizons_months)
+    module__experiment: {}  # optional: test results (tests: id, label, measure, window_days, control_pct); needs experiment_assignments_model
     module__insights: {}    # optional: the Supporter Insights report (client_name, window_days, dimensions ...)
 
     # ── ADMIN: sign-off checks ───────────────────────────────────────────────────────────────────

@@ -151,7 +151,7 @@ Each word in a table name maps to fixed key columns.
 9. **Columns of different kinds are labelled.** Running totals and rolling windows (`net_giving_12m` on a monthly row) are *not* summable across rows, and the column descriptions say so.
 
 ### 5.3 Certified
-10. **At most three grain levels:** one primary, an optional time, an optional split or setting. Bridges join two primaries.
+10. **At most three grain levels:** one primary, an optional time, an optional split or setting. Bridges join two primaries. Why: every extra level is one more filter a business user, a dashboard or an AI must get right, or the number is silently double-counted. When a table needs a fourth level, split it by kind (e.g. one cohort table per cohort type) instead.
 11. **Safe to drag and drop:** summable columns are summable, and every rate ships with its numerator and denominator.
 12. **Built only from foundation** (directly, or through `mtr` statistics computed from foundation).
 13. **One split level at most.** For several splits:
@@ -162,6 +162,22 @@ Each word in a table name maps to fixed key columns.
 ### 5.4 Both
 14. **Build only what's used.** The registry is a vocabulary, not a promise to build every grain.
 15. **New primary entities need a decision record** in the SPEC.
+
+### 5.5 Consumers (Supporter Insights and anything like it)
+Anything a report shows, an analyst can rebuild in two documented steps: foundation → certified (rule 12,
+each table's description), then certified → report by plain arithmetic. Reporting is mechanical.
+16. **Consumers read certified tables**, like any BI tool. If a report needs a number the certified
+    tables don't have, the fix is a certified table or column that passes these rules, never a
+    report-shaped side table.
+17. **Exports only for what can't be certified:** report configuration (settings, dimensions, measures,
+    and any engine constant the report needs, e.g. the test-planning z value) and the privacy-safe
+    "Build a group" cube. An export never re-implements engine logic.
+18. **No business rules in the report.** It filters, sums, divides, compares and formats. Statuses,
+    windows, caps, fiscal years and formulas are defined once, in the engine. The one exception, the
+    test-size formula on "Build a group" (populations nobody configured, so nothing to pre-compute),
+    uses the engine's formula and constants from the settings export.
+19. **Every number on the page has a recipe:** table + filter + formula, listed in pocore-insights'
+    RECIPES.md. A number without a recipe is a design error.
 
 **Kimball mapping** (useful for handover):
 
@@ -427,6 +443,188 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `.../movement/certified/` (pocore__year, __cohort__year, __person__year),
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
+
+**v0.19.0 (breaking): bands live on columns; test / control; "Start from" boxes.**
+- **Bands on columns, defined once.** `people_extra_columns` entries are always `- name: x` (the plain string form
+  stops the build with the new form), optionally with `bands` -> `attr_x_band` next to `attr_x` everywhere person
+  columns go (group rules, foundation, `pocore__person__group`, the report). New var `acquisition_channel_bands` ->
+  `acquisition_channel_band` (a copy of `acquisition_channel` without it). Engine band columns: `first_gift_band`
+  (labels now "Under $25" ... "$1,000+", "No gift yet" instead of null) and new `lifetime_giving_band`. One list:
+  `pocore_engine_config__bands()`. A band is `{label, values: [...]}` or `{label, min, max}` (min inclusive, max
+  exclusive); one kind per column; overlaps stop the build; values in no band get the column's missing label
+  (default "Not recorded"). Helpers: `pocore_helpers__check_bands`, `__band_case`, `__band_labels`.
+- **Adding a column is not showing it.** `people_extra_columns` puts a column in the foundation and group rules;
+  only `module__insights.dimensions` puts it in the report.
+- **Report dimensions are `{name, label, section}` only** (`bands` on a dimension stops the build, pointing to column
+  bands). section: who / giving / reach (default: who for person columns, giving otherwise), exported on
+  `pocore_export__insights_dimensions`. At most 8 dimensions. Values in order are exported for lifecycle stages and
+  band columns. Defaults shrink to columns every client has: lifecycle stage, lifetime giving band, first gift band
+  (region and channel are client-specific). Warn test `pocore_dimension_cardinality`: a dimension with more than 8
+  values today.
+- **Groups can declare `boxes`** ({dimension: [values]}: lifecycle stage ids, band labels), the report checkboxes that
+  make the group up exactly; the six standard stage groups have them. `pocore_export__insights_group_boxes` (groups
+  whose box dimensions are all report dimensions) feeds "Start from" in the report; test `pocore_group_boxes_match`
+  checks people now = the cube's count for the boxes. In the demo it caught an inexact guess ("gave in the last 12
+  months" is not exactly stages sustainer + new + active: 395 vs 394), which was removed.
+- **Test sides renamed** `test` / `control` (the control is whatever would normally have happened: the usual letter,
+  or nothing). Config `control_pct`; columns `test_*` / `control_*`, `control_share`, `intended_control_pct`. Two
+  sides only; a three-version test is sent as two tests sharing the control people.
+
+**v0.18.0 (additive): experiment module, test results (§9.6 built).** Optional module `experiment`, on only when
+var `experiment_assignments_model` is set. Tests come from config (`module__experiment.tests`: id, label, measure
+(default gave), window_days (default 90), held_back_pct, group_id optional; checked by
+`pocore_client_config__experiment_tests`); who was on which side comes from the client: input
+`pocore_input__experiment_assignment` (experiment_id, person_id, arm `contacted` | `held_back`, assigned_date; unique
+per test x person). The engine never draws a split.
+- `pocore_experiment__person`: one row per test x person. Outcome with the group definitions, anchored on
+  assigned_date: gifts in (assigned_date, assigned_date + window]. Capped revenue; gave_before (a qualifying gift in the
+  365 days up to assigned_date).
+- `pocore__experiment` (certified): one row per configured test, even with nobody assigned. Rates, difference and
+  revenue only once every person's window has passed (`is_finished`). Range = difference -/+ z * pooled two-proportion
+  standard error, z from the group module's alpha (the same pooled error decides `result`: lift / drop /
+  no_difference / not_finished). `extra_revenue` = capped revenue per person difference x contacted people.
+  Checks: `is_split_as_intended` (held-back share within `split_tolerance`, default 0.03, of held_back_pct),
+  `is_balanced` (gave-before difference within the margin), `is_trustworthy` = both. Not checked yet: whether
+  held-back people were contacted anyway (needs contact history), and a range for the revenue difference.
+- Wording: the two sides are "contacted" and "held back", never "groups" (a group is a rule-defined population).
+- Integration test `assert_experiment_readout` (hand-calculated: a finished test, a refunded gift, an unfinished
+  test with a bad split, a configured test with nobody on it, assignments for an unconfigured test left out).
+
+**v0.17.0 (additive): `pocore__channel__payback`.** One row per channel x recruiting year: cost per new donor,
+raised per donor at 3 / 6 / 12 / 24 months, and the payback month. Why: "back per $1" by cohort age needed a
+paragraph of notes (a ratio to decode, partial years marked †). This table puts dollars next to dollars and only
+holds finished numbers (null = not yet), so a report can show it without explanation. Two grain levels.
+
+**v0.16.0: one cost per new donor.** `acquisition_cost_monthly` and the "mostly monthly channel" rule are
+removed: monthly-donor cohorts use the same cost as everyone (channel spend that year / its new donors that year,
+or the client's own). Spend is already spread evenly over a channel's new donors, so the monthly donors it
+recruited carry the same average cost; the rule only hid channels (the demo's monthly cost table showed face to
+face alone) and was one more exception to explain. Monthly-donor cost columns now fill for every paid channel.
+
+**v0.15.0 (additive): the one-time track's retention.** `pocore__cohort__year` gets `cohort_type =
+'first_one_time'`: only people whose first gift was one-time. Monthly starters give every month, so in the
+all-donor `first_gift` rows they make one-time retention look better than it is. "Gave" stays any gift that
+year: going monthly counts as staying. Same grain (cohort type x cohort year x year), so rule 10 holds.
+
+**v0.14.0 (breaking): a group is one rule.** `split_by`, `standard_splits` and `group_sets` are removed, with
+the columns `parent_group_id`, `split_by`, `split_value` and `group_set_id` on the group tables. Setting any of
+them stops the build with a pointer to the fix. Why: the base report has to stay simple (VISION, "Customisation
+is deliberately small"). Splits and tiers were a second and third way to define a population, each with its own
+rules about what adds up. Any population worth watching is written as its own custom group, and every group
+reads the same way. The channel rows of the cohort tables (`__age__breakdown`) stay: they are fixed to
+`acquisition_channel`, not configurable, and they answer the Acquire question.
+
+**v0.13.0 (additive): acquisition spend as an input.** Decision record (rule 15): clients have spend reports,
+not a cost per donor, so the contract takes what they have. Optional `spend_model`: month x channel x amount, vendor
+optional, `channel` spelled as `people.acquisition_channel`. Foundation `pocore_foundation__spend` (month x channel x
+vendor, summed). The cohort module owns the arithmetic in `pocore_cohort__person__acquisition_cost`: cost per new
+donor = the channel's spend in a fiscal year / its new donors that year (by year, not month: sign-ups and first
+payments fall in different months). One channel definition for grouping and costing, so they can't disagree. A
+client's own per-person `acquisition_cost` still wins where given. Monthly-donor cost (collected per $1 on the
+`first_recurring` rows) uses spend only where most of the channel-year's new donors started monthly: spend doesn't
+say which donors it bought, so a mailing's cost per monthly sign-up would be meaningless. Spend for a channel-year
+with no new donors isn't allocated. Downstream tables are unchanged (they read one per-person cost, as before).
+
+**v0.12.0 (additive): the monthly-donor cohort wedge.** New certified `pocore__cohort_month__age`: one row per
+start month x month of life for monthly donors (the `first_recurring` rows of `pocore__cohort__age`, with cohorts by
+the calendar month of the first recurring payment instead of the fiscal year). Finished months only, so pivoting
+`age_months` across and `cohort_month` down gives the triangle. Built from the same person x month rows
+(`pocore_cohort__person__sustainer_age`), and tested to add up to the yearly table for every fiscal year x age. Whole
+cohorts only (monthly cohorts by channel are too small). "Giving" is a payment that calendar month: there is no
+schedule data, so quarterly or annual monthly-donors show gaps. Supporter Insights 0.8.0 shows it on Year by year.
+Same period on `pocore__year`: `same_period_end_date` (as_of moved into each fiscal year; Feb 29 -> Feb 28),
+`same_period_revenue` / `same_period_donors` (start of the year to that date) and `last_year_same_period_*`. A year in
+progress is compared with these, never with last year's whole total (11 months vs 12, and the biggest month
+missing). Built on `pocore_movement__person__year` (`amount_given_same_period`, `gave_same_period`). The bridge is
+not redone on matched periods: a donor who gave last December and again this March would count as "came back".
+
+**v0.11.0 (breaking for Supporter Insights only): consumers read certified (§5.5).**
+- Removed `pocore_export__insights_group_year` and `_group_cohort` (v0.10.0): report-shaped side tables
+  that re-implemented `pocore__year` and read internal tables. Superseded by:
+- **Long-run windows**, `pocore_engine_config__long_windows()` = 730 and 1095 days, kept apart from the
+  KPI (test) windows: no baselines, power or test options. `pocore_foundation__person__month_end` gains
+  `gave_*`, `revenue_uncapped_*`, `is_complete_*` at 730 / 1095; `pocore__group__month` gains
+  `gave_count_*`, `gave_rate_*`, `revenue_per_person_uncapped_*`, `is_complete_*` at 730 / 1095 and
+  `is_fiscal_year_end`. "Follow a group from a fiscal year-end for 1-3 years" is now plain certified
+  columns (tested against the members' foundation values). `next_gave_date` still looks 365 days ahead.
+- `pocore_export__insights_settings` gains `test_z` (the client's alpha and power, as `pocore_group__power`),
+  so the report's test-size maths can't drift from the engine's.
+- Cost on the demo: the lookahead join grows from 1.9M to 3.5M person x gift pairs.
+
+**v0.10.0 (additive; removed in v0.11.0): year by year for a group as of a month-end.** Two export tables for Supporter
+Insights, so its "Year by year" tab can show one group at one month-end (the same choice as "What
+happened"): `pocore_export__insights_group_year` (group x month-end x fiscal year: the dollar bridge
+of `pocore__year` for exactly those people, before and after the month-end; balances the same way,
+tested) and `pocore_export__insights_group_cohort` (group x month-end x first-gift cohort x age: the
+first-gift value sums, each donor capped at their whole cohort's cap). Sums and counts only. Not
+split by channel: on the demo that is ~280k rows per report (~11 MB), so the channel comparison stays
+organisation-wide. Each needs `insights` plus `movement` / `cohort`.
+
+**v0.9.0 (breaking: cohort column renames): dollar bridge, first-gift value, glossary.**
+- `pocore__year` gains the **dollar bridge** (additive): `revenue = last_year_revenue + revenue_upgrade
+  - revenue_downgrade - revenue_lost + revenue_new + revenue_reactivated` (tested every year), plus
+  `revenue_retained`, `upgraded_donors` / `same_donors` / `downgraded_donors` and `dollar_retention`
+  (retained revenue / last year's revenue; new and reactivated excluded, as the Fundraising
+  Effectiveness Project does).
+- `pocore__cohort__age` (+ `__breakdown`) now holds **two cohort types**: `first_recurring` (as before)
+  and `first_gift` (all donors by the fiscal year of their first gift, at `module__cohort.value_horizons_months`,
+  default 3, 6, 12, 24, 36): value to date uncapped and capped, `second_gift_rate`, `return_per_dollar`,
+  and on the breakdown `value_index` (capped value / the whole cohort's). Always filter to one
+  `cohort_type`. Columns that don't apply to a type are null. Shared SQL: `pocore_sql__cohort_age`.
+- **The cap** (first_gift only): each donor's giving to date capped at the 95th percentile of the
+  cohort year x age, over the whole cohort (channels share it), nearest rank (portable window
+  functions). Fixed at 95 for every client so values compare across clients. It is a descriptive cap:
+  the experiment cap (`revenue_cap`, fixed dollars, set before launch) is unchanged.
+- **Breaking renames** on both cohort tables: `sustainers_started/_observed/_giving` →
+  `people_started/_observed/_giving`, `ltv_to_date` → `value_to_date`, `paid_sustainers_*` →
+  `paid_people_*`, `cost_per_new_sustainer` → `cost_per_new_person`, `paid_ltv_to_date` →
+  `paid_value_to_date`, `ltv_to_cpa` → `return_per_dollar`. Monthly-donor numbers are unchanged.
+  New on both types: `has_full_history` (cohort 5+ years after the first year of data, as `pocore__year`).
+- Reference for the value measures: the PO Benchmarks 2026 report (Public Outreach), Appendix A and p. 29.
+
+**Glossary (v0.9.0): one word per idea.** Kept apart because they combine:
+- **Type of giving** (a person in a period): `donor` = any eligible gift; `sustainer` = at least one
+  recurring payment; `one_time_donor` = gave, no recurring payments. Sustainers + one-time donors =
+  donors. Gifts are `recurring` / `one_time` (the contract's `gift_type`). Labels may say "monthly
+  donors"; columns say `sustainer` (it also covers quarterly and annual plans). Not built yet: a
+  `giving_type` column on foundation person tables, when the first table needs the split.
+- **Status** (this period vs earlier): New / Second year / Continuing / Reactivated / Reactivated -
+  second year / Lost, always for a **scope**: donor status exists (movement); sustainer status ("new
+  sustainer", including people converted from one-time giving) is not built yet.
+- **Cohort type** (what puts someone in a cohort): `first_gift`, `first_recurring`.
+- **Revenue scope**, stated in every revenue column's description: all eligible giving, recurring
+  payments only, or one-time only. `revenue_from_sustainers` (by person) is not `recurring_revenue` (by gift).
+- **Splits go in rows** on module tables (`breakdown_by` / `breakdown_value`), as columns on foundation tables.
+- Known exception: the `started_monthly` measure (v0.3.5) keeps its name until a breaking release
+  (the Supporter Insights report reads it).
+
+**v0.8.1:** `pocore_export__insights_tenure` gains `months_from` / `months_to` (each band in months
+before the row's month-end), and its labels say "before" ("that month", "1-2 years before"), so the
+report can show real months ("Joined Feb-Mar 2025") and no label reads as "now". Additive.
+
+**v0.8.0 (breaking): "segment" is now "group" everywhere, and groups have terms.**
+- Rename: `pocore__group`, `__group__month`, `__group__test_option`, `__person__group`; columns
+  `group_id`, `group_label`, `group_set_id`, `parent_group_id`, `people_in_group`; client settings
+  `module__group: groups:` / `group_sets:`. Never a bare `group` column (SQL keyword). The unused
+  `pocore_group__segment` was deleted, not renamed (`pocore__group` is the one-row-per-group table).
+- `pocore__person__group__term` (certified): one row per person x group x TERM, an unbroken stretch of
+  month-ends in a group (joined_month_end, left_month_end, term_number, is_joined_before_data). Built from
+  `pocore_group__membership__month`, so month-end precision. It lives in the group module, NOT the
+  reserved `2__interval` lane: that lane reads inputs, but group membership is decided from the month-end
+  snapshot. Tested against people_entering / people_leaving.
+- `foundation__person__month_end.next_gave_date`: the first qualifying gift in the 365 days after (same
+  gifts as gave_<N>d, tested).
+- Setting `module__group.tenure_bands_months` (default [1, 2, 3, 4, 6, 12, 24]).
+- Exports `pocore_export__insights_tenure` (how long a group's people had been in it) and
+  `pocore_export__insights_next_gift` (the calendar month of their first gift after, 1-12; adds up to
+  gave_365d) for the report's "What happened" tab: one group at one month-end.
+- `analyses/pocore_group_at_a_time.sql`: the same views for ANY range of month-ends, each person once,
+  from certified + foundation tables only. The handover when a client outgrows the report (BI / SQL).
+- Report: pocore-insights 0.5.0 needs engine >= 0.8.0.
+
+**v0.7.2:** `foundation__gift` gains `is_first_recurring_payment` (a new monthly sign-up); new export
+`pocore_export__insights_month` (one row per calendar month, the last 36: new donors, win-backs, monthly
+sign-ups, gifts, donors, net giving) for the report's "What happened" tab. Additive, no breaking change.
 
 **Module settings (v0.7.0): one block per module, `module__<name>`.** A client writes only what they
 change; defaults live in `pocore_client_config__module` (the only place), which also rejects unknown

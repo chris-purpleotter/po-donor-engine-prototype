@@ -19,7 +19,8 @@ pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
 
 pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollup__person__month_end_lookback') }}),
 
--- start at the earliest date any fact uses: the first gift, or the first month-end snapshot
+-- Start at the earliest date any fact uses: the first gift, or the first day of the first
+-- snapshot month (whichever is earlier).
 bounds as (
 
     select cast(min(first_day) as date) as first_day
@@ -31,10 +32,12 @@ bounds as (
 
 ),
 
+-- Every day from first_day on, 40,000 of them; calendar cuts them off at as_of.
 days as (
 
     select
-        cast({{ dbt.dateadd('day', 'series.generated_number - 1', 'bounds.first_day') }} as date) as date_day
+        {# generated_number is FLOAT64 on BigQuery (dbt builds it with power()); INTERVAL needs a whole number #}
+        cast({{ dbt.dateadd('day', 'cast(series.generated_number as ' ~ dbt.type_int() ~ ') - 1', 'bounds.first_day') }} as date) as date_day
     from bounds
     cross join ({{ dbt.generate_series(40000) }}) as series     -- up to ~109 years of history
 
@@ -55,6 +58,7 @@ calendar as (
 
 )
 
+-- is_latest_month_end: the latest month-end in the calendar, which stops at as_of.
 select
     calendar.*,
     (calendar.date_day = calendar.month_end_date)                                      as is_month_end,
