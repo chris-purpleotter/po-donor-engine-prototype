@@ -129,3 +129,27 @@ models:
         description: "Recurring revenue per starter through this month: the sum over months 1..age of revenue / people_observed."
       - name: has_full_history
         description: "The cohort's fiscal year is 5+ years after the first year of data (as pocore__cohort__age). Earlier cohorts can hold long-time donors whose real start predates the data."
+
+  - name: pocore__channel__payback
+    description: >
+      One row per acquisition channel x recruiting year (v0.17.0; only when recruitment costs are in the
+      data). Did recruiting through the channel pay for itself, and how fast? cost_per_new_donor next to
+      raised_per_donor at 3 / 6 / 12 / 24 months (everything given since the first gift, per donor), and
+      payback_months (the first month raised per donor reached the cost). Only finished numbers: a
+      checkpoint is null until every donor in the row has reached it, so a row never mixes finished and
+      unfinished donors. Before the cost of looking after donors.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['acquisition_channel', 'recruiting_year']}
+    columns:
+      - name: new_donors
+        description: "New donors with a recruitment cost, recruited that year through the channel."
+      - name: cost_per_new_donor
+        description: "Their recruitment cost / new_donors: the channel's spend that year / its new donors that year, or the client's own per-person cost."
+      - name: raised_per_donor_12m
+        description: "Everything they gave in the 12 months from their first gift (one-time and monthly, refunds subtracted) / new_donors. Null until every donor has reached 12 months. Same for _3m, _6m, _24m."
+      - name: payback_months
+        description: "The first month (since the first gift) by which raised per donor reached cost_per_new_donor. Null = not paid back in the months_finished so far."
+      - name: months_finished
+        description: "How many months every donor in the row has reached (up to 60)."
+

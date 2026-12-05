@@ -444,6 +444,11 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.17.0 (additive): `pocore__channel__payback`.** One row per channel x recruiting year: cost per new donor,
+raised per donor at 3 / 6 / 12 / 24 months, and the payback month. Why: "back per $1" by cohort age needed a
+paragraph of notes (a ratio to decode, partial years marked †). This table puts dollars next to dollars and only
+holds finished numbers (null = not yet), so a report can show it without explanation. Two grain levels.
+
 **v0.16.0: one cost per new donor.** `acquisition_cost_monthly` and the "mostly monthly channel" rule are
 removed: monthly-donor cohorts use the same cost as everyone (channel spend that year / its new donors that year,
 or the client's own). Spend is already spread evenly over a channel's new donors, so the monthly donors it
