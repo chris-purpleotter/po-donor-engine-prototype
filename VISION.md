@@ -158,7 +158,7 @@ sources in each client project.
 | Convert | Do new donors give a second time? | `second_gift_rate`; new-donor group | fundraising lead | built |
 | Convert | Do one-time donors become monthly? | `started_monthly` measure | fundraising lead | partial |
 | Retain | Are monthly donors staying? | `pocore__cohort_month__age` | fundraising lead | built |
-| Retain | Are one-time donors coming back each year? | `pocore__year`, `pocore__cohort__year` | fundraising lead | built |
+| Retain | Are one-time donors coming back each year? | `pocore__cohort__year` (`first_one_time`) | fundraising lead | built |
 | Upgrade | Who is major or mid-level, and who's moving? | value levels | fundraising lead, gift officer | gap |
 | Upgrade | Who could be major? | scores input | gift officer | later |
 | Reactivate | Are lapsed donors coming back? | lapsed groups | fundraising lead | built |
