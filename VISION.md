@@ -90,7 +90,9 @@ for every client.
   the engine build when either is missing.
 
 **Customisation is deliberately small:** a handful of config-driven custom groups (the named segments) and a few
-settings with defaults (value-level thresholds, fiscal year start). Anything more is conform or ad hoc SQL.
+settings with defaults (value-level thresholds, fiscal year start). Anything more is conform or ad hoc SQL. A group is
+one rule: no splits, no tiers (removed in engine v0.14.0). The only fixed split is recruiting channel in Acquire and
+Retain.
 
 ## Inputs: what the suite needs
 

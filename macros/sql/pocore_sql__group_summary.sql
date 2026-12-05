@@ -1,11 +1,10 @@
 {#
-  The SQL behind pocore__group: one row per group (configured, split and set groups
-  alike), so every population gets the same headline numbers.
+  The SQL behind pocore__group: one row per group, so every group gets the same
+  headline numbers.
 
   Headline numbers per group, today:
     - each group's PRIMARY window and PRIMARY KPI (pocore_engine_config__standard_groups / custom
       primary_window_days, primary_kpi): 'gave' for most, 'retained' for sustainers.
-      Split and set groups use their parent group's; a set's remainder uses the defaults.
     - first baseline lookback, the summary_holdout_pct holdout
 
   Value (observational, approximate: sizing figures, not forecasts):
@@ -53,7 +52,7 @@ headline as (
     select power.*
     from power
     inner join primary_choices
-        on  primary_choices.group_id          = coalesce(power.parent_group_id, '__remainder__')
+        on  primary_choices.group_id          = power.group_id
         and primary_choices.primary_window_days = power.outcome_window_days
         and primary_choices.primary_kpi         = power.kpi_id
 ),
@@ -68,10 +67,6 @@ select
     headline.group_id,
     headline.group_label,
     headline.group_source,
-    headline.parent_group_id,
-    headline.split_by,
-    headline.split_value,
-    headline.group_set_id,
     headline.latest_anchor_date                                as month_end_date,
     headline.n_eligible                                        as people_in_group,
     headline.kpi_id                                            as primary_kpi,

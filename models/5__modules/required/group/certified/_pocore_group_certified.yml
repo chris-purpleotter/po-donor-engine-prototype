@@ -14,23 +14,13 @@ models:
       rate_typical = pooled over the last 12 months, rate_same_season = the same months last year);
       whether a test is worth running (detectable_lift, is_testable, readable_by at the default
       holdout); and what improvement is worth (value_per_point: each +1 point on the KPI;
-      value_of_detectable_lift: the smallest provable lift). Includes split groups (split_by /
-      split_value: one per value of an attribute, e.g. "Lapsed — Web") and set groups
-      (group_set_id: non-overlapping populations). Groups overlap in general (a split overlaps
-      its parent; custom ones overlap standard ones): only within ONE group_set_id, or ONE
-      parent's split, do people_in_group add up.
+      value_of_detectable_lift: the smallest provable lift). A group is one rule (v0.14.0: no
+      splits, no sets). Groups overlap (custom ones overlap standard ones), so people_in_group
+      never adds up across groups.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['group_id']}
     columns: &group_columns
-      - name: parent_group_id
-        description: "The configured group this row comes from (its KPI and window are used). Equals group_id for configured groups; null for a set's remainder."
-      - name: split_by
-        description: "For split groups: the attribute split on (e.g. acquisition_channel). Null otherwise."
-      - name: split_value
-        description: "For split groups: the attribute's value. Rows with the same parent_group_id and split_by add up to the parent."
-      - name: group_set_id
-        description: "For set groups: the set. A set's groups don't overlap (each person is in the first one they match), so their people add up."
       - name: month_end_date
         description: "The month-end these numbers describe (the latest snapshot)."
       - name: people_in_group

@@ -2,7 +2,7 @@
 --   value_per_point          = people_in_group x 0.01 x revenue_per_extra_donor
 --   value_of_detectable_lift = extra_donors_at_detectable_lift x revenue_per_extra_donor
 --   extra_donors_at_detectable_lift = people_in_group x detectable_lift
--- Checked on every group row (configured, split and set groups).
+-- Checked on every group row.
 -- Also: every row is as of the latest month-end (2026-09-30), and a group with nobody in
 -- it now shows 0 donors, not a stale count (std_new_v1 is empty at 2026-09-30; it last had
 -- a member at 2025-11-30).

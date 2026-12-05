@@ -444,6 +444,14 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.14.0 (breaking): a group is one rule.** `split_by`, `standard_splits` and `group_sets` are removed, with
+the columns `parent_group_id`, `split_by`, `split_value` and `group_set_id` on the group tables. Setting any of
+them stops the build with a pointer to the fix. Why: the base report has to stay simple (VISION, "Customisation
+is deliberately small"). Splits and tiers were a second and third way to define a population, each with its own
+rules about what adds up. Any population worth watching is written as its own custom group, and every group
+reads the same way. The channel rows of the cohort tables (`__age__breakdown`) stay: they are fixed to
+`acquisition_channel`, not configurable, and they answer the Acquire question.
+
 **v0.13.0 (additive): acquisition spend as an input.** Decision record (rule 15): clients have spend reports,
 not a cost per donor, so the contract takes what they have. Optional `spend_model`: month x channel x amount, vendor
 optional, `channel` spelled as `people.acquisition_channel`. Foundation `pocore_foundation__spend` (month x channel x

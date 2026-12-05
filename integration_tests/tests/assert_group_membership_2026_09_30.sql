@@ -8,7 +8,8 @@
 --   D01 $125 yes; D04 $40 no; D06 $0 (refunded) no; D10 $250 (capital gift excluded) yes.
 -- cust_board_v1 (attr_is_board_member, a client extra column): D10 only.
 -- cust_givers_v1 (gift_count_lifetime > 0): D01-D06, D10 (D06's gift was refunded but still counts
---   as a gift made; D07 has none). Its split_by rows and set rows are checked in assert_splits_and_sets.
+--   as a gift made; D07 has none).
+-- cust_givers_web_v1 (has given and acquisition_channel = 'Web'): D01, D04, D06.
 -- cust_big_gift_v1 (rollup_gift_count_100_plus_lifetime >= 1, v0.3.8): D03 ($100, $150) and D10 ($250);
 --   D08's $10,000 is a grant (not eligible) and D08 is an organization anyway.
 
@@ -40,15 +41,16 @@ with expected as (
     select 'cust_could_go_monthly_v1', 'D04' union all
     select 'cust_could_go_monthly_v1', 'D06' union all
     select 'cust_could_go_monthly_v1', 'D07' union all
-    select 'cust_could_go_monthly_v1', 'D10'
+    select 'cust_could_go_monthly_v1', 'D10' union all
+    select 'cust_givers_web_v1', 'D01' union all
+    select 'cust_givers_web_v1', 'D04' union all
+    select 'cust_givers_web_v1', 'D06'
 ),
 
 actual as (
     select group_id, person_id
     from {{ ref('pocore_group__membership__month') }}
     where month_end_date = cast('2026-09-30' as date)
-      and split_by is null          -- configured groups only (splits and sets: their own test)
-      and group_set_id is null
 )
 
 select 'missing' as problem, e.group_id, e.person_id

@@ -49,10 +49,6 @@ outcomes as (
         group_id,
         group_label,
         group_source,
-        parent_group_id,
-        split_by,
-        split_value,
-        group_set_id,
         anchor_date                                                                       as snapshot_date,
         max(n)                                                                            as people_in_group
         {%- for w in windows %},
@@ -70,8 +66,7 @@ outcomes as (
                  then case when is_window_complete then 1 else 0 end end) = 1               as is_complete_{{ w }}d
         {%- endfor %}
     from pocore_group__baselines__month
-    group by group_id, group_label, group_source, parent_group_id, split_by, split_value,
-             group_set_id, anchor_date
+    group by group_id, group_label, group_source, anchor_date
 
 ),
 
@@ -119,7 +114,7 @@ with_primary as (
         {%- endfor %}
     from outcomes
     left join primary_choices
-        on primary_choices.group_id = coalesce(outcomes.parent_group_id, '__remainder__')
+        on primary_choices.group_id = outcomes.group_id
 
 )
 
@@ -127,10 +122,6 @@ select
     with_primary.group_id,
     with_primary.group_label,
     with_primary.group_source,
-    with_primary.parent_group_id,
-    with_primary.split_by,
-    with_primary.split_value,
-    with_primary.group_set_id,
     with_primary.snapshot_date                                                                   as month_end_date,
     with_primary.people_in_group,
     -- the last month-end of a fiscal year (the next day is in the next fiscal year): where to start

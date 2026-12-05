@@ -18,9 +18,8 @@
       pocore_client_config__module('group').groups      -> the client's groups, or []
 
   The DEFAULTS below are the only place each module's defaults live:
-    group     groups [] custom groups (optionally split_by: <column>); standard_splits {}
-              (e.g. {std_lapsed_v1: acquisition_channel}); group_sets [] non-overlapping
-              populations, first match wins; test planning: alpha 0.05 (two-sided), power 0.8,
+    group     groups [] custom groups, one rule each (v0.14.0: split_by, standard_splits and
+              group_sets were removed; write a plain group instead); test planning: alpha 0.05 (two-sided), power 0.8,
               holdout_grid [10, 15, 20, 30], baseline_lookback_months [12, 24],
               baseline_recent_anchors 3 (normal = last N complete month-ends),
               baseline_instability_threshold 0.25 (recent vs pooled gap that flags is_unstable),
@@ -41,8 +40,6 @@
     {%- set defaults = {
         'group': {
             'groups': [],
-            'standard_splits': {},
-            'group_sets': [],
             'alpha': 0.05,
             'power': 0.8,
             'holdout_grid': [10, 15, 20, 30],
@@ -91,6 +88,9 @@
     {%- do settings.update(defaults[name]) -%}
     {%- set client = var('module__' ~ name, {}) or {} -%}
     {%- for key in client -%}
+        {%- if name == 'group' and key in ['standard_splits', 'group_sets'] -%}
+            {{ exceptions.raise_compiler_error("po_core: module__group." ~ key ~ " was removed in v0.14.0. A group is one rule: write each population you want as its own custom group (e.g. cust_lapsed_f2f_v1 with rule \"lifecycle_stage = 'lapsed' and acquisition_channel = 'Face to Face'\").") }}
+        {%- endif -%}
         {%- if key not in defaults[name] -%}
             {{ exceptions.raise_compiler_error("po_core: module__" ~ name ~ " has no setting '" ~ key ~ "'. Settings: " ~ defaults[name].keys() | join(', ')) }}
         {%- endif -%}

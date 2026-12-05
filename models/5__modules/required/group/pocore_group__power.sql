@@ -2,8 +2,6 @@
   pocore_group__power — what an experiment on each group could detect if launched now
   (SPEC §3.2). INTERNAL statistics: the full grid the certified tables read from.
   One row per group_id x kpi_id x outcome_window_days x baseline_lookback_months x holdout_pct.
-  Split and set groups are ordinary groups here, so "is this split big enough to test on
-  its own?" is answered too.
 
     n_eligible         size at the latest anchor (the as_of month-end)
     baseline_value     pooled over the most recent N COMPLETE anchors: sum(value*n) / sum(n)
@@ -36,7 +34,7 @@
 {%- set float_type = dbt.type_float() -%}
 {#- The keys that identify one baseline series (a group, or a slice of one). -#}
 {%- set keys = ['group_id', 'kpi_id', 'outcome_window_days'] -%}
-{%- set desc_cols = ['group_label', 'group_source', 'parent_group_id', 'split_by', 'split_value', 'group_set_id'] -%}
+{%- set desc_cols = ['group_label', 'group_source'] -%}
 
 with
 
@@ -142,7 +140,7 @@ recent as (
 ),
 
 -- Every lookback for every series, so a group with NO complete history yet (a new custom
--- group, a new split value) still gets rows: its size, with empty rates, instead of vanishing.
+-- group) still gets rows: its size, with empty rates, instead of vanishing.
 lookback_list as (
     {% for lb in lookbacks %}
     select {{ lb }} as baseline_lookback_months {% if not loop.last %}union all{% endif %}

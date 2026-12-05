@@ -16,8 +16,7 @@
   succeeded minus among those who didn't, over the same window. What one extra success has
   been worth, observationally; used for the srv opportunity estimate. Null for mean KPIs.
 
-  Splits and sets are just more groups (see pocore_group__membership__month): the descriptive
-  columns parent_group_id / split_by / split_value / group_set_id are carried through.
+  The descriptive columns group_label / group_source are carried through.
 
   Rows whose window hasn't fully elapsed are kept but flagged (is_window_complete = false);
   they are partial and must never be pooled or reported as final.
@@ -25,7 +24,7 @@
 
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set measure_ids = pocore_engine_config__measure_ids() -%}
-{%- set desc_cols = ['group_label', 'group_source', 'parent_group_id', 'split_by', 'split_value', 'group_set_id'] -%}
+{%- set desc_cols = ['group_label', 'group_source'] -%}
 {%- set float_type = dbt.type_float() -%}
 
 with

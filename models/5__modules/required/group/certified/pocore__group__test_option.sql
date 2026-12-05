@@ -16,20 +16,14 @@ pocore_group__power as (select * from {{ ref('pocore_group__power') }}),
 primary_kpis as (
     {% for s in pocore_client_config__all_groups() %}
     select '{{ s.id }}' as group_id, '{{ s.primary_kpi }}' as primary_kpi
-    union all
+    {% if not loop.last %}union all{% endif %}
     {% endfor %}
-    -- a set's remainder has no parent group: the default KPI
-    select '__remainder__', 'gave'
 )
 
 select
     pocore_group__power.group_id,
     pocore_group__power.group_label,
     pocore_group__power.group_source,
-    pocore_group__power.parent_group_id,
-    pocore_group__power.split_by,
-    pocore_group__power.split_value,
-    pocore_group__power.group_set_id,
     pocore_group__power.latest_anchor_date                          as month_end_date,
     pocore_group__power.kpi_id                                      as primary_kpi,
     pocore_group__power.outcome_window_days,
@@ -48,6 +42,6 @@ select
     pocore_group__power.readout_date_if_launched_now                as readable_by
 from pocore_group__power
 inner join primary_kpis
-    on  primary_kpis.group_id  = coalesce(pocore_group__power.parent_group_id, '__remainder__')
+    on  primary_kpis.group_id  = pocore_group__power.group_id
     and primary_kpis.primary_kpi = pocore_group__power.kpi_id
 where pocore_group__power.baseline_lookback_months = {{ lookback }}

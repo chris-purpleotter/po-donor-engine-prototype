@@ -32,7 +32,7 @@ vars:
       - {source: gift, agg: max, column: amount, window: lifetime}
       - {source: gift, agg: days_since, label: recurring, where: "gift_type = 'recurring'", window: lifetime}
       - {source: gift, agg: any, window: ytd}
-    # Module group (required): groups, splits, sets and test-planning settings.
+    # Module group (required): groups (one rule each) and test-planning settings.
     module__group:
       # Custom groups, as a client would add them (prove custom rules + attributes work).
       groups:
@@ -48,22 +48,16 @@ vars:
           rule: "not is_recurring_active"
           primary_kpi: started_monthly
           primary_window_days: 90
-        # split_by: also one group per value (cust_givers_v1__web, cust_givers_v1__direct_mail ...)
         - id: cust_big_gift_v1
           label: "Gave $100+ in one gift"
           rule: "rollup_gift_count_100_plus_lifetime >= 1"
         - id: cust_givers_v1
           label: "Has given"
           rule: "gift_count_lifetime > 0"
-          split_by: acquisition_channel
-      # Break down a STANDARD group without redefining it.
-      standard_splits:
-        std_lapsed_v1: region
-      # A set: non-overlapping populations, first match wins, plus everyone else.
-      group_sets:
-        - id: set_lapsed_value_v1
-          groups: [cust_lapsed_100_v1, std_lapsed_v1]
-          include_remainder: true
+        # what a split used to do (v0.14.0 removed split_by): one value, written as its own group
+        - id: cust_givers_web_v1
+          label: "Has given, recruited on the web"
+          rule: "gift_count_lifetime > 0 and acquisition_channel = 'Web'"
     module__cohort:
       # Short horizons so the 3-month fixture sustainer (D05) produces checkable numbers;
       # 12 and 6 prove months nobody has reached yet come back null, not 0.
