@@ -66,18 +66,27 @@ models:
 
   - name: pocore__cohort__year
     description: >
-      One row per first-gift cohort x fiscal year (cohort_type = 'first_gift'; cohort_year = fiscal
-      year of the first-ever gift). Follows each cohort through later years: total_donors (members
-      who gave that year, by annual status) and pct_of_cohort (the retention curve). Don't add
-      total_donors across years: the same person gives in several.
+      One row per cohort type x first-gift cohort x fiscal year (cohort_year = fiscal year of the
+      first-ever gift). cohort_type 'first_gift' = everyone; 'first_one_time' (v0.15.0) = only people
+      whose first gift was one-time (the one-time track; any gift that year counts as giving, so
+      going monthly counts as staying). Follows each cohort through later years: total_donors
+      (members who gave that year, by annual status) and pct_of_cohort (the retention curve). Filter
+      ONE cohort_type. Don't add total_donors across years: the same person gives in several.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['cohort_type', 'cohort_year', 'fiscal_year']}
     columns:
       - name: years_since_acquisition
         description: "0 = the acquisition year."
+      - name: cohort_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['first_gift', 'first_one_time']
       - name: pct_of_cohort
-        description: "Share of the cohort that gave this year."
+        description: "Share of the cohort that gave this year: total_donors / cohort_size."
+      - name: is_partial_year
+        description: "fiscal_year is the year in progress: the number so far."
 
   - name: pocore__person__year
     description: >

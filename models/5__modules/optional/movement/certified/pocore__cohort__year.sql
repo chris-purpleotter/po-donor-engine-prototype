@@ -1,9 +1,15 @@
 {{ config(enabled=pocore_client_config__module_enabled('movement')) }}
 {#
-  pocore__cohort__year — ONE ROW PER FIRST-GIFT COHORT x FISCAL YEAR.
-  cohort_type is always 'first_gift' here (sustainer cohorts: pocore__cohort__age).
+  pocore__cohort__year — ONE ROW PER COHORT TYPE x FIRST-GIFT COHORT x FISCAL YEAR.
   Follows each group of donors (cohort_year = year of their first-ever gift) through the
   following years: how many still gave, and with which annual status.
+
+    cohort_type        'first_gift'      everyone, by the year of their first gift
+                       'first_one_time'  (v0.15.0) only people whose first gift was one-time: the
+                                         one-time track. Monthly starters give every month, so
+                                         including them makes one-time retention look better than
+                                         it is. "Gave" is any gift that year: a one-time donor who
+                                         later goes monthly counts as still giving.
 
     cohort_size        donors acquired in cohort_year
     total_donors       cohort members who gave in fiscal_year
@@ -21,18 +27,40 @@ with
 
 pocore_movement__person__year as (select * from {{ ref('pocore_movement__person__year') }}),
 
-person_years as (
+pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
+
+first_gifts as (
+
+    select person_id, (gift_type = 'recurring') as started_monthly
+    from pocore_foundation__gift
+    where is_first_gift
+
+),
+
+person_years_all as (
 
     select
-        person_id,
-        giving_year                         as fiscal_year,
-        cohort_year,
-        gifts,
-        amount_given,
-        previous_giving_year,
-        donor_status,
-        years_lapsed_before_reactivation
+        pocore_movement__person__year.person_id,
+        pocore_movement__person__year.giving_year                         as fiscal_year,
+        pocore_movement__person__year.cohort_year,
+        pocore_movement__person__year.gifts,
+        pocore_movement__person__year.amount_given,
+        pocore_movement__person__year.previous_giving_year,
+        pocore_movement__person__year.donor_status,
+        pocore_movement__person__year.years_lapsed_before_reactivation,
+        first_gifts.started_monthly
     from pocore_movement__person__year
+    left join first_gifts
+        on first_gifts.person_id = pocore_movement__person__year.person_id
+
+),
+
+person_years as (
+
+    select 'first_gift' as cohort_type, person_years_all.* from person_years_all
+    union all
+    select 'first_one_time' as cohort_type, person_years_all.* from person_years_all
+    where person_years_all.started_monthly = false
 
 ),
 
@@ -44,9 +72,9 @@ bounds as (
 
 cohort_sizes as (
 
-    select cohort_year, count(distinct person_id) as cohort_size
+    select cohort_type, cohort_year, count(distinct person_id) as cohort_size
     from person_years
-    group by cohort_year
+    group by cohort_type, cohort_year
 
 ),
 
@@ -54,6 +82,7 @@ cohort_sizes as (
 cohort_years as (
 
     select
+        cohort_sizes.cohort_type,
         cohort_sizes.cohort_year,
         cast(cohort_sizes.cohort_year + (series.generated_number - 1) as {{ dbt.type_int() }}) as fiscal_year,
         cohort_sizes.cohort_size,
@@ -68,6 +97,7 @@ cohort_years as (
 status_counts as (
 
     select
+        cohort_type,
         cohort_year,
         fiscal_year,
         count(*)                                                                   as total_donors,
@@ -78,12 +108,12 @@ status_counts as (
         count(case when donor_status = 'Reactivated - second year' then 1 end)     as reactivated_second_year_donors,
         sum(amount_given)                                                          as revenue
     from person_years
-    group by cohort_year, fiscal_year
+    group by cohort_type, cohort_year, fiscal_year
 
 )
 
 select
-    'first_gift'                                                        as cohort_type,
+    cohort_years.cohort_type,
     cohort_years.cohort_year,
     cohort_years.fiscal_year,
     cohort_years.fiscal_year - cohort_years.cohort_year                                     as years_since_acquisition,
@@ -99,5 +129,6 @@ select
     (cohort_years.fiscal_year = cohort_years.current_year)                                  as is_partial_year
 from cohort_years
 left join status_counts
-    on  status_counts.cohort_year = cohort_years.cohort_year
+    on  status_counts.cohort_type = cohort_years.cohort_type
+    and status_counts.cohort_year = cohort_years.cohort_year
     and status_counts.fiscal_year = cohort_years.fiscal_year

@@ -444,6 +444,11 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.15.0 (additive): the one-time track's retention.** `pocore__cohort__year` gets `cohort_type =
+'first_one_time'`: only people whose first gift was one-time. Monthly starters give every month, so in the
+all-donor `first_gift` rows they make one-time retention look better than it is. "Gave" stays any gift that
+year: going monthly counts as staying. Same grain (cohort type x cohort year x year), so rule 10 holds.
+
 **v0.14.0 (breaking): a group is one rule.** `split_by`, `standard_splits` and `group_sets` are removed, with
 the columns `parent_group_id`, `split_by`, `split_value` and `group_set_id` on the group tables. Setting any of
 them stops the build with a pointer to the fix. Why: the base report has to stay simple (VISION, "Customisation
