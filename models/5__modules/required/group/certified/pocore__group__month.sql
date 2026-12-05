@@ -26,6 +26,16 @@
   and what they gave per person (actual dollars). From pocore_foundation__person__month_end's long-run
   columns; not test windows. e.g. the group at each fiscal year-end, followed for 1-3 years:
   gave_count_365d / _730d / _1095d over people_in_group, where is_fiscal_year_end.
+
+  Inputs (all from this module or the foundation):
+    pocore_group__baselines__month        the test-window rates and revenue means (long: one row
+                                          per KPI x window), pivoted to columns in `outcomes`
+    pocore_group__membership__month   +   the long-run (730d / 1095d) outcomes, summed per group
+    pocore_foundation__person__month_end  in `long_run` (not in the baselines: not test windows)
+    pocore_group__flows__month            people_entering / people_leaving
+    pocore_sql__primary_choices()         each group's primary KPI and window (shared with pocore__group)
+
+  Jinja loop names below: w = a window in days, k = a KPI (measure) id.
 #}
 
 {%- set windows = pocore_engine_config__kpi_windows() -%}
@@ -43,6 +53,12 @@ pocore_group__baselines__month as (select * from {{ ref('pocore_group__baselines
 
 pocore_group__flows__month as (select * from {{ ref('pocore_group__flows__month') }}),
 
+-- Pivot the long baselines (one row per group x month-end x KPI x window) to one row per
+-- group x month-end with a column per KPI x window. Each max(case ...) picks the single
+-- matching row; max() only exists to collapse the group by.
+--   *_count = round(rate * n): baselines stores the share, so the count is rebuilt from it.
+--   is_complete_<N>d is read off the 'gave' rows: completeness depends only on the month-end
+--   and the window, so it is the same for every KPI at that window.
 outcomes as (
 
     select
@@ -70,7 +86,8 @@ outcomes as (
 
 ),
 
--- long-run outcomes of the group's people (not test windows, so not in the baselines)
+-- Long-run outcomes (730 / 1095 days) of the group's people, summed per group x month-end.
+-- Not test windows, so not in the baselines: computed straight from membership + foundation.
 long_run as (
 
     select
@@ -93,7 +110,8 @@ primary_choices as (
     {{ pocore_sql__primary_choices() }}
 ),
 
--- the group's own measure at every window (picked from the columns above)
+-- The group's own measure at every window: for each window, pick the rate / count column of
+-- the group's primary_kpi. A KPI without that window (retained at 30 days) has no WHEN, so null.
 with_primary as (
 
     select
@@ -130,6 +148,7 @@ select
         <> {{ pocore_helpers__fiscal_year("cast(" ~ dbt.dateadd('day', 1, 'with_primary.snapshot_date') ~ " as date)") }}) as is_fiscal_year_end,
     pocore_group__flows__month.donors_entering                                                                 as people_entering,
     pocore_group__flows__month.donors_leaving                                                                  as people_leaving,
+    -- the headline: the primary measure at the group's primary window
     with_primary.primary_kpi,
     with_primary.primary_window_days,
     case with_primary.primary_window_days

@@ -15,10 +15,16 @@
                             warehouse. Fixed at 95 for every client, so values stay comparable.
     capped_revenue_to_date  the same with each donor capped at cap_amount (never the total)
     people_gave_again       observed donors with another qualifying gift by this age
-    value_index             (breakdown rows) the row's capped value per donor / the whole cohort's
-  Cost (when the client gives acquisition_cost per person or spend (spend_model); otherwise null;
-  per person from pocore_cohort__person__acquisition_cost): donors with
-  acquisition_cost > 0 ("paid"), the cohort's cost per new donor, and their giving to date.
+    value_index             the row's capped value per donor / the whole cohort's (always 1 on
+                            the 'all' rows; above 1 = a channel worth more than the average donor)
+
+  Cost columns (paid_*, cost_per_new_person, paid_value_to_date, return_per_dollar): filled when the
+  client gives a per-person acquisition_cost or a spend_model, otherwise typed nulls. The per-person
+  cost comes from pocore_cohort__person__acquisition_cost. "Paid" donors are those with
+  acquisition_cost > 0; cost_per_new_person is their total cost / their number, and
+  return_per_dollar = paid_value_to_date / cost_per_new_person.
+
+  Input: pocore_cohort__person__first_gift_age (one row per donor x age).
 #}
 
 {%- set cap_percentile = 95 -%}
@@ -29,8 +35,9 @@ with
 
 pocore_cohort__person__first_gift_age as (select * from {{ ref('pocore_cohort__person__first_gift_age') }}),
 
--- Each row counted twice: whole cohort, and by acquisition channel.
-expanded as (
+-- Each donor x age row appears twice: once in the whole cohort (breakdown_by = 'all') and once
+-- under its acquisition channel.
+person_ages_by_breakdown as (
 
     select cohort_year, 'all' as breakdown_by, 'all' as breakdown_value,
            person_id, age_months, given_to_date, gave_again, is_observed, acquisition_cost
@@ -42,7 +49,9 @@ expanded as (
 
 ),
 
-ranked as (
+-- The cap is per cohort_year x age over the WHOLE cohort (not per channel), from observed donors
+-- who gave more than $0. Rank them by given_to_date, smallest first.
+observed_values_ranked as (
 
     select
         cohort_year,
@@ -60,9 +69,10 @@ caps as (
     select
         cohort_year,
         age_months,
-        -- nearest rank: the first value whose rank reaches 95% of donors (integer arithmetic)
+        -- nearest rank: the smallest value whose rank reaches 95% of donors, i.e.
+        -- value_rank / donors_above_zero >= 0.95, written as integers to avoid float rounding
         min(case when value_rank * 100 >= {{ cap_percentile }} * donors_above_zero then given_to_date end) as cap_amount
-    from ranked
+    from observed_values_ranked
     group by cohort_year, age_months
 
 ),
@@ -70,23 +80,26 @@ caps as (
 capped as (
 
     select
-        expanded.*,
+        person_ages_by_breakdown.*,
         caps.cap_amount,
-        -- no cap (nobody above $0 yet): the value stands; $0 and net-negative donors are untouched
-        case when caps.cap_amount is not null and expanded.given_to_date > caps.cap_amount
-             then caps.cap_amount else expanded.given_to_date end                      as capped_given_to_date
-    from expanded
+        -- values above the cap are lowered to it. No cap (nobody above $0 yet): the value stands;
+        -- $0 and net-negative donors are below any cap, so untouched
+        case when caps.cap_amount is not null and person_ages_by_breakdown.given_to_date > caps.cap_amount
+             then caps.cap_amount else person_ages_by_breakdown.given_to_date end      as capped_given_to_date
+    from person_ages_by_breakdown
     left join caps
-        on  caps.cohort_year = expanded.cohort_year
-        and caps.age_months  = expanded.age_months
+        on  caps.cohort_year = person_ages_by_breakdown.cohort_year
+        and caps.age_months  = person_ages_by_breakdown.age_months
 
 ),
 
+-- Sums per cohort x breakdown x age. Giving is summed over OBSERVED donors only (an unobserved
+-- donor's window is still open); people_started counts everyone.
 totals as (
 
     select
         cohort_year, breakdown_by, breakdown_value, age_months,
-        max(cap_amount)                                                                   as cap_amount,
+        max(cap_amount)                                                                   as cap_amount,  -- one value per cohort x age; max just carries it
         count(*)                                                                          as people_started,
         count(case when is_observed then 1 end)                                           as people_observed,
         coalesce(sum(case when is_observed then given_to_date end), 0)                    as revenue_to_date,
@@ -101,6 +114,7 @@ totals as (
 
 ),
 
+-- Per-donor rates: divide by observed donors (by all paid donors for cost_per_new_person).
 rates as (
 
     select
@@ -150,6 +164,7 @@ select
     cast(null as {{ float }})                                                             as paid_value_to_date,
     cast(null as {{ float }})                                                             as return_per_dollar
     {%- endif %}
+-- self-join to the same cohort x age's 'all' row, for the value index
 from rates
 inner join rates as whole_cohort
     on  whole_cohort.cohort_year  = rates.cohort_year

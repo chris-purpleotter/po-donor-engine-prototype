@@ -1,7 +1,7 @@
 {#
   The engine's group measures (a group's `primary_kpi`): the ONE list. Adding a measure means
   adding it here, computing its {id}_{N}d outcome columns in pocore_rollup__person__month_end_lookahead, and
-  carrying them through pocore_foundation__person__month; everything else reads this list.
+  carrying them through pocore_foundation__person__month_end; everything else reads this list.
 
     id       the kpi_id used in config (primary_kpi) and in column names ({id}_rate_90d ...)
     name     how it reads in text: "1,234 people gave"

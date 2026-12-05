@@ -7,8 +7,8 @@ version: 2
 models:
   - name: pocore_export__insights_cube
     description: >
-      One row per period (now / recent / same_season) x combination of the client's insights
-      dimension values: people, gave (within insights.window_days), revenue of givers and non-givers.
+      The data behind "Try a different group" (the report's Test planning tab). One row per period
+      (now / recent / same_season) x combination of the client's insights dimension values: people, gave (within insights.window_days), revenue of givers and non-givers.
       Counts and sums only. Population: individuals, not deceased. The 'now' rows add up to
       everyone in the population at the latest month-end (tested).
     columns:
@@ -22,15 +22,16 @@ models:
         data_tests: [not_null]
 
   - name: pocore_export__insights_settings
-    description: "One row per Supporter Insights setting (client_name, window_days, holdout_pct, min_group_size, engine_version, as_of, fiscal_year_start_month, test_z)."
+    description: "One row per Supporter Insights setting (client_name, window_days, holdout_pct, min_group_size, revenue_cap, engine_version, as_of, fiscal_year_start_month, test_z), each value as text."
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['setting']}
 
   - name: pocore_export__insights_dimensions
     description: >
-      The report's "Build a population" dropdowns in order: one row per plain dimension, or per band
-      of a banded one. band_sql is the SQL the report writes into the group rules it generates.
+      The checkboxes of "Try a different group" (the report's Test planning tab) in order: one row
+      per plain dimension, or per value of one whose values the engine knows (lifecycle stages, band
+      columns). band_sql is the SQL the report writes into the group rules it generates.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['dimension', 'band_position']}

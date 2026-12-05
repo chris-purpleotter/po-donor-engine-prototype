@@ -7,8 +7,15 @@
     pocore_client_config__group_boxes() -> [{'group_id', 'boxes': [{'dimension', 'values': [labels]}]}]
 
   pocore_group_boxes_match (tests/) checks each group's people now = the report's count for its boxes.
+
+  A group declares boxes in its config as {dimension: [values]}, e.g.
+      boxes: {lifecycle_stage: [lapsed], lifetime_giving_band: ["$100 - $249", "$250 - $999"]}
+  lifecycle_stage values are stage ids, turned into the stage labels the report shows; any other
+  dimension's values are its labels as written (checked only when the engine knows the dimension's
+  values, i.e. band columns).
 #}
 {% macro pocore_client_config__group_boxes() %}
+    {#- report dimensions by name, and lifecycle stage id -> label -#}
     {%- set dims = {} -%}
     {%- for d in pocore_client_config__insights_settings().dimensions -%}{%- do dims.update({d.name: d}) -%}{%- endfor -%}
     {%- set stages = {} -%}
@@ -16,6 +23,8 @@
     {%- set out = [] -%}
     {%- for g in pocore_client_config__all_groups() if g.boxes -%}
         {%- set boxes = [] -%}
+        {#- fits collects a `false` for each box dimension that is not a report dimension
+            (a list, because a Jinja loop can't reassign an outer variable) -#}
         {%- set fits = [] -%}
         {%- for dim, values in g.boxes.items() -%}
             {%- if values is string or values | length == 0 -%}

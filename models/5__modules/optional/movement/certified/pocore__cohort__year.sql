@@ -20,8 +20,10 @@
   "New" after year 0 = cohort members back after a 5+ year gap (they keep their cohort).
   Each row is one cohort-year; don't add total_donors across years (the same donor gives
   in several years).
-#}
 
+  Inputs: pocore_movement__person__year (status per person x year they gave; its cohort_year is
+  the year of the first-ever gift) and pocore_foundation__gift (was the first gift recurring?).
+#}
 
 with
 
@@ -29,6 +31,7 @@ pocore_movement__person__year as (select * from {{ ref('pocore_movement__person_
 
 pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
 
+-- One row per person: did their first gift start a recurring (monthly) donation?
 first_gifts as (
 
     select person_id, (gift_type = 'recurring') as started_monthly
@@ -37,6 +40,7 @@ first_gifts as (
 
 ),
 
+-- Every person x year they gave, tagged with started_monthly.
 person_years_all as (
 
     select
@@ -55,6 +59,9 @@ person_years_all as (
 
 ),
 
+-- Each person-year once per cohort type it belongs to: everyone in 'first_gift', and only
+-- one-time starters in 'first_one_time'. (A person with no first-gift row has a null
+-- started_monthly and is left out of 'first_one_time'.)
 person_years as (
 
     select 'first_gift' as cohort_type, person_years_all.* from person_years_all
@@ -70,6 +77,7 @@ bounds as (
     select {{ pocore_helpers__fiscal_year(pocore_client_config__as_of_date()) }} as current_year
 ),
 
+-- Everyone gave in their own cohort_year, so the distinct people across a cohort's rows = its size.
 cohort_sizes as (
 
     select cohort_type, cohort_year, count(distinct person_id) as cohort_size
@@ -94,6 +102,7 @@ cohort_years as (
 
 ),
 
+-- Cohort members who gave in each fiscal year, by that year's status.
 status_counts as (
 
     select

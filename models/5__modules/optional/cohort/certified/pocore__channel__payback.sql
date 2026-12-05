@@ -1,3 +1,4 @@
+{#- Built only when there is cost data: a per-person acquisition_cost or a spend_model. -#}
 {%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {{ config(enabled=pocore_client_config__module_enabled('cohort') and has_cost) }}
 
@@ -15,15 +16,22 @@
                           everything they gave (one-time and monthly, refunds subtracted) from their first
                           gift up to 3 / 6 / 12 / 24 months after it, / new_donors. Null until EVERY donor
                           in the row has reached that month.
-    payback_months        the first month (counted from the first gift, month 1 = the month after it
-                          starts) by which raised per donor reached cost per new donor. Null = not paid back
-                          in the months finished so far.
+    payback_months        the first month (counted from the first gift: month 1 = the first gift date up
+                          to one month later) by which raised per donor reached cost per new donor.
+                          Null = not paid back in the months finished so far.
     months_finished       how many months every donor in the row has reached (up to 60): how far the row
                           can be judged. payback_months null with months_finished 60 = not paid back in 5 years.
 
   Month k for a donor is [first gift date, first gift date + k months): the same windows as the cohort
   tables' value_to_date, so raised_per_donor_12m here = paid_value_to_date at age 12 there for a
   finished row. Before the cost of looking after donors. Individuals only, KPI-eligible gifts only.
+
+  "Finished" for a row: a month counts only when the LAST donor recruited in that channel-year has
+  completed it, so every donor in the row contributes a whole window. Earlier donors' later gifts
+  still go into their own month numbers; only the cut-off is set by the last donor.
+
+  Inputs: pocore_cohort__person__acquisition_cost (who had a cost, and how much),
+  pocore_foundation__gift, pocore_foundation__person.
 #}
 
 {%- set max_months = 60 -%}
@@ -38,6 +46,7 @@ pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') 
 
 pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
 
+-- Individuals with a recruitment cost above $0 (the only donors this table is about).
 paid_donors as (
 
     select
@@ -52,6 +61,7 @@ paid_donors as (
 
 ),
 
+-- Their KPI-eligible gifts (refunds included, as negative amounts) up to as_of.
 eligible_gifts as (
 
     select
@@ -76,6 +86,7 @@ first_gifts as (
 
 ),
 
+-- One row per paid donor with a first gift by as_of: channel, cost, first gift date, recruiting year.
 donors as (
 
     select
@@ -90,7 +101,11 @@ donors as (
 
 ),
 
--- which month since the first gift each gift falls in: month k = [first, first + k months)
+-- Which month since the first gift each gift falls in: month k = [first + (k-1) months, first + k months).
+-- datediff('month') counts calendar-month boundaries crossed (d). The gift is in month d + 1 if it
+-- is on or after first + d months (it has passed the same day-of-month), otherwise in month d.
+-- E.g. first gift 10 Jan: a gift on 9 Feb is month 1, on 10 Feb month 2. A gift on the first
+-- gift date itself has d = 0 and is month 1.
 gift_months as (
 
     select
@@ -110,7 +125,8 @@ gift_months as (
 
 ),
 
-monthly as (
+-- Net raised per channel x recruiting year x month number (months beyond 60 are ignored).
+raised_by_month as (
 
     select acquisition_channel, recruiting_year, month_number, sum(amount) as raised
     from gift_months
@@ -119,7 +135,8 @@ monthly as (
 
 ),
 
-rows_ as (
+-- One row per output row: channel x recruiting year.
+channel_years as (
 
     select
         acquisition_channel,
@@ -133,34 +150,40 @@ rows_ as (
 
 ),
 
+-- 1 .. 60
 months as (
     select cast(generated_number as {{ dbt.type_int() }}) as month_number
     from ({{ dbt.generate_series(max_months) }}) as series
 ),
 
-series as (
+-- Every channel-year x month 1..60: cumulative raised per donor up to that month (a running sum;
+-- months with no gifts add 0), and whether that month is finished for the whole row.
+channel_year_months as (
 
     select
-        rows_.acquisition_channel,
-        rows_.recruiting_year,
+        channel_years.acquisition_channel,
+        channel_years.recruiting_year,
         months.month_number,
-        rows_.new_donors,
-        cast(rows_.total_cost as {{ float }}) / rows_.new_donors                      as cost_per_new_donor,
-        sum(coalesce(monthly.raised, 0)) over (
-            partition by rows_.acquisition_channel, rows_.recruiting_year
+        channel_years.new_donors,
+        cast(channel_years.total_cost as {{ float }}) / channel_years.new_donors      as cost_per_new_donor,
+        sum(coalesce(raised_by_month.raised, 0)) over (
+            partition by channel_years.acquisition_channel, channel_years.recruiting_year
             order by months.month_number rows between unbounded preceding and current row)
-            / cast(rows_.new_donors as {{ float }})                                  as raised_per_donor,
+            / cast(channel_years.new_donors as {{ float }})                          as raised_per_donor,
         -- month k's window ends the day before last_first_gift_date + k months: on or before as_of
-        cast({{ dbt.dateadd('month', 'months.month_number', 'rows_.last_first_gift_date') }} as date)
+        cast({{ dbt.dateadd('month', 'months.month_number', 'channel_years.last_first_gift_date') }} as date)
             <= cast({{ dbt.dateadd('day', 1, as_of) }} as date)                      as is_finished
-    from rows_
+    from channel_years
     cross join months
-    left join monthly
-        on  monthly.acquisition_channel = rows_.acquisition_channel
-        and monthly.recruiting_year     = rows_.recruiting_year
-        and monthly.month_number        = months.month_number
+    left join raised_by_month
+        on  raised_by_month.acquisition_channel = channel_years.acquisition_channel
+        and raised_by_month.recruiting_year     = channel_years.recruiting_year
+        and raised_by_month.month_number        = months.month_number
 
 )
+
+-- Collapse the 60 months to one row. new_donors and cost_per_new_donor are the same on every month
+-- row (max just carries them). The checkpoints and payback only look at finished months.
 
 select
     acquisition_channel,
@@ -172,5 +195,5 @@ select
     {%- endfor %}
     min(case when is_finished and raised_per_donor >= cost_per_new_donor then month_number end) as payback_months,
     coalesce(max(case when is_finished then month_number end), 0)                    as months_finished
-from series
+from channel_year_months
 group by acquisition_channel, recruiting_year

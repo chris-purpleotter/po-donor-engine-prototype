@@ -77,6 +77,9 @@
     {{ return(bands) }}
 {% endmacro %}
 
+{#- One `when` per band, in config order. Value bands compare as text (so numeric codes match
+    their quoted config values); range bands compare as numbers: min <= expr < max, either end
+    optional. A null expr matches nothing and falls to `missing`. -#}
 {% macro pocore_helpers__band_case(expr, bands, missing='Not recorded') -%}
     case
         {%- for b in bands %}

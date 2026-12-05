@@ -8,6 +8,9 @@
   Each person counts once, so months 1-12 add up to the group's "gave within 365 days"
   (twelve calendar months after a month-end = the 365-day window; in a leap year a gift on
   day 366 is in neither).
+
+  next_gave_date is already limited to the 365 days after the month-end (see
+  pocore_rollup__person__month_end_lookahead), so months_after is always 1-12.
 #}
 
 with
@@ -16,7 +19,8 @@ pocore_group__membership__month as (select * from {{ ref('pocore_group__membersh
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
--- each member who gave within 365 days, with the calendar month (1-12 after the month-end) they first gave in
+-- Each member who gave within 365 days, with the calendar month (1-12 after the month-end) they
+-- first gave in. months_after = calendar-month difference, counting each date as year * 12 + month.
 first_gifts as (
 
     select

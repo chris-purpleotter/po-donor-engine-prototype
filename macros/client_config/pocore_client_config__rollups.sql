@@ -19,7 +19,7 @@
     where   optional SQL over that source's columns; needs a `label` (the name can't come from SQL)
     window  lifetime | ytd | <N>m (months) | <N>d (days), counted back from each month-end
 
-  Refunds follow the engine's rule (D6): `sum` is net of refunds; every other agg ignores them.
+  Refunds follow the engine's rule (SPEC D6): `sum` is net of refunds; every other agg ignores them.
   Peeking is impossible: only gifts on or before each month-end are ever seen.
 
   Returns the validated list, each with its `name` added. The SQL for each one comes from

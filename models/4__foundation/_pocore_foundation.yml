@@ -1,8 +1,9 @@
 version: 2
 
-# FOUNDATION: the STAR. Two dimensions (person, date) and two facts:
+# FOUNDATION: the STAR. Two dimensions (person, date) and two facts, plus one optional fact:
 #   foundation__gift                "what happened": one row per gift; sum freely over people AND time
 #   foundation__person__month_end   "where they stood": a moment; sum across people at ONE month-end only
+#   foundation__spend               optional (spend_model): acquisition spend per month x channel x vendor
 # No business opinions, no copied attributes: join the dimensions (person_id; a date to date_day).
 # Grain = the table name; keys are tested unique; every foreign key is tested.
 
@@ -93,7 +94,7 @@ models:
 
   - name: pocore_foundation__date
     description: >
-      DIMENSION. One row per day, from the earliest gift to as_of: month start/end, calendar year,
+      DIMENSION. One row per day, from the earliest gift or snapshot month to as_of: month start/end, calendar year,
       quarter and month, fiscal_year, is_month_end, is_latest_month_end. Join a fact's date to
       date_day to group by any period, or pin the month-end snapshot to one moment.
     data_tests:

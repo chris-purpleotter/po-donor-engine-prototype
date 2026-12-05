@@ -29,8 +29,11 @@
     is_partial_year   the current fiscal year (year to date)
     has_full_history  5+ years of data before it, so New/Reactivated are reliable
                       (early years of any dataset over-count "New")
-#}
 
+  Input: pocore_movement__person__year (one row per person x year they gave, with donor_status).
+  Years are compared by joining that table to itself on fiscal_year - 1 (retained, lost); the
+  last_year_* columns are lag() over the year rows.
+#}
 
 with
 
@@ -53,6 +56,7 @@ person_years as (
 
 ),
 
+-- The first year anyone gave and the current fiscal year (as_of's).
 bounds as (
 
     select
@@ -74,6 +78,8 @@ years as (
 
 ),
 
+-- This year's donors by status, and their giving. revenue_returning = everyone but New (it
+-- includes Reactivated); same_period_* = giving up to as_of's point in the year.
 status_counts as (
 
     select
@@ -133,6 +139,7 @@ lost as (
 
 ),
 
+-- One row per year, every count and amount filled with 0 when nothing happened.
 assembled as (
 
     select
@@ -167,6 +174,8 @@ assembled as (
 
 )
 
+-- Add last year's figures (the previous row; years are consecutive, so lag = fiscal_year - 1) and
+-- the rates built on them. Null in the first year.
 select
     assembled.*,
     lag(assembled.total_donors) over (order by assembled.fiscal_year)                            as last_year_total_donors,
@@ -176,6 +185,7 @@ select
     case when lag(assembled.new_donors) over (order by assembled.fiscal_year) > 0
          then cast(assembled.second_year_donors as {{ dbt.type_float() }})
               / lag(assembled.new_donors) over (order by assembled.fiscal_year) end              as new_donor_retention,
+    -- retained / last year's total donors (retained = second_year + continuing + reactivated_second_year)
     case when lag(assembled.total_donors) over (order by assembled.fiscal_year) > 0
          then cast(assembled.second_year_donors + assembled.continuing_donors + assembled.reactivated_second_year_donors as {{ dbt.type_float() }})
               / lag(assembled.total_donors) over (order by assembled.fiscal_year) end            as overall_retention,

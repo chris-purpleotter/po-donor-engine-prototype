@@ -24,6 +24,9 @@
   fiscal year and age the monthly cohorts add up to the yearly one. "Giving" means a payment that
   calendar month: there is no schedule data, so quarterly or annual monthly-donors look like gaps.
   Whole cohorts only: monthly cohorts split by channel are too small to read.
+
+  Inputs: pocore_cohort__person__sustainer_age (the person x month rows) and
+  pocore_cohort__first_gift__age (only for the data start year behind has_full_history).
 #}
 
 {%- set float = dbt.type_float() -%}
@@ -41,6 +44,8 @@ data_start as (
     where breakdown_by = 'all'
 ),
 
+-- Cohort size per start month (every starter has a month 1 row). All of a start month's starters
+-- share one fiscal year, so min(start_year) just picks it.
 starters as (
 
     select start_month as cohort_month, min(start_year) as cohort_year, count(*) as people_started
@@ -50,6 +55,8 @@ starters as (
 
 ),
 
+-- Observed rows only, so every output row is a finished month and people_observed = people_started.
+-- (No nullif needed below: a row exists only when people_observed >= 1.)
 months as (
 
     select

@@ -19,8 +19,10 @@
   The donor journey (Sankey): filter ONE fiscal_year and count people by stage_1y_ago -> stage.
   Clicking a flow gives the people behind it. Movement: counts by movement_status for one
   year match pocore__year (tested).
-#}
 
+  Inputs: pocore_movement__person__year (status in each year they gave), pocore_foundation__person,
+  pocore_foundation__person__month_end (lifecycle stage at each month-end).
+#}
 
 with
 
@@ -30,6 +32,7 @@ pocore_movement__person__year as (select * from {{ ref('pocore_movement__person_
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
+-- Individuals and the attributes shown on every row.
 people as (
 
     select person_id, created_at, is_deceased, region, acquisition_channel, acquisition_theme
@@ -38,6 +41,7 @@ people as (
 
 ),
 
+-- The years each person gave, with their donor_status in that year.
 giving as (
 
     select person_id, giving_year as fiscal_year, cohort_year, gifts, amount_given, donor_status
@@ -49,6 +53,8 @@ bounds as (
     select {{ pocore_helpers__fiscal_year(pocore_client_config__as_of_date()) }} as current_year
 ),
 
+-- Each person's first fiscal year on the journey: the earlier of their created year and first gift
+-- year. cohort_year = the first gift year (null if they never gave).
 starts as (
 
     select
@@ -67,7 +73,7 @@ starts as (
 
 ),
 
--- Every person x every fiscal year from their start to now.
+-- Every person x every fiscal year from their start to now (the series allows up to 200 years).
 person_years as (
 
     select
@@ -108,7 +114,8 @@ with_giving as (
         coalesce(giving.gifts, 0)                                                    as gifts,
         coalesce(giving.amount_given, 0)                                             as amount_given,
         (giving.person_id is not null)                                               as gave,
-        -- did they give last year / ever before this year?
+        -- the latest year they gave BEFORE this one (null = never gave before): decides Lost vs
+        -- Not giving vs Never given in the years they didn't give
         max(case when giving.person_id is not null then person_years.fiscal_year end) over (
             partition by person_years.person_id order by person_years.fiscal_year
             rows between unbounded preceding and 1 preceding)                   as last_gave_year_before,
@@ -131,6 +138,8 @@ select
     with_giving.gave,
     with_giving.gifts,
     with_giving.amount_given,
+    -- gave this year: the yearly status. Otherwise: gave last year -> Lost; gave some earlier year
+    -- -> Not giving; never gave -> Never given
     case
         when with_giving.gave                                       then with_giving.donor_status
         when with_giving.last_gave_year_before = with_giving.fiscal_year - 1  then 'Lost'
@@ -151,7 +160,9 @@ left join year_dates
 left join stages as stages_now
     on stages_now.person_id = with_giving.person_id and stages_now.month_end_date = year_dates.stage_date
 {%- for n in [1, 2, 3] %}
--- month-end N years earlier (month-end arithmetic: plain dateadd turns Feb 28 into Feb 28, not Feb 29)
+-- the month-end N years before stage_date: first day of stage_date's month, moved 12N - 1 months
+-- back, minus one day. Done via the first of the month so Feb 28 2025 maps to Feb 29 2024 (a
+-- plain dateadd of 12N months would give Feb 28 2024, which is not a month-end)
 left join stages as stages_{{ n }}y_ago
     on  stages_{{ n }}y_ago.person_id = with_giving.person_id
     and stages_{{ n }}y_ago.month_end_date = cast({{ dbt.dateadd('day', -1,

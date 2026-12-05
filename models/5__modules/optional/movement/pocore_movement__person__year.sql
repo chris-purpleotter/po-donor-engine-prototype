@@ -16,8 +16,15 @@
   Same period (v0.12.0): amount_given_same_period / gave_same_period cover only gifts up to the
   as_of date's point in that fiscal year (e.g. Jan 1 - Nov 30 in every year when as_of is Nov 30),
   so a year in progress can be compared with the same stretch of earlier years.
-#}
 
+  How the status is worked out: for each giving year, look back at the person's previous giving year
+  (prev_year) and the one before that (prev_prev_year), counting only years they gave. The gap
+  between giving years decides this year's status; when they also gave last year, the gap before
+  LAST year decides whether this is a second year (after New or Reactivated) or Continuing.
+
+  Inputs: pocore_foundation__gift, pocore_foundation__person. Read by pocore__person__year,
+  pocore__year and pocore__cohort__year.
+#}
 
 with
 
@@ -25,20 +32,27 @@ pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
 
+-- KPI-eligible gifts and refunds of individuals, up to as_of.
 gifts as (
 
-    select pocore_foundation__gift.person_id, pocore_foundation__gift.gift_date, pocore_foundation__gift.amount, pocore_foundation__gift.is_refund
+    select
+        pocore_foundation__gift.person_id,
+        pocore_foundation__gift.gift_date,
+        pocore_foundation__gift.amount,
+        pocore_foundation__gift.is_refund
     from pocore_foundation__gift
-    inner join pocore_foundation__person as person
-        on person.person_id = pocore_foundation__gift.person_id
+    inner join pocore_foundation__person
+        on pocore_foundation__person.person_id = pocore_foundation__gift.person_id
     where pocore_foundation__gift.is_kpi_eligible
-      and person.person_type = 'individual'
+      and pocore_foundation__person.person_type = 'individual'
       and pocore_foundation__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
 
 ),
 
--- same_period_end_date: as_of moved into the gift's fiscal year (as_of itself in the current year;
--- a Feb 29 as_of becomes Feb 28 in other years). Gifts on or before it are "the same period".
+-- giving_year: the gift's fiscal year.
+-- same_period_end_date: as_of moved into the gift's fiscal year, i.e. as_of shifted by
+-- (gift's fiscal year - as_of's fiscal year) years (as_of itself in the current year; a Feb 29
+-- as_of becomes Feb 28 in other years). Gifts on or before it are "the same period".
 dated_gifts as (
 
     select
@@ -51,6 +65,7 @@ dated_gifts as (
 
 ),
 
+-- One row per person x fiscal year they gave in.
 donor_years as (
 
     select
@@ -68,6 +83,7 @@ donor_years as (
 
 ),
 
+-- Each giving year with the person's previous two GIVING years (not calendar years: gaps are skipped).
 lagged as (
 
     select
@@ -89,6 +105,7 @@ select
     amount_given_same_period,
     gave_same_period,
     prev_year                                                       as previous_giving_year,
+    -- gap = years between this giving year and the previous one (1 = gave last year too)
     case
         when prev_year is null or giving_year - prev_year >= 5            then 'New'
         when giving_year - prev_year between 2 and 4                      then 'Reactivated'

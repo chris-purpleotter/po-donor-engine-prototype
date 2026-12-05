@@ -4,6 +4,7 @@
   pocore_export__insights_measures — ONE ROW PER MEASURE (a group's primary_kpi), from
   pocore_engine_config__measures(): how each one reads in text and whether its windows add up. Supporter
   Insights words its charts from this table, so a new measure needs no change to the report.
+  No table is read: one literal select per measure, glued with union all.
 #}
 
 {%- set str = dbt.type_string() -%}

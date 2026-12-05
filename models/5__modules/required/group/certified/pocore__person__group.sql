@@ -5,7 +5,9 @@
   groups (custom groups may overlap), so filter to one group before counting.
 
   Certified (a convenience table): who the person is (pocore_foundation__person) and their state
-  at that month-end (pocore_foundation__person__month_end) are repeated for display and filtering.
+  at that month-end (pocore_foundation__person__month_end) are repeated for display and filtering,
+  plus the client's extra person columns (attr_*, var people_extra_columns).
+  Built from pocore_group__membership__month, keeping only the latest month-end.
 #}
 
 with
@@ -16,6 +18,7 @@ pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') 
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
+-- The latest month-end any group has members at (the as_of month-end in practice).
 latest as (
 
     select max(month_end_date) as month_end_date

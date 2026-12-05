@@ -4,6 +4,12 @@ Status: **draft** · 2026-11-10 · dbt package name: `po_donor_engine`
 
 > **v0.2.0 (branch `v0.2.0`):** the package is now `po_core` (prefix `pocore_`), the entity `donor` is `person`, and the serving layer is replaced by **foundation** and **certified** tables. **`DESIGN_v0.2.0.md` supersedes** this spec's §3 (serving outputs), D13 (naming) and the layer table, and adds the new rules. Model and macro names below still use the old `pode_` prefix; read them as `pocore_`. A full fold-in of the design into this spec is still to do.
 
+> **Status 2026-12-04 (engine v0.19.0):** this is still the day-one spec, and much of it is out of date (old
+> `pode_` names, removed features such as baseline breakdowns). Up to date: **§6.0 Conform requirements**, §5's band
+> columns, §6.5, §10. For everything else read `DESIGN_v0.2.0.md` (version records), `VISION.md` (scope),
+> `MEASURES.md` (every measure) and `STUDY_GUIDE.md` (how the code fits together). A full rewrite is planned as part
+> of a 1.0 contract freeze.
+
 ---
 
 ## 1. Purpose and scope
@@ -188,7 +194,8 @@ Routine recurring payments don't count. **Upgrades to an existing schedule don't
 
 | feature | derived from | notes |
 |---|---|---|
-| `first_gift_date`, `first_gift_amount`, `first_gift_band` | gifts | fixed bands: `<25`, `25–99`, `100–249`, `250–999`, `1000+` |
+| `first_gift_date`, `first_gift_amount`, `first_gift_band` | gifts | engine bands (v0.19.0): `Under $25`, `$25 - $99`, `$100 - $249`, `$250 - $999`, `$1,000+`, `No gift yet` |
+| `lifetime_giving_band` | gifts | engine bands (v0.19.0): `$0`, `$1 - $99`, `$100 - $249`, `$250 - $999`, `$1,000+` |
 | `last_gift_date`, `days_since_last_gift` | gifts | |
 | `gift_count_12m`, `net_giving_12m` | gifts | refunds netted, dated by refund date |
 | `gift_count_lifetime`, `net_giving_lifetime` | gifts | |
@@ -276,6 +283,32 @@ A rule's text can stay the same while its meaning changes, if an engine release 
 ---
 
 ## 6. Canonical contract (v0)
+
+### 6.0 Conform requirements (decided 2026-12-04)
+
+Conform is where each client's meaning is settled; the engine does the same maths for everyone on whatever it
+receives. Four rules every conform project must meet:
+
+1. **One kind of person per client.** The contract's `person_id` is the unit everything is counted in: retention,
+   cohorts, groups, tests. Conform chooses it once per client: individuals (hard credit), or households
+   (`person_id` = household id), or individuals with some gifts reassigned (e.g. a donor-advised fund or matching
+   gift credited to the advisor or employee). A gift belongs to exactly one person.
+2. **Both views = two runs, never one mixed table.** A client who wants individual and household views gets the
+   engine run twice on two conform outputs, each in its own schemas. Not built yet: needs a setting that names the
+   unit and goes into the schema names; build it when a client asks.
+3. **Mixed soft credits are out of scope** (custom analysis on the foundation tables). Counting a soft credit toward
+   someone's retention without double-counting the dollars needs gifts linked to several people, with separate
+   credit and money totals. If it is ever needed by every client, the seam is ready (rule 4).
+4. **Stable person ids, with a merge map.** `person_id` must not change between runs. Conform resolves duplicates and
+   applies the CRM's merge history (old id -> surviving id) to EVERY input that carries a person id: people, gifts,
+   test assignments, anything added later. Test lists are the trap: they are recorded with the id at the time of
+   the test, so an unmapped merge silently drops that person from the test.
+
+**The seam that keeps rule 3 possible:** person-level logic reads gifts only through the event layer
+(`pocore_event__gift`), never from the input or foundation gift tables directly. "Money" (revenue, the waterfall,
+finance sign-off) and "credit" (who gave: retention, cohorts, groups) are separate ideas even though today they are
+the same column. Soft credits, if ever added, enter there as credit-only rows, and money totals keep counting hard
+credits only.
 
 ### 6.1 `donors`
 
@@ -377,17 +410,32 @@ Thresholds are fixed numbers until a client needs different ones. The check list
 
 ### 6.5 Extra (client-chosen) columns: `attr_*`
 
-Any conform model can carry extra columns beyond the contract. The client lists which ones to bring through, per input:
+Any conform model can carry extra columns beyond the contract. The client lists which ones to bring through, per input
+(v0.19.0 form; a plain list of names stops the build with this form):
 
 ```yaml
 vars:
-  po_donor_engine:
-    donors_extra_columns: [is_board_member, wealth_rating, volunteer_status]
-    gifts_extra_columns:  [campaign_code, payment_method]
+  po_core:
+    people_extra_columns:
+      - name: is_board_member                 # -> attr_is_board_member
+      - name: wealth_rating                   # -> attr_wealth_rating
+        bands:                                #    and attr_wealth_rating_band
+          - {label: "Top", values: ["A", "B"]}
+          - {label: "Other", values: ["C", "D", "E"]}
+    acquisition_channel_bands:                # -> acquisition_channel_band
+      - {label: "Online", values: ["Web", "Email Campaign"]}
+    gifts_extra_columns: [campaign_code, payment_method]
 ```
 
+- **Bands live on columns, defined once** (`{label, values}` for text, `{label, min, max}` for numbers; overlaps stop
+  the build; values in no band get "Not recorded"). The same band column works in group rules, the foundation, BI
+  tools and the report.
+- **Adding a column is not showing it.** These columns reach the foundation and group rules; a column appears in the
+  Supporter Insights report only if listed in `module__insights.dimensions` (name, label, section; at most 8,
+  ideally 8 values or fewer each).
+
 - **Companion models, not the contracted ones.** The enforced contracts need a fixed column list, so extras go to `pode_can__donor_attributes` (`donor_id` + `attr_*`) and `pode_can__gift_attributes` (`gift_id` + `attr_*`), both built from the **same** conform models. There is nothing extra for the client to build. Values pass through as-is (no casting).
-- **Donor attributes join into `pode_ftr__donor_snapshot`** as `attr_<name>` columns, so they work in group rules (`rule: "attr_is_board_member"`) and in `baseline_breakdowns` (`[acquisition_channel, attr_wealth_rating]`).
+- **Person attributes join into the person snapshot** (`pocore_rollup__person__month_end_lookback`, then `pocore_foundation__person`) as `attr_<name>` (and `attr_<name>_band`) columns, so they work in group rules (`rule: "attr_is_board_member"`).
 - **Gift attributes** are available at gift level on day one. Donor-level features derived from them (e.g. "gave to the spring appeal") are a later step.
 - **D7 applies:** current values only, so donor attributes must not change *because of* giving (fine: board member, volunteer, screened wealth rating; never: donor status, major-donor flags). Time-aware attributes are the upgrade path (§6.3).
 - Empty lists (the default) change nothing.
@@ -541,7 +589,14 @@ Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Module
 
 ---
 
-## 10. Future work: experiments (assignment is an INPUT)
+## 10. Experiments (assignment is an INPUT)
+
+> **Built in v0.18.0, renamed in v0.19.0** (DESIGN records). Differences from the plan below: the sides are `test`
+> and `control` (the control is whatever would normally have happened: the usual letter, or nothing), two sides
+> only (a three-version test is sent as two tests sharing the control people); the per-test settings are config
+> (`module__experiment.tests`: id, label, measure, window_days, control_pct, group_id), not an `experiments` input;
+> not yet built: "no person in two active experiments", contamination (needs contact history), the suggested-split
+> helper. Merge maps are a conform requirement (§6.0 rule 4).
 
 **Decided 2026-11-18, replacing the earlier "launch record" design.** The engine does not run tests and does not create or store who is in which group. People run tests in their own tools (CRM campaign members, an email platform's holdout, a mail house's split), and the assignment comes back to the engine as an optional **contract input**. The engine stays a pure function of its inputs (D9), with nothing write-once to protect.
 

@@ -12,7 +12,9 @@
     {%- if start == 1 -%}
         extract(year from {{ date_expr }})
     {%- else -%}
-        {#- Shift forward so the fiscal year's first month lands in January of its end year. -#}
+        {#- Shift forward (13 - start) months so the fiscal year's first month lands in January of the
+            year it ends in, then take the calendar year. start = 4: Apr 2025 + 9 months = Jan 2026,
+            Mar 2026 + 9 months = Dec 2026, so Apr 2025 - Mar 2026 is FY2026. -#}
         extract(year from cast({{ dbt.dateadd('month', 13 - start, date_expr) }} as date))
     {%- endif -%}
 {% endmacro %}

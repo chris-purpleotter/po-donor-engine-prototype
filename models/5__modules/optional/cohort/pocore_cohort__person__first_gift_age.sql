@@ -15,12 +15,18 @@
 
   Every donor gets a row for every age, observed or not, so a cohort's size is the same at every age.
   Individuals only, KPI-eligible gifts only, gifts on or before as_of (as everywhere else).
+
+  Inputs: pocore_foundation__gift (gifts and their flags), pocore_foundation__person (channel, type),
+  pocore_cohort__person__acquisition_cost (cost per new donor). The cohort roll-up is
+  pocore_cohort__first_gift__age.
 #}
 
 {%- set horizons = pocore_client_config__module('cohort').value_horizons_months -%}
 {%- if horizons | length == 0 or horizons != horizons | sort or horizons[0] < 1 -%}
     {{ exceptions.raise_compiler_error("po_core: module__cohort.value_horizons_months must be whole months in increasing order, the first at least 1 (e.g. [3, 6, 12, 24, 36]); got " ~ horizons) }}
 {%- endif -%}
+{#- Cost exists when the client gives a per-person acquisition_cost column or a spend_model.
+    Without either, acquisition_cost is a typed null so the output columns never change. -#}
 {%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
@@ -32,17 +38,18 @@ pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') 
 
 pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
 
--- v0.13.0: cost comes from pocore_cohort__person__acquisition_cost (the client's per-person cost, or
--- spend / new donors by channel and year)
+-- Individuals only, with their channel and acquisition cost. The cost comes from
+-- pocore_cohort__person__acquisition_cost: the client's per-person cost, or else the channel's
+-- spend that fiscal year / its new donors that year.
 people as (
 
     select
         pocore_foundation__person.person_id,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
         {%- if has_cost %}
-        pocore_cohort__person__acquisition_cost.acquisition_cost                       as acquisition_cost
+        pocore_cohort__person__acquisition_cost.acquisition_cost            as acquisition_cost
         {%- else %}
-        cast(null as {{ float }})                                        as acquisition_cost
+        cast(null as {{ float }})                                           as acquisition_cost
         {%- endif %}
     from pocore_foundation__person
     left join pocore_cohort__person__acquisition_cost
@@ -51,6 +58,7 @@ people as (
 
 ),
 
+-- KPI-eligible gifts (refunds included, as negative amounts) of those individuals, up to as_of.
 eligible_gifts as (
 
     select
@@ -67,6 +75,7 @@ eligible_gifts as (
 
 ),
 
+-- One row per donor: the date of their first gift (the cohort they belong to).
 first_gifts as (
 
     select person_id, min(gift_date) as first_gift_date
@@ -76,6 +85,7 @@ first_gifts as (
 
 ),
 
+-- One row per configured age, e.g. 3, 6, 12, 24, 36 months.
 horizons as (
 
     {%- for horizon in horizons %}
@@ -87,6 +97,7 @@ horizons as (
 
 ),
 
+-- Every donor x every age, with the window's exclusive end date: [first_gift_date, window_end).
 person_ages as (
 
     select
@@ -99,6 +110,9 @@ person_ages as (
 
 ),
 
+-- What each donor did inside each window. The window starts ON the first gift date, so the first
+-- gift itself is in given_to_date; it is excluded from later_qualifying_gifts by `not is_first_gift`.
+-- Donors with no gifts in a window still get a row later (left join, then coalesce to 0 / false).
 window_totals as (
 
     select
@@ -123,7 +137,8 @@ select
     person_ages.window_end,
     coalesce(window_totals.given_to_date, 0)                                                    as given_to_date,
     coalesce(window_totals.later_qualifying_gifts, 0) > 0                                       as gave_again,
-    -- the window's last day (window_end - 1) is on or before as_of
+    -- observed = the window's last day (window_end - 1) is on or before as_of,
+    -- written as window_end <= as_of + 1 day
     person_ages.window_end
         <= cast({{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }} as date)       as is_observed,
     people.acquisition_channel,

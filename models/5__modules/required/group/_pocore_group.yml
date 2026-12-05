@@ -19,6 +19,7 @@ models:
       - name: group_label
         description: "Human-readable name, shown in Lightdash."
       - name: group_source
+        description: "'standard' (std_* groups) or 'custom' (cust_* groups)."
         data_tests:
           - accepted_values:
               arguments:
@@ -31,8 +32,8 @@ models:
   - name: pocore_group__baselines__month
     description: >
       One row per group x KPI x window x anchor date: group size (n) and the rate (gave,
-      retained) or capped mean (revenue_per_donor) for that anchor. Split and set groups are
-      ordinary groups here. Rows with is_window_complete = false are partial.
+      retained, started_monthly) or capped mean (revenue_per_donor) for that anchor.
+      Rows with is_window_complete = false are partial.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -59,7 +60,8 @@ models:
 
   - name: pocore_group__power
     description: >
-      One row per group x KPI x window x baseline lookback x holdout %: pooled and recent baselines, stability, detectable lift (pooled and vs recent),
+      One row per group x KPI x window x baseline lookback x holdout %: pooled, recent,
+      same-season and planning baselines, stability, detectable lift (vs each baseline),
       is_testable, readable-by date.
     data_tests:
       - pocore_unique_combination:

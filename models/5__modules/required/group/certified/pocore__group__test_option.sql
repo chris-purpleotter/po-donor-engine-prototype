@@ -4,18 +4,26 @@
   "If we tested something on this group now, measured over this window, holding out
   this share: what could we detect, and when would we know?" Each row is one option to
   compare; nothing here should be added up.
-  Each group is measured on its primary KPI (one of pocore_engine_config__measures(); 'gave' unless set).
+
+  A thin, renamed slice of pocore_group__power:
+    - only each group's primary KPI (one of pocore_engine_config__measures(); 'gave' unless
+      the group sets primary_kpi), but EVERY window and EVERY holdout % (unlike pocore__group,
+      which shows just the primary window at summary_holdout_pct)
+    - only the first configured baseline lookback (baseline_lookback_months[0], default 12)
+  The detectable lift is against the planning baseline (same season last year, else recent).
 #}
 
+{#- the default lookback: the first in the list -#}
 {%- set lookback = pocore_client_config__module('group').baseline_lookback_months[0] -%}
 
 with
 
 pocore_group__power as (select * from {{ ref('pocore_group__power') }}),
 
+-- Each configured group's primary KPI, as SQL rows written out at compile time.
 primary_kpis as (
-    {% for s in pocore_client_config__all_groups() %}
-    select '{{ s.id }}' as group_id, '{{ s.primary_kpi }}' as primary_kpi
+    {% for group in pocore_client_config__all_groups() %}
+    select '{{ group.id }}' as group_id, '{{ group.primary_kpi }}' as primary_kpi
     {% if not loop.last %}union all{% endif %}
     {% endfor %}
 )

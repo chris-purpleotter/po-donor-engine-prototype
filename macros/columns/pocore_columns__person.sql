@@ -5,7 +5,7 @@
     - the contract's person columns (fixed)
     - acquisition_channel_band (v0.19.0: the client's acquisition_channel_bands, else a copy)
     - plus one attr_<name> column per entry in the client's `people_extra_columns` var, and
-      attr_<name>_band for entries with bands
+      attr_<name>_band for entries with bands (both from pocore_client_config__people_attr_columns())
 
   Edit this only when the ENGINE gains a new contract column for every client.
   Used by: pocore_entity__person, the group module (group rules can use these), the insights cube.

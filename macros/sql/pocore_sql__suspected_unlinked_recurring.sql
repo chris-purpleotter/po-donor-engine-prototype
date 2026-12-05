@@ -3,7 +3,12 @@
   Returns gift_id, person_id, gift_date, amount, pattern ('partial' | 'full').
     partial: same donor + amount as one of their RECURRING gifts, ~1 month apart
     full:    3+ one_time gifts of the identical amount at ~monthly intervals
+  "~ monthly" = 25 to 35 days apart. Refunds are ignored.
+  A gift can match both patterns, and then appears once per pattern.
   Used by the pocore_suspected_unlinked_recurring test (warn) and pocore_admin__health.
+
+    gifts_relation  any relation with gift_id, person_id, gift_date, amount, gift_type, is_refund
+                    (the test passes the model it is attached to; health passes pocore_input__gifts)
 #}
 
 {% macro pocore_sql__suspected_unlinked_recurring(gifts_relation) %}
@@ -15,7 +20,9 @@ with gifts as (
 
 ),
 
--- Partial pattern: same donor + amount as one of their RECURRING gifts, ~1 month apart.
+-- Partial pattern: a one_time gift with the same donor + amount as one of their RECURRING
+-- gifts, ~1 month before or after it (the schedule link broke for some payments only).
+-- distinct: one row per suspect gift even if it is near several recurring gifts.
 partial_break as (
 
     select distinct
@@ -31,7 +38,10 @@ partial_break as (
 
 ),
 
--- Full pattern: 3+ one_time gifts of the identical amount at ~monthly intervals.
+-- Full pattern: 3+ one_time gifts of the identical amount at ~monthly intervals (the whole
+-- schedule may have arrived unlinked).
+-- Step 1: days since the person's previous one_time gift of the same amount
+-- (gift_id breaks ties between gifts on the same day).
 one_time_gaps as (
 
     select
@@ -44,9 +54,10 @@ one_time_gaps as (
 
 ),
 
+-- Step 2: person + amount series with 2+ monthly gaps (= 3+ gifts on a monthly rhythm).
+-- The gaps need not be back to back.
 monthly_runs as (
 
-    -- 2+ monthly gaps = 3+ gifts on a monthly rhythm
     select person_id, amount
     from one_time_gaps
     where days_since_prev_same_amount between 25 and 35
@@ -55,6 +66,8 @@ monthly_runs as (
 
 ),
 
+-- Step 3: every one_time gift in those series is a suspect, including any that are not
+-- themselves ~a month from the previous one.
 full_break as (
 
     select one_time_gaps.gift_id, one_time_gaps.person_id, one_time_gaps.gift_date, one_time_gaps.amount, 'full' as pattern

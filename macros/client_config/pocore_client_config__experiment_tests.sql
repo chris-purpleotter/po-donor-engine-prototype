@@ -3,14 +3,16 @@
 
       module__experiment:
         tests:
-          - id: ye_appeal_2025          # matches experiment_id in the assignments input
-            label: "Year-end appeal 2025"
+          - id: ye_appeal_2025          # required, unique: matches experiment_id in the assignments input
+            label: "Year-end appeal 2025"  # required
             measure: gave               # optional, default gave (one of the engine's measures)
             window_days: 90             # optional, default 90 (one of the measure's windows)
-            control_pct: 10              # the share they meant to put in the control
+            control_pct: 10             # required: the percent they meant to put in the control (0 < pct < 100)
             group_id: std_lapsed        # optional: the group the list was drawn from
 
-  Returns a list of dicts with every key present. Anything wrong stops the build and says what.
+  Returns a list of dicts with every key present (group_id may be none). Anything wrong stops the
+  build and says what: an unknown setting, a missing id or label, a repeated id, a measure the engine
+  doesn't know, a window that measure doesn't have, or control_pct outside (0, 100).
 #}
 {% macro pocore_client_config__experiment_tests() %}
     {%- set tests = pocore_client_config__module('experiment').tests or [] -%}

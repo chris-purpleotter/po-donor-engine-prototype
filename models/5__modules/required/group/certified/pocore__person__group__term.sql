@@ -24,6 +24,8 @@ pocore_group__membership__month as (select * from {{ ref('pocore_group__membersh
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
+-- The first month-end the engine looks at (snapshot_lookback_months before as_of). A term
+-- starting here may really have started earlier.
 first_snapshot as (
 
     select min(month_end_date) as first_month_end_date
@@ -31,7 +33,11 @@ first_snapshot as (
 
 ),
 
--- Consecutive month-ends share (month number - row number): that value marks one term.
+-- Find runs of consecutive month-ends ("gaps and islands"). Turn each month-end into a
+-- running month number (year * 12 + month) and subtract the person's row number in the group.
+-- Inside an unbroken run both go up by 1 each month, so the difference stays the same; a gap
+-- (months out of the group) makes it jump. Same term_key = same term. E.g.
+--   Jan (month 1, row 1) -> 0, Feb (2, 2) -> 0, May (5, 3) -> 2, Jun (6, 4) -> 2: two terms.
 numbered as (
 
     select
@@ -44,6 +50,7 @@ numbered as (
 
 ),
 
+-- One row per term: when it started, its last month-end in the group, and its length.
 terms as (
 
     select
@@ -57,6 +64,8 @@ terms as (
 
 ),
 
+-- The latest month-end any group has members at. A term whose last month-end in the group
+-- is this one is still running (left_month_end null).
 latest as (
 
     select max(month_end_date) as latest_month_end_date
@@ -69,6 +78,7 @@ select
     terms.group_id,
     row_number() over (partition by terms.group_id, terms.person_id order by terms.joined_month_end)  as term_number,
     terms.joined_month_end,
+    -- the month-end after the term's last one = the first month-end they were missing from
     case when terms.last_month_end_in < latest.latest_month_end_date
          then cast({{ dbt.last_day(dbt.dateadd('month', 1, dbt.date_trunc('month', 'terms.last_month_end_in')), 'month') }} as date)
     end                                                                          as left_month_end,

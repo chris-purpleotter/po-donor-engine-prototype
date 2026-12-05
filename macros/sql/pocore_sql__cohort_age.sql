@@ -1,6 +1,16 @@
 {#
   The SQL behind pocore__cohort__age (breakdown=false: whole cohorts) and
-  pocore__cohort__age__breakdown (breakdown=true: by acquisition channel).
+  pocore__cohort__age__breakdown (breakdown=true: by acquisition channel). "Breakdown" here is
+  the cohort module's own split of a cohort by channel (breakdown_by / breakdown_value on the
+  cohort workings); it has nothing to do with groups.
+
+  ONE ROW = one cohort_type x cohort_year x age_months (x breakdown_by x breakdown_value).
+  Stacks the two cohort workings into one table with UNION ALL:
+    pocore_cohort__sustainer__age    cohort_type 'first_recurring' (sustainer columns renamed to
+                                     the shared people_* / value_* names)
+    pocore_cohort__first_gift__age   cohort_type 'first_gift'
+  Each working holds both whole-cohort rows (breakdown_by = 'all') and channel rows; the
+  `breakdown` flag picks one or the other.
 
   Both cohort types share one column list. Each column means the same thing for every
   cohort_type; a column that doesn't apply to a cohort_type is null on its rows:
@@ -26,6 +36,7 @@ pocore_cohort__sustainer__age as (select * from {{ ref('pocore_cohort__sustainer
 
 pocore_cohort__first_gift__age as (select * from {{ ref('pocore_cohort__first_gift__age') }}),
 
+-- The first cohort year in the data (whole cohorts), for has_full_history.
 data_start as (
     select min(cohort_year) as first_year
     from pocore_cohort__first_gift__age
@@ -34,6 +45,7 @@ data_start as (
 
 cohort_rows as (
 
+    -- first_recurring cohorts: nulls where a first_gift-only column doesn't apply
     select
         cohort_type,
         cohort_year,
@@ -70,6 +82,7 @@ cohort_rows as (
 
     union all
 
+    -- first_gift cohorts: nulls where a first_recurring-only column doesn't apply
     select
         cohort_type,
         cohort_year,

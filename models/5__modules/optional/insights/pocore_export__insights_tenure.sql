@@ -15,8 +15,12 @@
   Someone in the group since before the engine's first month-end (is_joined_before_data) has
   been in AT LEAST that long: counted in the top band when that's long enough, else "unknown".
   The bands of one group at one month-end add up to its people_in_group.
+
+  band_order: 1 .. N for the configured bands (N = number of tenure_bands_months), N + 1 for the
+  top band, N + 2 for "unknown (before our data)".
 #}
 
+{#- bounds: the upper ends (exclusive) of the bands, in months. -#}
 {%- set bounds = pocore_client_config__module('group').tenure_bands_months -%}
 {%- if bounds | length == 0 or bounds != bounds | sort or bounds[0] < 1 -%}
     {{ exceptions.raise_compiler_error("po_core: module__group.tenure_bands_months must be whole months in increasing order, the first at least 1 (e.g. [1, 2, 3, 4, 6, 12, 24]); got " ~ bounds) }}
@@ -44,7 +48,8 @@ pocore_group__membership__month as (select * from {{ ref('pocore_group__membersh
 
 pocore__person__group__term as (select * from {{ ref('pocore__person__group__term') }}),
 
--- each member at each month-end, with the term they were in and how many months since it started
+-- Each member at each month-end, with the term they were in and how many months since it started
+-- (calendar-month difference, counting each month-end as year * 12 + month: 0 = joined that month).
 members as (
 
     select
@@ -64,6 +69,10 @@ members as (
 
 ),
 
+-- Order matters in the case: anyone in the group at least `top` months is in the top band (true
+-- even if they joined before our data, since they have been in at least that long); otherwise
+-- joined-before-data means the real tenure is unknown; otherwise the first band whose upper end
+-- is above months_in_group.
 banded as (
 
     select

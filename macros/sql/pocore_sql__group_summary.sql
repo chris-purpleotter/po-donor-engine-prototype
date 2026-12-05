@@ -1,11 +1,11 @@
 {#
   The SQL behind pocore__group: one row per group, so every group gets the same
-  headline numbers.
+  headline numbers. Reads only pocore_group__power (the full test-planning grid).
 
-  Headline numbers per group, today:
-    - each group's PRIMARY window and PRIMARY KPI (pocore_engine_config__standard_groups / custom
-      primary_window_days, primary_kpi): 'gave' for most, 'retained' for sustainers.
-    - first baseline lookback, the summary_holdout_pct holdout
+  Which row of the grid is a group's headline:
+    - the group's PRIMARY KPI and PRIMARY window (pocore_sql__primary_choices(): set per group
+      as primary_kpi / primary_window_days; 'gave' for most groups, 'retained' for sustainers)
+    - the first baseline lookback (baseline_lookback_months[0]) and the summary_holdout_pct holdout
 
   Value (observational, approximate: sizing figures, not forecasts):
     revenue_per_extra_donor   what one extra success has been worth over the window
@@ -13,9 +13,12 @@
     value_per_point           people x 1 percentage point x revenue_per_extra_donor: what each
                               +1 point on the KPI is worth. The headline: grows with group
                               size and doesn't depend on test design.
-    value_of_detectable_lift  the same for the smallest provable lift (detectable_lift). Shrinks
-                              as tests get more sensitive, so it's a floor for test planning,
-                              NOT a ranking of where the money is.
+    extra_donors_at_detectable_lift  people x detectable_lift: extra successes if the rate rose
+                              by exactly the smallest provable lift
+    value_of_detectable_lift  that x revenue_per_extra_donor. Shrinks as tests get more
+                              sensitive, so it's a floor for test planning, NOT a ranking of
+                              where the money is.
+  revenue_per_person_recent comes from the revenue_per_donor rows of the grid (same window).
 #}
 
 {% macro pocore_sql__group_summary() %}
@@ -25,13 +28,15 @@
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set groups = pocore_client_config__all_groups() -%}
 
+{#- Validate at compile time: the summary holdout must be in the grid, and each group's
+    primary window must be one its primary KPI has (retained has no 30-day window). -#}
 {%- if holdout not in pocore_client_config__module('group').holdout_grid -%}
     {{ exceptions.raise_compiler_error("po_core: summary_holdout_pct " ~ holdout ~ " must be one of holdout_grid " ~ pocore_client_config__module('group').holdout_grid) }}
 {%- endif -%}
-{%- for s in groups -%}
-    {%- set allowed = pocore_engine_config__kpi_windows('retained') if s.primary_kpi == 'retained' else windows -%}
-    {%- if s.primary_window_days not in allowed -%}
-        {{ exceptions.raise_compiler_error("po_core: group " ~ s.id ~ " primary_window_days " ~ s.primary_window_days ~ " must be one of " ~ allowed ~ " for KPI " ~ s.primary_kpi) }}
+{%- for group in groups -%}
+    {%- set allowed = pocore_engine_config__kpi_windows('retained') if group.primary_kpi == 'retained' else windows -%}
+    {%- if group.primary_window_days not in allowed -%}
+        {{ exceptions.raise_compiler_error("po_core: group " ~ group.id ~ " primary_window_days " ~ group.primary_window_days ~ " must be one of " ~ allowed ~ " for KPI " ~ group.primary_kpi) }}
     {%- endif -%}
 {%- endfor -%}
 
@@ -39,6 +44,7 @@ with primary_choices as (
     {{ pocore_sql__primary_choices() }}
 ),
 
+-- The grid at the summary settings: one lookback, one holdout.
 power as (
 
     select *
@@ -48,15 +54,17 @@ power as (
 
 ),
 
+-- One row per group: its primary KPI at its primary window.
 headline as (
     select power.*
     from power
     inner join primary_choices
-        on  primary_choices.group_id          = power.group_id
+        on  primary_choices.group_id            = power.group_id
         and primary_choices.primary_window_days = power.outcome_window_days
         and primary_choices.primary_kpi         = power.kpi_id
 ),
 
+-- Recent revenue per person, for every group x window (joined to the headline's window).
 revenue as (
     select group_id, outcome_window_days, baseline_recent as revenue_recent
     from power
@@ -76,19 +84,20 @@ select
     headline.baseline_same_season                              as rate_same_season,
     headline.planning_basis,
     headline.is_unstable,
-    revenue.revenue_recent                                    as revenue_per_person_recent,
-    {{ holdout }}                                       as holdout_pct,
+    revenue.revenue_recent                                     as revenue_per_person_recent,
+    {{ holdout }}                                              as holdout_pct,
     headline.mde_abs_planning                                  as detectable_lift,
     headline.mde_relative_planning                             as detectable_lift_relative,
     headline.is_testable,
     headline.readout_date_if_launched_now                      as readable_by,
     headline.revenue_gap_recent                                as revenue_per_extra_donor,
-    headline.n_eligible * 0.01 * headline.revenue_gap_recent          as value_per_point,
-    headline.n_eligible * headline.mde_abs_planning                   as extra_donors_at_detectable_lift,
+    -- value figures: see the header
+    headline.n_eligible * 0.01 * headline.revenue_gap_recent                      as value_per_point,
+    headline.n_eligible * headline.mde_abs_planning                               as extra_donors_at_detectable_lift,
     headline.n_eligible * headline.mde_abs_planning * headline.revenue_gap_recent as value_of_detectable_lift
 from headline
 left join revenue
-    on  revenue.group_id          = headline.group_id
+    on  revenue.group_id            = headline.group_id
     and revenue.outcome_window_days = headline.outcome_window_days
 
 {% endmacro %}

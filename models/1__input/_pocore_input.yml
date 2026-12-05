@@ -53,9 +53,9 @@ models:
   - name: pocore_input__people_attr
     description: >
       Client-chosen extra donor columns (var people_extra_columns), from the same conform model
-      as pocore_input__people, renamed attr_<name>. Not contracted. Flows into the donor snapshot for
-      group rules and breakdowns. Current values only: never attributes that change because
-      of giving (D7).
+      as pocore_input__people, renamed attr_<name>. Not contracted. Flows through pocore_entity__person
+      into the person x month-end rollup and the foundation, for group rules and report dimensions.
+      Current values only: never attributes that change because of giving (D7).
     columns:
       - name: person_id
         data_tests:

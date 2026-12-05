@@ -35,6 +35,8 @@
     {%- if r.agg != 'sum' -%}
         {%- do conditions.append("not gifts.is_refund") -%}
     {%- endif -%}
+    {#- The window. <N>m / <N>d: strictly after "N before the month-end"; the join already stops
+        at the month-end itself, so the window is (month-end - N, month-end]. lifetime: no condition. -#}
     {%- if r.window == 'ytd' -%}
         {%- do conditions.append("extract(year from gifts.gift_date) = extract(year from donor_dates.snapshot_date)") -%}
     {%- elif r.window.endswith('m') -%}
@@ -44,6 +46,7 @@
         {%- set days = r.window[:-1] | int -%}
         {%- do conditions.append("gifts.gift_date > " ~ dbt.dateadd("day", -days, "donor_dates.snapshot_date")) -%}
     {%- endif -%}
+    {#- no conditions at all: still exclude the left join's all-null "no gifts" row -#}
     {%- set cond = conditions | join(" and ") if conditions else "gifts.gift_id is not null" -%}
 
     {#- Step 2: the aggregate -#}

@@ -1,6 +1,7 @@
 {#
   pocore_foundation__gift — ONE ROW PER GIFT: every gift and refund in the `gifts` contract,
-  eligible or not, so totals tie exactly to the input (checked in pocore_admin__health).
+  eligible or not, so totals tie exactly to the input (nothing is filtered; the sign-off totals
+  per category and eligibility are in pocore_admin__reconciliation).
 
   The contract columns, the client's attr_* gift columns, and what only the engine knows
   (pocore_event__gift, the only gift source): whether the gift counts as "gave", its number in the person's
@@ -11,8 +12,12 @@
   attributes are NOT copied here: join pocore_foundation__person on person_id to group by them.
   source_system / source_record_id trace the gift back to its source record.
 
-    stage_at_gift   the person's lifecycle stage at the last month-end BEFORE the gift
-                    (null for gifts before the snapshot history starts)
+    stage_at_gift   the person's lifecycle stage at the last month-end BEFORE the gift's month,
+                    i.e. before the gift could change it (a gift on 31 March reads the stage at
+                    28/29 February, not 31 March). Null when there is no snapshot for that
+                    month-end: gifts before the snapshot history starts, gifts dated after the month
+                    that follows the latest snapshot month-end (after as_of), and gifts by people
+                    whose record was created after that month-end.
 #}
 
 with
@@ -21,6 +26,7 @@ pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollu
 
 pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
 
+-- Each person's lifecycle stage at each month-end.
 snapshots as (
 
     select person_id, snapshot_date, lifecycle_stage
@@ -28,7 +34,7 @@ snapshots as (
 
 ),
 
--- The last month-end strictly before each gift (the month-end before the gift's month).
+-- The month-end before each gift's month: the first of the gift's month, minus one day.
 gift_months as (
 
     select

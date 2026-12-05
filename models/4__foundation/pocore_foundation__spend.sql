@@ -7,6 +7,7 @@
   February still lines up.
 #}
 
+{#- vendor is optional in the contract: null becomes 'unspecified' so it can be a key. -#}
 with
 
 pocore_input__spend as (select * from {{ ref('pocore_input__spend') }})

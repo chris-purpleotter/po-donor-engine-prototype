@@ -18,8 +18,8 @@
       pocore_client_config__module('group').groups      -> the client's groups, or []
 
   The DEFAULTS below are the only place each module's defaults live:
-    group     groups [] custom groups, one rule each (v0.14.0: split_by, standard_splits and
-              group_sets were removed; write a plain group instead); test planning: alpha 0.05 (two-sided), power 0.8,
+    group     groups [] custom groups, one rule each (see pocore_client_config__all_groups);
+              test planning (pocore_group__power): alpha 0.05 (two-sided), power 0.8,
               holdout_grid [10, 15, 20, 30], baseline_lookback_months [12, 24],
               baseline_recent_anchors 3 (normal = last N complete month-ends),
               baseline_instability_threshold 0.25 (recent vs pooled gap that flags is_unstable),
@@ -87,10 +87,12 @@
     {%- if name not in defaults -%}
         {{ exceptions.raise_compiler_error("po_core: no module '" ~ name ~ "'. Modules: " ~ defaults.keys() | join(', ')) }}
     {%- endif -%}
+    {#- Start from a copy of the defaults, check every client key exists, then lay the client's values on top. -#}
     {%- set settings = {} -%}
     {%- do settings.update(defaults[name]) -%}
     {%- set client = var('module__' ~ name, {}) or {} -%}
     {%- for key in client -%}
+        {#- Migration guard: settings removed in v0.14.0 get a specific message, not just "no setting". -#}
         {%- if name == 'group' and key in ['standard_splits', 'group_sets'] -%}
             {{ exceptions.raise_compiler_error("po_core: module__group." ~ key ~ " was removed in v0.14.0. A group is one rule: write each population you want as its own custom group (e.g. cust_lapsed_f2f_v1 with rule \"lifecycle_stage = 'lapsed' and acquisition_channel = 'Face to Face'\").") }}
         {%- endif -%}

@@ -19,7 +19,8 @@ pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
 
 pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollup__person__month_end_lookback') }}),
 
--- start at the earliest date any fact uses: the first gift, or the first month-end snapshot
+-- Start at the earliest date any fact uses: the first gift, or the first day of the first
+-- snapshot month (whichever is earlier).
 bounds as (
 
     select cast(min(first_day) as date) as first_day
@@ -31,6 +32,7 @@ bounds as (
 
 ),
 
+-- Every day from first_day on, 40,000 of them; calendar cuts them off at as_of.
 days as (
 
     select
@@ -56,6 +58,7 @@ calendar as (
 
 )
 
+-- is_latest_month_end: the latest month-end in the calendar, which stops at as_of.
 select
     calendar.*,
     (calendar.date_day = calendar.month_end_date)                                      as is_month_end,

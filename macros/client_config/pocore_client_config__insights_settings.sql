@@ -1,7 +1,8 @@
 {#
   Settings for the Supporter Insights export (models/5__modules/optional/insights): the client's
-  `module__insights` block over the defaults in pocore_client_config__module, then checked. Everything client-specific about the report lives here, in the
-  client's dbt project, so the report tool itself stays client-agnostic.
+  `module__insights` block over the defaults in pocore_client_config__module, then checked.
+  Everything client-specific about the report lives here, in the client's dbt project, so the
+  report tool itself stays client-agnostic.
 
     vars:
       po_core:
@@ -10,15 +11,21 @@
           window_days: 180          # 30, 90, 180 or 365: the cube's outcome window
           holdout_pct: 15           # for the detectable-lift estimate
           min_group_size: 5         # the report hides groups smaller than this
-          dimensions:               # the "Build a group" checkboxes (v0.19.0: name, label, section)
+          dimensions:               # the "Try a different group" checkboxes (v0.19.0: name, label, section)
             - {name: lifecycle_stage, label: "Lifecycle stage"}
             - {name: lifetime_giving_band, label: "Lifetime giving"}
             - {name: attr_age_group_band, label: "Age", section: who}
 
   A dimension is a column of the person or month-end snapshot (attr_* and *_band included). Bands live
   on columns, never here: engine band columns (first_gift_band, lifetime_giving_band), the client's
-  acquisition_channel_bands and people_extra_columns bands (pocore_engine_config__bands). A band column's
-  labels are listed in order automatically; so are lifecycle_stage's stage labels.
+  acquisition_channel_bands, and the bands of a people_extra_columns entry (`- name: ...` with bands)
+  (all listed by pocore_engine_config__bands). A band column's labels are listed in order
+  automatically; so are lifecycle_stage's stage labels.
+
+  Returns the module's settings with `dimensions` replaced by checked entries:
+    {'name', 'label', 'section', 'bands': [{'label', 'sql'}]}
+  where bands (despite the name) are the dimension's known values in order, each with the SQL rule
+  that selects it; empty for a plain column.
   section: who (who they are), giving (their giving), reach (how you reach them). Default: giving for
   month-end and rollup columns, who for person columns.
   At most 8 dimensions. Keep each to 8 values or fewer (a warn test counts them): every dimension
@@ -26,16 +33,16 @@
 #}
 
 {% macro pocore_client_config__insights_settings() %}
-    {%- set s = pocore_client_config__module('insights') -%}
+    {%- set settings = pocore_client_config__module('insights') -%}
     {%- set band_columns = pocore_engine_config__bands() -%}
     {%- set person_columns = pocore_columns__person() -%}
 
-    {%- if s.dimensions | length > 8 -%}
-        {{ exceptions.raise_compiler_error("po_core: module__insights.dimensions has " ~ s.dimensions | length ~ " entries; at most 8 (every dimension multiplies the report's data)") }}
+    {%- if settings.dimensions | length > 8 -%}
+        {{ exceptions.raise_compiler_error("po_core: module__insights.dimensions has " ~ settings.dimensions | length ~ " entries; at most 8 (every dimension multiplies the report's data)") }}
     {%- endif -%}
     {%- set dims = [] -%}
     {%- set seen = [] -%}
-    {%- for d in s.dimensions -%}
+    {%- for d in settings.dimensions -%}
         {%- if d is not mapping or not d.get('name') or not d.get('label') -%}
             {{ exceptions.raise_compiler_error("po_core: every insights dimension needs a name and a label: " ~ d) }}
         {%- endif -%}
@@ -72,10 +79,10 @@
         {%- endif -%}
         {%- do dims.append({'name': d.name, 'label': d.label, 'section': section, 'bands': bands}) -%}
     {%- endfor -%}
-    {%- do s.update({'dimensions': dims}) -%}
+    {%- do settings.update({'dimensions': dims}) -%}
 
-    {%- if (s.window_days | int) not in pocore_engine_config__kpi_windows() -%}
-        {{ exceptions.raise_compiler_error("po_core: insights.window_days must be one of " ~ pocore_engine_config__kpi_windows() ~ ", got " ~ s.window_days) }}
+    {%- if (settings.window_days | int) not in pocore_engine_config__kpi_windows() -%}
+        {{ exceptions.raise_compiler_error("po_core: insights.window_days must be one of " ~ pocore_engine_config__kpi_windows() ~ ", got " ~ settings.window_days) }}
     {%- endif -%}
-    {{ return(s) }}
+    {{ return(settings) }}
 {% endmacro %}

@@ -1,25 +1,37 @@
 {#
-  pocore_rollup__person__month_end_lookback — one row per person per month-end snapshot date. Every value is computed AS OF that date, from
-  KPI-eligible gifts only (SPEC §5, D6). This column list is the menu for group rules.
+  pocore_rollup__person__month_end_lookback — ONE ROW PER PERSON x MONTH-END (snapshot_date), from
+  the first month-end on or after the person's created_at. Every value is computed AS OF that
+  date, from KPI-eligible gifts dated on or before it only (SPEC §5, D6): no peeking ahead.
+  This column list is the menu for group rules (published as pocore_columns__person_month_end).
 
   Design (simple on purpose):
-    1. snapshot_dates : the last N month-ends up to as_of (dbt.date_spine, portable)
-    2. donor_dates    : every donor x every snapshot date after they existed
-    3. per_snapshot   : join gifts dated on/before each snapshot; aggregate with plain sums
-    4. final select   : D6 flags and lifecycle stage
+    1. snapshot_dates   : the last snapshot_lookback_months month-ends up to as_of (dbt.date_spine, portable)
+    2. donor_dates      : every person x every snapshot date on or after their created_at
+    3. per_snapshot     : join each row to the person's gifts dated on/before the snapshot; aggregate
+    4. with_first_and_last_gift : add first gift, last gift amount and the days_since_* values
+    5. flagged          : D6 flags (sustainer, new, reactivated)
+    6. final select     : person attributes, bands, lifecycle stage, attr_* and rollup_* columns
 
-  Trade-off: each donor's gifts are scanned once per snapshot (fine at nonprofit
+  D6 refund rule, used throughout: counts and recency ignore refunds (a refund isn't a gift);
+  amounts (net_giving_*) are net of them (refunds are negative).
+
+  Trade-off: each person's gifts are scanned once per snapshot (fine at nonprofit
   scale). An incremental/windowed version is a later optimization (SPEC §5).
 
   Gifts come ONLY from pocore_event__gift (the gift's columns + the engine's definitions),
   never from pocore_input__gifts. Custom rollups (var `rollups`, macro pocore_client_config__rollups) are
   generated into the same pass over gifts as rollup_* columns.
+  The CTE names `donor_dates` and `gifts` are load-bearing: the SQL from macro pocore_sql__rollup
+  refers to them (donor_dates.snapshot_date, gifts.<column>), and a rollup's `where` is written
+  over the columns of `gifts`. Don't rename them without changing that macro.
 
   Vars: as_of (required), snapshot_lookback_months, recurring_active_days, rollups.
 #}
 {%- set lookback_months = var("snapshot_lookback_months") | int -%}
 {%- set recurring_active_days = var("recurring_active_days") | int -%}
 {%- set rollups = pocore_client_config__rollups() -%}
+{%- set bands = pocore_engine_config__bands() -%}
+{#- The month spine runs from the first month in the lookback up to (not including) the month after as_of. -#}
 {%- set first_month_sql = dbt.dateadd(
     "month",
     -(lookback_months - 1),
@@ -41,7 +53,8 @@ with
 
     ),
 
-    -- Step 1: snapshot dates = month-ends on or before as_of (never a future date).
+    -- Step 1: snapshot dates = month-ends on or before as_of (never a future date). If as_of is
+    -- mid-month, its own month has no month-end yet and is dropped, leaving one fewer snapshot.
     snapshot_dates as (
 
         select
@@ -55,7 +68,8 @@ with
 
     ),
 
-    -- Step 2: every donor at every snapshot date after their record existed.
+    -- Step 2: every person at every snapshot date on or after the day their record was created.
+    -- (Named donor_dates for pocore_sql__rollup; it includes prospects.)
     donor_dates as (
 
         select pocore_entity__person.person_id, snapshot_dates.snapshot_date
@@ -66,7 +80,8 @@ with
     ),
 
     -- KPI-eligible gifts (refunds included: amounts are net of them), with the engine's
-    -- definitions, plus one true/false column per custom rollup's `where`.
+    -- definitions, plus one true/false column per custom rollup's `where` (rollup_match_<n>,
+    -- numbered by the rollup's position in the list, so pocore_sql__rollup can find it).
     gifts as (
 
         select
@@ -79,6 +94,8 @@ with
 
     ),
 
+    -- Each person's first real gift (is_first_gift: eligible, not a refund). Joined without a date
+    -- condition, so with_first_and_last_gift hides it at snapshots before it happened.
     first_gift as (
 
         select person_id, gift_date as first_gift_date, amount as first_gift_amount
@@ -87,9 +104,12 @@ with
 
     ),
 
-    -- Step 3: everything about each donor's giving up to each snapshot date.
-    -- Counts use positive gifts; amounts are net of refunds; recency ignores refunds
-    -- (D6).
+    -- Step 3: everything about each person's giving up to each snapshot date (D6 refund rule
+    -- above). People with no gifts yet keep their row (left join): counts 0, sums 0, dates null.
+    -- Windows, all ending at the snapshot_date:
+    --   12m          gift_date after the same day 12 months earlier
+    --   ytd          same calendar year as the snapshot (not fiscal year)
+    --   prior_year   the calendar year before the snapshot's
     per_snapshot as (
 
         select
@@ -112,7 +132,7 @@ with
                 case when gifts.is_reactivation_gift then 1 end
             ) as reactivations_lifetime,
 
-            -- largest and latest gift (refunds ignored)
+            -- largest gift, and the number of the latest one (looked up in step 4; refunds ignored)
             max(case when not gifts.is_refund then gifts.amount end) as largest_gift_lifetime,
             max(
                 case
@@ -208,7 +228,9 @@ with
 
     ),
 
-    with_days as (
+    -- Step 4: first gift (only once it has happened), the latest gift's amount, and days since
+    -- each key date (null when that date is null).
+    with_first_and_last_gift as (
 
         select
             per_snapshot.*,
@@ -233,6 +255,7 @@ with
             as days_since_reactivation
         from per_snapshot
         left join first_gift on first_gift.person_id = per_snapshot.person_id
+        -- the latest real gift: gift_number is unique per person among real gifts
         left join
             gifts as last_gift
             on last_gift.person_id = per_snapshot.person_id
@@ -240,24 +263,27 @@ with
 
     ),
 
-    -- Step 4: flags (D6).
+    -- Step 5: flags (D6). Each is false (not null) when its date is missing.
+    --   is_recurring_active  a recurring payment in the last recurring_active_days (the sustainer rule)
+    --   is_new_donor         first gift in the last 90 days (matches the 'new' stage label)
+    --   is_reactivated       a win-back gift in the last active_days (365)
     flagged as (
 
         select
-            with_days.*,
+            with_first_and_last_gift.*,
             (
-                with_days.days_since_last_recurring is not null
-                and with_days.days_since_last_recurring <= {{ recurring_active_days }}
+                with_first_and_last_gift.days_since_last_recurring is not null
+                and with_first_and_last_gift.days_since_last_recurring <= {{ recurring_active_days }}
             ) as is_recurring_active,
             (
-                with_days.first_gift_date is not null
-                and with_days.days_since_first_gift <= 90
+                with_first_and_last_gift.first_gift_date is not null
+                and with_first_and_last_gift.days_since_first_gift <= 90
             ) as is_new_donor,
             (
-                with_days.days_since_reactivation is not null
-                and with_days.days_since_reactivation <= {{ pocore_engine_config__active_days() }}
+                with_first_and_last_gift.days_since_reactivation is not null
+                and with_first_and_last_gift.days_since_reactivation <= {{ pocore_engine_config__active_days() }}
             ) as is_reactivated
-        from with_days
+        from with_first_and_last_gift
 
     )
 
@@ -278,7 +304,7 @@ select
     flagged.first_gift_date,
     flagged.days_since_first_gift,  -- building block: custom "new" rules
     flagged.first_gift_amount,
-    {{ pocore_helpers__band_case('flagged.first_gift_amount', pocore_engine_config__bands().first_gift_band.bands, 'No gift yet') }} as first_gift_band,
+    {{ pocore_helpers__band_case('flagged.first_gift_amount', bands.first_gift_band.bands, bands.first_gift_band.missing) }} as first_gift_band,
     extract(year from flagged.first_gift_date) as first_gift_year,
 
     -- recency
@@ -291,7 +317,7 @@ select
     flagged.net_giving_12m,
     flagged.gift_count_lifetime,
     flagged.net_giving_lifetime,
-    {{ pocore_helpers__band_case('flagged.net_giving_lifetime', pocore_engine_config__bands().lifetime_giving_band.bands) }} as lifetime_giving_band,
+    {{ pocore_helpers__band_case('flagged.net_giving_lifetime', bands.lifetime_giving_band.bands, bands.lifetime_giving_band.missing) }} as lifetime_giving_band,
     flagged.net_giving_ytd,
     flagged.net_giving_prior_year,
 
@@ -299,6 +325,7 @@ select
     flagged.largest_gift_lifetime,
     flagged.largest_gift_12m,
     flagged.last_gift_amount,
+    -- calendar-year LYBUNT: gave last year, nothing yet this year
     (
         flagged.gift_count_prior_year > 0 and flagged.gift_count_ytd = 0
     ) as gave_prior_year_not_ytd,
@@ -312,8 +339,8 @@ select
     flagged.reactivations_lifetime,  -- comebacks after a 12+ month gap, to date
 
     -- lifecycle stage (D6: first match wins). Labels: pocore_engine_config__lifecycle_stages().
-    -- 365 = pocore_engine_config__active_days(): active within 12 months, lapsed the 12 months after
-    -- that.
+    -- active_days (365): active = last real gift within 12 months, lapsed = the 12 months after
+    -- that, deep_lapsed = longer ago, prospect = no real gift yet.
     case
         when flagged.is_recurring_active
         then 'sustainer'
@@ -327,7 +354,7 @@ select
         then 'deep_lapsed'
         else 'prospect'
     end as lifecycle_stage
-    {#- Client-chosen donor attributes (SPEC §6.5): usable in group rules and breakdowns.
+    {#- Client-chosen person attributes (SPEC §6.5): attr_* and attr_*_band, usable in group rules.
         (A Jinja comment, not SQL `--`: the trimmed comma below would otherwise land inside it.) #}
     {%- for c in pocore_client_config__people_attr_columns() %}, pocore_entity__person.{{ c }} {%- endfor %}
     {#- Custom rollups (var `rollups`, macro pocore_client_config__rollups). #}

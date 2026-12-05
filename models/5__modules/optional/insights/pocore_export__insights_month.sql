@@ -12,6 +12,10 @@
     gifts             gifts (refunds excluded)
     donors            distinct people who gave that month
     giving            net giving (refunds subtracted)
+
+  Every one of the 36 months gets a row, with zeros when nothing happened (months left join gifts).
+  The cut at as_of comes from pocore_foundation__date, which ends at as_of: gifts join to it by
+  day, so a gift after as_of finds no day and drops out. as_of's month is therefore month to date.
 #}
 
 with
@@ -22,6 +26,8 @@ pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') 
 
 pocore_foundation__date as (select * from {{ ref('pocore_foundation__date') }}),
 
+-- The calendar months from 35 months before as_of's month to as_of's month (the date dimension
+-- ends at as_of).
 months as (
 
     select distinct month_start_date
@@ -30,6 +36,8 @@ months as (
 
 ),
 
+-- Individuals' KPI-eligible gifts and refunds, each tagged with its calendar month (the inner join
+-- to the date dimension also drops gifts after as_of).
 gifts as (
 
     select pocore_foundation__date.month_start_date, pocore_foundation__gift.*

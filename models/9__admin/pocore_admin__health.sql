@@ -31,15 +31,18 @@ pocore_group__membership__month as (select * from {{ ref('pocore_group__membersh
 
 pocore_input__people as (select * from {{ ref('pocore_input__people') }}),
 
-gifts as (
+-- Gifts straight from the contract, not pocore_event__gift: these checks are about the input as
+-- delivered. all_gifts = every date (reconciliation-style totals); gifts_to_as_of = what metrics see.
+all_gifts as (
     select * from pocore_input__gifts
 ),
 
 gifts_to_as_of as (
-    select * from gifts where gift_date <= {{ pocore_client_config__as_of_date() }}
+    select * from all_gifts where gift_date <= {{ pocore_client_config__as_of_date() }}
 ),
 
-monthly as (
+-- Gift counts per calendar month up to as_of (real gifts = not refunds).
+gifts_by_month as (
     select
         cast({{ dbt.date_trunc('month', 'gift_date') }} as date)                       as gift_month,
         count(*)                                                                         as gifts,
@@ -49,20 +52,23 @@ monthly as (
     group by cast({{ dbt.date_trunc('month', 'gift_date') }} as date)
 ),
 
--- Months in the lookback, from the first gift month on (earlier months aren't "gaps").
+-- Every month in the lookback: as_of's month and the (snapshot_lookback_months - 1) before it.
 month_spine as (
     select cast({{ dbt.dateadd('month', '-(cast(series.generated_number as ' ~ dbt.type_int() ~ ') - 1)', dbt.date_trunc('month', pocore_client_config__as_of_date())) }} as date) as gift_month
     from ({{ dbt.generate_series(lookback) }}) as series
 ),
 
+-- Lookback months with no gifts at all, counted from the first gift month on (months before the
+-- first gift aren't "gaps").
 empty_months as (
     select count(*) as n
     from month_spine
-    left join monthly on monthly.gift_month = month_spine.gift_month
-    where monthly.gift_month is null
-      and month_spine.gift_month >= (select min(gift_month) from monthly)
+    left join gifts_by_month on gifts_by_month.gift_month = month_spine.gift_month
+    where gifts_by_month.gift_month is null
+      and month_spine.gift_month >= (select min(gift_month) from gifts_by_month)
 ),
 
+-- Recurring payments as a share of real gifts: the latest complete month vs the 12 months before it.
 recurring_share as (
     select
         max(case when gift_month = {{ last_complete_month_sql }}
@@ -73,14 +79,16 @@ recurring_share as (
           / nullif(sum(case when gift_month <  {{ last_complete_month_sql }}
                              and gift_month >= cast({{ dbt.dateadd('month', -12, last_complete_month_sql) }} as date)
                             then real_gifts end), 0)                                          as prior_12m_share
-    from monthly
+    from gifts_by_month
 ),
 
+-- One-time gifts that look like a monthly pattern (same heuristic as the pocore_suspected_unlinked_recurring test).
 unlinked as (
     select count(distinct gift_id) as n
     from ({{ pocore_sql__suspected_unlinked_recurring(ref('pocore_input__gifts')) }}) as unlinked
 ),
 
+-- The 12 months up to as_of: revenue (all vs eligible) and distinct donors.
 last_12m as (
     select
         sum(amount)                                                                      as net_all,
@@ -90,6 +98,8 @@ last_12m as (
     where gift_date > cast({{ dbt.dateadd('month', -12, pocore_client_config__as_of_date()) }} as date)
 ),
 
+-- Group sizes at the latest month-end, against every configured group: groups missing from
+-- latest_members selected nobody.
 latest_members as (
     select group_id, count(*) as n
     from pocore_group__membership__month
@@ -113,9 +123,10 @@ empty_groups as (
 ),
 
 {%- if finance_model %}
+-- Engine net revenue per fiscal year (every gift, all dates) next to the client's finance totals.
 engine_by_year as (
     select {{ pocore_helpers__fiscal_year('gift_date') }} as giving_year, sum(amount) as engine_net
-    from gifts
+    from all_gifts
     group by {{ pocore_helpers__fiscal_year('gift_date') }}
 ),
 
@@ -130,6 +141,8 @@ finance as (
 ),
 {%- endif %}
 
+-- One select per check, all with the same columns:
+-- check_id, scope, description, value, threshold, status, detail.
 checks as (
 
     select 'data_freshness' as check_id, 'all' as scope,
@@ -145,7 +158,7 @@ checks as (
            'Gifts dated after as_of (in reconciliation, ignored by every metric)',
            cast(count(*) as {{ float }}), cast(null as {{ float }}), 'info',
            cast(null as {{ str }})
-    from gifts where gift_date > {{ pocore_client_config__as_of_date() }}
+    from all_gifts where gift_date > {{ pocore_client_config__as_of_date() }}
 
     union all
     select 'months_without_gifts', 'all',
@@ -196,7 +209,7 @@ checks as (
     union all
     select 'gifts_total', 'all', 'Gifts in the canonical input (all dates)',
            cast(count(*) as {{ float }}), cast(null as {{ float }}), 'info', cast(null as {{ str }})
-    from gifts
+    from all_gifts
 
     union all
     select 'empty_groups', 'all',
@@ -226,6 +239,7 @@ checks as (
 
 )
 
+-- Run context on every row, so a screenshot says which settings produced it.
 select
     checks.*,
     {{ pocore_client_config__as_of_date() }}                                                     as as_of,

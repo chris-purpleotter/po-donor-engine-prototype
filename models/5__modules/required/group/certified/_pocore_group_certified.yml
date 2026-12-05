@@ -14,13 +14,13 @@ models:
       rate_typical = pooled over the last 12 months, rate_same_season = the same months last year);
       whether a test is worth running (detectable_lift, is_testable, readable_by at the default
       holdout); and what improvement is worth (value_per_point: each +1 point on the KPI;
-      value_of_detectable_lift: the smallest provable lift). A group is one rule (v0.14.0: no
-      splits, no sets). Groups overlap (custom ones overlap standard ones), so people_in_group
+      value_of_detectable_lift: the smallest provable lift). A group is one rule (a filter on
+      the person at the month-end). Groups overlap (custom ones overlap standard ones), so people_in_group
       never adds up across groups.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['group_id']}
-    columns: &group_columns
+    columns:
       - name: month_end_date
         description: "The month-end these numbers describe (the latest snapshot)."
       - name: people_in_group
@@ -42,7 +42,7 @@ models:
       - name: revenue_per_person_recent
         description: "Average capped revenue per person in the group over the window, recent months."
       - name: detectable_lift
-        description: "Smallest lift (as a fraction) a test with holdout_pct held out could reliably detect, vs the planning baseline (planning_basis)."
+        description: "Smallest lift a test with holdout_pct held out could reliably detect, vs the planning baseline (planning_basis). Absolute, in the KPI's own units: for a rate, 0.02 = +2 percentage points (detectable_lift_relative is the same as a share of the rate)."
       - name: is_testable
         description: "Whether a test here could realistically give a clear answer (detectable lift <= +50% relative)."
       - name: revenue_per_extra_donor

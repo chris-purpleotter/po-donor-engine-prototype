@@ -7,16 +7,22 @@
 
     cohort_year        fiscal year of the first recurring payment
     age_months         1 = the month of the first recurring payment, 2 = the next month ...
-                       up to the longest of sustainer_survival_months / sustainer_ltv_horizons_months
+                       up to the longest of module__cohort.survival_months / ltv_horizons_months
     sustainers_started cohort size (the same on every age row: a cohort-level count, don't sum it over ages)
     sustainers_observed  starters who have REACHED this month (the month has fully happened)
     sustainers_giving  observed starters who made a recurring payment this month
     revenue            net recurring revenue this month from observed starters
+    survival_rate      sustainers_giving / sustainers_observed
     ltv_to_date        sum over months 1..age of (revenue / observed): average recurring revenue
                        per starter through this month. Null when nobody has reached it.
-  Cost (when the client gives acquisition_cost per person or spend (spend_model); otherwise null;
-  per person from pocore_cohort__person__acquisition_cost): the same for
-  starters with acquisition_cost > 0, the cohort's cost per new sustainer, and ltv_to_cpa.
+
+  Cost columns (paid_*, cost_per_new_sustainer, paid_ltv_to_date): filled when the client gives a
+  per-person acquisition_cost or a spend_model, otherwise typed nulls. The per-person cost comes
+  from pocore_cohort__person__acquisition_cost. "Paid" starters are those with acquisition_cost > 0;
+  cost_per_new_sustainer is their total cost / their number. (Return per $1 is worked out in
+  macros/sql/pocore_sql__cohort_age.sql.)
+
+  Input: pocore_cohort__person__sustainer_age (one row per sustainer x month since they started).
 #}
 
 {%- set max_months = (pocore_client_config__module('cohort').survival_months + pocore_client_config__module('cohort').ltv_horizons_months) | max -%}
@@ -31,17 +37,19 @@ pocore_cohort__person__sustainer_age as (select * from {{ ref('pocore_cohort__pe
 
 pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
 
--- v0.13.0: cost comes from pocore_cohort__person__acquisition_cost (the client's per-person cost, or
--- spend / new donors by channel and year)
+-- Every person's channel and acquisition cost. The cost comes from
+-- pocore_cohort__person__acquisition_cost: the client's per-person cost, or else the channel's
+-- spend that fiscal year / its new donors that year. (Individuals only: the inner join below
+-- keeps only sustainers, who are individuals already.)
 people as (
 
     select
         pocore_foundation__person.person_id,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
         {%- if has_cost %}
-        pocore_cohort__person__acquisition_cost.acquisition_cost                               as acquisition_cost
+        pocore_cohort__person__acquisition_cost.acquisition_cost            as acquisition_cost
         {%- else %}
-        cast(null as {{ float }})                                        as acquisition_cost
+        cast(null as {{ float }})                                           as acquisition_cost
         {%- endif %}
     from pocore_foundation__person
     left join pocore_cohort__person__acquisition_cost
@@ -49,7 +57,9 @@ people as (
 
 ),
 
-tagged as (
+-- Sustainer x month rows with the person's channel and cost. (The month_number filter repeats the
+-- person model's own limit.)
+sustainer_months_with_cost as (
 
     select pocore_cohort__person__sustainer_age.*, people.acquisition_channel, people.acquisition_cost
     from pocore_cohort__person__sustainer_age
@@ -59,19 +69,21 @@ tagged as (
 
 ),
 
--- Each row counted twice: whole cohort, and by acquisition channel.
-expanded as (
+-- Each sustainer x month row appears twice: once in the whole cohort (breakdown_by = 'all') and
+-- once under its acquisition channel.
+sustainer_months_by_breakdown as (
 
     select start_year as cohort_year, 'all' as breakdown_by, 'all' as breakdown_value,
            person_id, month_number, gave, amount, is_observed, acquisition_cost
-    from tagged
+    from sustainer_months_with_cost
     union all
     select start_year as cohort_year, 'acquisition_channel' as breakdown_by, acquisition_channel as breakdown_value,
            person_id, month_number, gave, amount, is_observed, acquisition_cost
-    from tagged
+    from sustainer_months_with_cost
 
 ),
 
+-- Cohort size: every sustainer has a month 1 row, so counting month 1 counts each starter once.
 starters as (
 
     select
@@ -79,12 +91,14 @@ starters as (
         count(*)                                                       as sustainers_started,
         count(case when acquisition_cost > 0 then 1 end)               as paid_sustainers_started,
         sum(case when acquisition_cost > 0 then acquisition_cost end)  as paid_acquisition_cost
-    from expanded
+    from sustainer_months_by_breakdown
     where month_number = 1
     group by cohort_year, breakdown_by, breakdown_value
 
 ),
 
+-- Per cohort x breakdown x month of life: counts and revenue over OBSERVED rows only (a month
+-- that is not over yet would understate giving).
 months as (
 
     select
@@ -94,11 +108,12 @@ months as (
         coalesce(sum(case when is_observed then amount end), 0)                       as revenue,
         count(case when is_observed and acquisition_cost > 0 then 1 end)              as paid_sustainers_observed,
         coalesce(sum(case when is_observed and acquisition_cost > 0 then amount end), 0) as paid_revenue
-    from expanded
+    from sustainer_months_by_breakdown
     group by cohort_year, breakdown_by, breakdown_value, month_number
 
 ),
 
+-- Revenue per observed starter in each month: the terms that add up to ltv_to_date.
 per_month as (
 
     select
