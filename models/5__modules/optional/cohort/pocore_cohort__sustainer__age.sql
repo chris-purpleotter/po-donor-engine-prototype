@@ -39,7 +39,7 @@ people as (
         pocore_foundation__person.person_id,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
         {%- if has_cost %}
-        pocore_cohort__person__acquisition_cost.acquisition_cost_monthly                       as acquisition_cost
+        pocore_cohort__person__acquisition_cost.acquisition_cost                               as acquisition_cost
         {%- else %}
         cast(null as {{ float }})                                        as acquisition_cost
         {%- endif %}

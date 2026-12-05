@@ -10,13 +10,8 @@
     allocated_cost           from spend (spend_model): the channel's spend in that fiscal year /
                              the channel's new donors that year. Null without spend for that channel-year.
     acquisition_cost         the client's own per-person cost (attr_acquisition_cost, when given)
-                             or else allocated_cost. Used by the first-gift cohorts.
-    acquisition_cost_monthly the same, for monthly-donor cohorts, but only where most of the
-                             channel's new donors that year started monthly (a face-to-face
-                             programme, not a mailing that brings in a few monthly donors).
-                             Spend doesn't say which donors it bought, so a channel's cost per
-                             MONTHLY sign-up is only meaningful when its new donors are mostly
-                             monthly. A client-given per-person cost is always used.
+                             or else allocated_cost. Used by every cohort, first-gift and monthly
+                             (v0.16.0: one cost per new donor, no special rule for monthly donors).
 
   By fiscal year, not month: spend and first payments often fall in different months (sign up in
   March, first payment in April). Spend for a channel-year with no new donors is not allocated
@@ -63,8 +58,7 @@ channel_years as (
     select
         acquisition_year,
         acquisition_channel,
-        count(*)                                                       as new_donors,
-        count(case when started_monthly then 1 end)                    as new_monthly_donors
+        count(*)                                                       as new_donors
     from new_donors
     group by acquisition_year, acquisition_channel
 
@@ -86,11 +80,10 @@ costed as (
     select
         new_donors.*,
         {%- if has_spend %}
-        cast(spend_years.spend as {{ float }}) / nullif(channel_years.new_donors, 0)   as allocated_cost,
+        cast(spend_years.spend as {{ float }}) / nullif(channel_years.new_donors, 0)   as allocated_cost
         {%- else %}
-        cast(null as {{ float }})                                                      as allocated_cost,
+        cast(null as {{ float }})                                                      as allocated_cost
         {%- endif %}
-        (2 * channel_years.new_monthly_donors >= channel_years.new_donors)             as is_mostly_monthly_channel
     from new_donors
     inner join channel_years
         on  channel_years.acquisition_year = new_donors.acquisition_year
@@ -109,6 +102,5 @@ select
     acquisition_channel,
     started_monthly,
     allocated_cost,
-    coalesce(given_cost, allocated_cost)                                            as acquisition_cost,
-    coalesce(given_cost, case when is_mostly_monthly_channel then allocated_cost end) as acquisition_cost_monthly
+    coalesce(given_cost, allocated_cost)                                            as acquisition_cost
 from costed

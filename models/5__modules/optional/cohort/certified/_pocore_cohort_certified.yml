@@ -66,7 +66,7 @@ models:
       - name: paid_revenue_to_date
         description: "first_gift only: giving to date of observed paid people."
       - name: cost_per_new_person
-        description: "Recruitment cost of the paid people / paid_people_started. For monthly-donor cohorts from spend, only channels whose new donors mostly start monthly (otherwise null). Null without cost data."
+        description: "Recruitment cost of the paid people / paid_people_started. Cost per person = the channel's spend that year / its new donors that year, or the client's own cost. Null without cost data."
       - name: paid_value_to_date
         description: "Value to date per observed paid person (same definition as value_to_date for the cohort_type)."
       - name: return_per_dollar

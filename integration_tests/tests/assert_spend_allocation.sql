@@ -7,18 +7,17 @@
 --   D01 Web 2023: no Web spend in 2023, own cost 10 -> 10
 --   D05 F2F 2026: allocated 500 / 1, but its own cost 30 wins -> 30
 --   D03, D09, D10: no spend for their channel-year, no own cost -> null
--- Monthly cost (acquisition_cost_monthly): only where most of the channel-year's new donors started
--- monthly. Web 2025 and DM 2023 started one-time -> null; D05 (own cost) 30; D01 (own cost) 10.
+-- v0.16.0: the same cost is used for monthly-donor cohorts (no separate monthly cost).
 
 with expected as (
-    select 'D01' as person_id, cast(null as double) as allocated, 10.0 as cost, 10.0 as cost_monthly union all
-    select 'D02', 80.0,  80.0,  null union all
-    select 'D03', null,  null,  null union all
-    select 'D04', 150.0, 150.0, null union all
-    select 'D05', 500.0, 30.0,  30.0 union all
-    select 'D06', 150.0, 150.0, null union all
-    select 'D09', null,  null,  null union all
-    select 'D10', null,  null,  null
+    select 'D01' as person_id, cast(null as double) as allocated, 10.0 as cost union all
+    select 'D02', 80.0,  80.0 union all
+    select 'D03', null,  null union all
+    select 'D04', 150.0, 150.0 union all
+    select 'D05', 500.0, 30.0 union all
+    select 'D06', 150.0, 150.0 union all
+    select 'D09', null,  null union all
+    select 'D10', null,  null
 ),
 
 actual as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
@@ -32,8 +31,6 @@ differs as (
        or abs(coalesce(actual.allocated_cost, 0) - coalesce(expected.allocated, 0)) > 0.001
        or (actual.acquisition_cost is null) != (expected.cost is null)
        or abs(coalesce(actual.acquisition_cost, 0) - coalesce(expected.cost, 0)) > 0.001
-       or (actual.acquisition_cost_monthly is null) != (expected.cost_monthly is null)
-       or abs(coalesce(actual.acquisition_cost_monthly, 0) - coalesce(expected.cost_monthly, 0)) > 0.001
 ),
 
 -- every allocated dollar is real spend: per channel-year, allocated = spend (where there were new donors)

@@ -49,9 +49,8 @@ models:
       One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost
       number in the cohort tables. allocated_cost = the channel's spend in the donor's acquisition
       fiscal year / the channel's new donors that year (spend_model). acquisition_cost = the client's
-      own per-person cost (attr_acquisition_cost) when given, else allocated_cost.
-      acquisition_cost_monthly = the same for monthly-donor cohorts, but from spend only where most of
-      the channel-year's new donors started monthly (spend doesn't say which donors it bought).
+      own per-person cost (attr_acquisition_cost) when given, else allocated_cost. Used by every
+      cohort, first-gift and monthly (v0.16.0 removed the separate monthly-donor cost).
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id']}

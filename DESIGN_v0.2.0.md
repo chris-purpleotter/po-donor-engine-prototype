@@ -444,6 +444,12 @@ subfolder (schema `pocore`, tag `pocore_certified`): `5__modules/required/group/
 `5__modules/optional/cohort/certified/` (pocore__cohort__age, __age__breakdown). Analysts and BI use
 the foundation and certified tables only; module workings and earlier steps are internal.
 
+**v0.16.0: one cost per new donor.** `acquisition_cost_monthly` and the "mostly monthly channel" rule are
+removed: monthly-donor cohorts use the same cost as everyone (channel spend that year / its new donors that year,
+or the client's own). Spend is already spread evenly over a channel's new donors, so the monthly donors it
+recruited carry the same average cost; the rule only hid channels (the demo's monthly cost table showed face to
+face alone) and was one more exception to explain. Monthly-donor cost columns now fill for every paid channel.
+
 **v0.15.0 (additive): the one-time track's retention.** `pocore__cohort__year` gets `cohort_type =
 'first_one_time'`: only people whose first gift was one-time. Monthly starters give every month, so in the
 all-donor `first_gift` rows they make one-time retention look better than it is. "Gave" stays any gift that
