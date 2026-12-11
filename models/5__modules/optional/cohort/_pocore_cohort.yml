@@ -51,9 +51,11 @@ models:
           type: foreign
           name: person
       - name: start_month
+        description: "The month the monthly gift started (the cohort)."
         granularity: month
         dimension: {type: time}
       - name: month_number
+        description: "Months since the start: 1 is the start month."
         data_tests: [not_null]
         dimension: {type: categorical}
       - name: is_observed

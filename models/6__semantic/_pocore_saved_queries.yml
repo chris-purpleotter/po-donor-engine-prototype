@@ -1,0 +1,85 @@
+version: 2
+
+# Saved queries: the standard questions, each a named MetricFlow query. A client picks which to publish
+# as tables (vars: po_core: saved_query_tables); the generate step turns each into a dbt model built by
+# a plain `dbt build`, for tools that read tables (Looker Studio, Excel, Power BI).
+#
+# Rules for every saved query, so the tables are safe in tools that add things up:
+#   - one row per period x breakdown, with the period always in the table
+#   - counts of PEOPLE (givers, donors) are correct per row but must not be added across a breakdown
+#     (someone in two rows is one person); dollars and gift counts add up freely
+#   - month-end snapshot counts are a moment: never add them across month-ends
+#   - rates are ratios of sums: to pool rows, add the numerator and denominator columns, never average rates
+
+saved_queries:
+  - name: giving_by_month
+    label: Giving by month
+    description: "Net giving, gifts, people who gave, new donors, new monthly sign-ups and reactivations, per calendar month."
+    query_params:
+      metrics: [eligible_gift_amount, qualifying_gifts, givers, new_donors_acquired, new_monthly_signups, reactivation_gifts]
+      group_by:
+        - "TimeDimension('metric_time', 'month')"
+
+  - name: giving_by_month_and_channel
+    label: Giving by month and recruitment channel
+    description: "As giving_by_month, split by how the person was recruited (acquisition_channel_band). One channel per person, so rows add up to the month (givers too)."
+    query_params:
+      metrics: [eligible_gift_amount, qualifying_gifts, givers, new_donors_acquired, new_monthly_signups, reactivation_gifts]
+      group_by:
+        - "TimeDimension('metric_time', 'month')"
+        - "Dimension('person__acquisition_channel_band')"
+
+  - name: donor_file_by_year
+    label: Donor file by fiscal year
+    description: "The Scoreboard: donors, revenue, new, reactivated and retained donors, last year's donors and overall retention (finished years only), per fiscal year."
+    query_params:
+      metrics: [year_donors, year_revenue, year_new_donors, year_reactivated_donors, year_retained_donors, year_last_year_donors, overall_retention]
+      group_by:
+        - "Dimension('person_year__fiscal_year')"
+
+  - name: donor_file_by_year_and_channel
+    label: Donor file by fiscal year and recruitment channel
+    description: "donor_file_by_year split by acquisition_channel_band (one channel per person, so rows add up to the year)."
+    query_params:
+      metrics: [year_donors, year_revenue, year_new_donors, year_reactivated_donors, year_retained_donors, year_last_year_donors, overall_retention]
+      group_by:
+        - "Dimension('person_year__fiscal_year')"
+        - "Dimension('person__acquisition_channel_band')"
+
+  - name: monthly_donor_retention
+    label: Monthly donors, still giving by month since start
+    description: "The wedge: monthly-donor cohorts by start month and month number (1 = the start month); observed, still giving, revenue and survival rate. Finished months only."
+    query_params:
+      metrics: [sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate]
+      group_by:
+        - "TimeDimension('sustainer_month__start_month', 'month')"
+        - "Dimension('sustainer_month__month_number')"
+      where:
+        - "{{ Dimension('sustainer_month__is_observed') }} = true"
+
+  - name: lifecycle_by_month_end
+    label: People by lifecycle stage at each month-end
+    description: "How many people were in each lifecycle stage at each month-end, and how many of them gave within 90 / 365 days (with the finished-window counts to make rates). A moment: never add across month-ends."
+    query_params:
+      metrics: [snapshot_people, snapshot_gave_90d, snapshot_complete_90d, snapshot_gave_365d, snapshot_complete_365d]
+      group_by:
+        - "TimeDimension('person_month__month_end_date', 'day')"
+        - "Dimension('person_month__lifecycle_stage')"
+
+  - name: people_by_signup_month
+    label: New people by month and how they came in
+    description: "People added each month (donors and prospects: email sign-ups, petition signers, event registrants), by recruitment channel."
+    query_params:
+      metrics: [people]
+      group_by:
+        - "TimeDimension('person__created_at', 'month')"
+        - "Dimension('person__acquisition_channel')"
+
+  - name: acquisition_spend_by_month
+    label: Acquisition spend by month and channel
+    description: "Spend per month and channel (same channel words as acquisition_channel). Put next to new donors by channel to get cost per new donor."
+    query_params:
+      metrics: [acquisition_spend]
+      group_by:
+        - "TimeDimension('spend_line__spend_month', 'month')"
+        - "Dimension('spend_line__channel')"

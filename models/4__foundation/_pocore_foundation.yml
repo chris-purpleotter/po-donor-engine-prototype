@@ -34,6 +34,7 @@ models:
           type: primary
           name: person
       - name: created_at
+        description: "When the person was added: created_at from the client's people input."
         granularity: day
         dimension: {type: time}
       - name: person_type
@@ -43,8 +44,10 @@ models:
       - name: region
         dimension: {type: categorical}
       - name: acquisition_channel
+        description: "How the person was recruited, in the client's own words (one per person)."
         dimension: {type: categorical}
       - name: acquisition_channel_band
+        description: "acquisition_channel grouped into the client's reporting bands (acquisition_channel_bands)."
         dimension: {type: categorical}
       - name: acquisition_theme
         dimension: {type: categorical}
@@ -77,6 +80,7 @@ models:
     agg_time_dimension: spend_month
     columns:
       - name: month
+        description: "The month the money was spent."
         granularity: month
         dimension: {type: time, name: spend_month}
       - name: channel
@@ -226,12 +230,14 @@ models:
           type: foreign
           name: person
       - name: month_end_date
+        description: "The month-end this row describes the person at."
         data_tests: [not_null]
         granularity: day
         dimension: {type: time}
       - name: gave_1095d
         description: "1 if a qualifying gift arrived within 1095 days (3 years) after month_end_date (long run, v0.11.0; the same rule as gave_<N>d). Also gave_730d. Check is_complete_1095d."
       - name: lifecycle_stage
+        description: "The person's lifecycle stage at the month-end."
         dimension: {type: categorical}
       - name: is_new_donor
         dimension: {type: categorical}

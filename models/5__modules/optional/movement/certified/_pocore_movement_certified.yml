@@ -149,6 +149,7 @@ models:
           type: foreign
           name: person
       - name: fiscal_year
+        description: "Fiscal year, named by the calendar year it ends in."
         dimension: {type: categorical}
       - name: cohort_year
         dimension: {type: categorical}
