@@ -7,7 +7,7 @@ version: '0.19.0'
 config-version: 2
 
 # Refuse to run on untested dbt versions (widen deliberately after testing).
-require-dbt-version: [">=1.11.0", "<1.12.0"]
+require-dbt-version: [">=1.12.0", "<3.0.0"]
 
 # No `profile:` — a package has no warehouse connection of its own;
 # it runs on whatever connection the installing client project uses.
