@@ -6,6 +6,13 @@ version: 2
 #   foundation__spend               optional (spend_model): acquisition spend per month x channel x vendor
 # No business opinions, no copied attributes: join the dimensions (person_id; a date to date_day).
 # Grain = the table name; keys are tested unique; every foreign key is tested.
+#
+# SEMANTIC LAYER (MetricFlow, dbt >= 1.12 spec): each foundation table is also a semantic model.
+# Entities are the tested keys above and nothing else: person (pocore_foundation__person),
+# gift, and person_month (the snapshot's own key, so it is never joined to gifts on person alone).
+# Metrics are sums of 0/1 person- or gift-level flags wherever possible, so every breakdown adds up;
+# snapshot metrics are non-additive over month_end_date (MetricFlow takes the last month-end, never
+# a sum across month-ends). Client attr_* columns are not declared here yet (they vary by client).
 
 models:
   - name: pocore_foundation__person
@@ -16,13 +23,43 @@ models:
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id']}
+    semantic_model:
+      enabled: true
+      name: person
+    agg_time_dimension: created_at
     columns:
       - name: person_id
         data_tests: [not_null]
+        entity:
+          type: primary
+          name: person
+      - name: created_at
+        granularity: day
+        dimension: {type: time}
+      - name: person_type
+        dimension: {type: categorical}
+      - name: is_deceased
+        dimension: {type: categorical}
+      - name: region
+        dimension: {type: categorical}
+      - name: acquisition_channel
+        dimension: {type: categorical}
+      - name: acquisition_channel_band
+        dimension: {type: categorical}
+      - name: acquisition_theme
+        dimension: {type: categorical}
       - name: source_system
         description: "Lineage: the system this person record came from."
+        dimension: {type: categorical}
       - name: source_record_id
         description: "Lineage: the record's id in source_system."
+    metrics:
+      - name: people
+        label: People
+        description: "People in the people input (donors and prospects), counted when their record was created."
+        type: simple
+        agg: sum
+        expr: "1"
 
   - name: pocore_foundation__spend
     description: >
@@ -33,6 +70,26 @@ models:
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['month', 'channel', 'vendor']}
+    semantic_model:
+      enabled: true
+      name: spend
+    primary_entity: spend_line
+    agg_time_dimension: spend_month
+    columns:
+      - name: month
+        granularity: month
+        dimension: {type: time, name: spend_month}
+      - name: channel
+        description: "Same values as person.acquisition_channel: compare spend and new donors by channel, never join them."
+        dimension: {type: categorical}
+      - name: vendor
+        dimension: {type: categorical}
+    metrics:
+      - name: acquisition_spend
+        label: Acquisition spend
+        type: simple
+        agg: sum
+        expr: amount
 
   - name: pocore_foundation__gift
     description: >
@@ -44,27 +101,98 @@ models:
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['gift_id']}
+    semantic_model:
+      enabled: true
+      name: gift
+    agg_time_dimension: gift_date
     columns:
       - name: gift_id
         data_tests: [not_null]
+        entity:
+          type: primary
+          name: gift
       - name: person_id
         data_tests:
           - relationships:
               arguments: {to: ref('pocore_foundation__person'), field: person_id}
+        entity:
+          type: foreign
+          name: person
+      - name: gift_date
+        granularity: day
+        dimension: {type: time}
+      - name: gift_type
+        dimension: {type: categorical}
+      - name: gift_category
+        dimension: {type: categorical}
+      - name: is_refund
+        dimension: {type: categorical}
+      - name: is_kpi_eligible
+        dimension: {type: categorical}
       - name: is_qualifying
         description: "Counts as 'gave' (KPI gave): eligible, not a refund, and one-time or the first payment of a recurring schedule (a new sign-up). Routine recurring payments are false."
+        dimension: {type: categorical}
       - name: is_first_recurring_payment
         description: "The first eligible payment we can see in a recurring schedule: a new monthly sign-up (measure started_monthly)."
+        dimension: {type: categorical}
       - name: is_recurring_payment
         description: "Eligible, non-refund recurring payment (the basis of sustainer status and the retained KPI)."
+        dimension: {type: categorical}
       - name: gift_number
         description: "1, 2, 3 ... among the person's eligible, non-refund gifts. Null for refunds and ineligible gifts."
+        dimension: {type: categorical}
       - name: is_first_gift
         description: "The person's first eligible, non-refund gift: counting these by period = new donors acquired."
+        dimension: {type: categorical}
       - name: is_reactivation_gift
         description: "Eligible, non-refund gift more than 365 days after the person's previous one."
+        dimension: {type: categorical}
       - name: stage_at_gift
         description: "The person's lifecycle stage at the last month-end before the gift. Null for gifts before the snapshot history starts."
+        dimension: {type: categorical}
+    metrics:
+      - name: gift_amount
+        label: Gift amount (all)
+        description: "Every gift and refund, eligible or not: ties to the gifts input."
+        type: simple
+        agg: sum
+        expr: amount
+      - name: eligible_gift_amount
+        label: Net giving
+        description: "KPI-eligible gifts net of refunds."
+        type: simple
+        agg: sum
+        expr: "case when is_kpi_eligible then amount else 0 end"
+      - name: qualifying_gifts
+        label: Qualifying gifts
+        description: "Gifts that count as 'gave': one-time gifts and new monthly sign-ups (not routine monthly payments)."
+        type: simple
+        agg: sum
+        expr: "case when is_qualifying then 1 else 0 end"
+      - name: givers
+        label: People who gave
+        description: "Distinct people with a qualifying gift in the period. A distinct count: never add it across rows of a breakdown."
+        type: simple
+        agg: count_distinct
+        expr: "case when is_qualifying then person_id end"
+      - name: new_donors_acquired
+        label: New donors
+        description: "First eligible gifts: each person counts once, in the period of their first gift."
+        type: simple
+        agg: sum
+        expr: "case when is_first_gift then 1 else 0 end"
+      - name: new_monthly_signups
+        label: New monthly sign-ups
+        description: "First payments of recurring schedules (a person can sign up more than once)."
+        type: simple
+        agg: sum
+        expr: "case when is_first_recurring_payment then 1 else 0 end"
+      - name: reactivation_gifts
+        label: Reactivation gifts
+        description: "Eligible gifts more than 365 days after the person's previous one."
+        type: simple
+        agg: sum
+        expr: "case when is_reactivation_gift then 1 else 0 end"
 
   - name: pocore_foundation__person__month_end
     description: >
@@ -79,18 +207,155 @@ models:
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id', 'month_end_date']}
+    semantic_model:
+      enabled: true
+      name: person_month_end
+    agg_time_dimension: month_end_date
+    derived_semantics:
+      entities:
+        - name: person_month
+          type: primary
+          expr: "concat(person_id, '|', cast(month_end_date as string))"
     columns:
       - name: person_id
         data_tests:
           - not_null
           - relationships:
               arguments: {to: ref('pocore_foundation__person'), field: person_id}
+        entity:
+          type: foreign
+          name: person
       - name: month_end_date
         data_tests: [not_null]
+        granularity: day
+        dimension: {type: time}
       - name: gave_1095d
         description: "1 if a qualifying gift arrived within 1095 days (3 years) after month_end_date (long run, v0.11.0; the same rule as gave_<N>d). Also gave_730d. Check is_complete_1095d."
+      - name: lifecycle_stage
+        dimension: {type: categorical}
+      - name: is_new_donor
+        dimension: {type: categorical}
+      - name: is_reactivated
+        dimension: {type: categorical}
+      - name: is_recurring_active
+        dimension: {type: categorical}
+      - name: first_gift_band
+        dimension: {type: categorical}
+      - name: first_gift_year
+        dimension: {type: categorical}
+      - name: lifetime_giving_band
+        dimension: {type: categorical}
+      - name: is_complete_30d
+        dimension: {type: categorical}
       - name: is_complete_90d
         description: "True when the 90 days after month_end_date have fully happened by as_of. Rows where this is false have partial outcomes: never treat them as final. (Same for each window.)"
+        dimension: {type: categorical}
+      - name: is_complete_180d
+        dimension: {type: categorical}
+      - name: is_complete_365d
+        dimension: {type: categorical}
+    metrics:
+      - name: snapshot_people
+        label: People at month-end
+        description: "People in the snapshot at the month-end. Non-additive over time: a year shows its last month-end."
+        type: simple
+        agg: sum
+        expr: "1"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_gave_30d
+        label: Gave within 30 days
+        description: "People who gave a qualifying gift in the 30 days after the month-end. Filter is_complete_30d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "gave_30d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_complete_30d
+        label: People with a finished 30-day window
+        type: simple
+        agg: sum
+        expr: "case when is_complete_30d then 1 else 0 end"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_uncapped_30d
+        label: Revenue within 30 days
+        type: simple
+        agg: sum
+        expr: "revenue_uncapped_30d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_gave_90d
+        label: Gave within 90 days
+        description: "People who gave a qualifying gift in the 90 days after the month-end. Filter is_complete_90d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "gave_90d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_complete_90d
+        label: People with a finished 90-day window
+        type: simple
+        agg: sum
+        expr: "case when is_complete_90d then 1 else 0 end"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_uncapped_90d
+        label: Revenue within 90 days
+        type: simple
+        agg: sum
+        expr: "revenue_uncapped_90d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_gave_180d
+        label: Gave within 180 days
+        description: "People who gave a qualifying gift in the 180 days after the month-end. Filter is_complete_180d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "gave_180d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_complete_180d
+        label: People with a finished 180-day window
+        type: simple
+        agg: sum
+        expr: "case when is_complete_180d then 1 else 0 end"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_uncapped_180d
+        label: Revenue within 180 days
+        type: simple
+        agg: sum
+        expr: "revenue_uncapped_180d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_gave_365d
+        label: Gave within 365 days
+        description: "People who gave a qualifying gift in the 365 days after the month-end. Filter is_complete_365d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "gave_365d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_complete_365d
+        label: People with a finished 365-day window
+        type: simple
+        agg: sum
+        expr: "case when is_complete_365d then 1 else 0 end"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_uncapped_365d
+        label: Revenue within 365 days
+        type: simple
+        agg: sum
+        expr: "revenue_uncapped_365d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_retained_90d
+        label: Still a monthly donor after 90 days
+        type: simple
+        agg: sum
+        expr: "retained_90d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_retained_180d
+        label: Still a monthly donor after 180 days
+        type: simple
+        agg: sum
+        expr: "retained_180d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_retained_365d
+        label: Still a monthly donor after 365 days
+        type: simple
+        agg: sum
+        expr: "retained_365d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
 
   - name: pocore_foundation__date
     description: >
@@ -100,7 +365,10 @@ models:
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['date_day']}
+    time_spine:
+      standard_granularity_column: date_day
     columns:
       - name: date_day
         data_tests: [not_null]
+        granularity: day
 

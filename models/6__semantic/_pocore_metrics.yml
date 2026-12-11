@@ -1,0 +1,40 @@
+version: 2
+
+# Metrics that combine other metrics (ratios). The simple metrics live on each table's own YAML
+# (foundation, movement, cohort). Rates are ratios of sums, never averages of rates, so they pool
+# correctly over any breakdown or set of months.
+
+metrics:
+  - name: overall_retention
+    label: Overall retention
+    description: >
+      Of last year's donors, the share who gave again this year. Finished years only: the year in
+      progress is filtered out. Matches pocore__year.overall_retention.
+    type: ratio
+    numerator:
+      name: year_retained_donors
+      filter: "{{ Dimension('person_year__is_partial_year') }} = false"
+    denominator:
+      name: year_last_year_donors
+      filter: "{{ Dimension('person_year__is_partial_year') }} = false"
+
+  - name: sustainer_survival_rate
+    label: Still giving (monthly donors)
+    description: "Of the monthly donors observed in month N after their start, the share who made a payment that month."
+    type: ratio
+    numerator: sustainer_months_giving
+    denominator: sustainer_months_observed
+
+  - name: gave_rate_90d
+    label: Gave within 90 days (rate)
+    description: "Of the people at the month-end, the share who gave in the next 90 days. Filter is_complete_90d = true."
+    type: ratio
+    numerator: snapshot_gave_90d
+    denominator: snapshot_people
+
+  - name: gave_rate_365d
+    label: Gave within 365 days (rate)
+    description: "Of the people at the month-end, the share who gave in the next 365 days. Filter is_complete_365d = true."
+    type: ratio
+    numerator: snapshot_gave_365d
+    denominator: snapshot_people

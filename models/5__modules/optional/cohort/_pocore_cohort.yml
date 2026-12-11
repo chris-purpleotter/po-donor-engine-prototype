@@ -12,11 +12,53 @@ models:
       - pocore_unique_combination:
           arguments:
             columns: ['person_id', 'month_number']
+    semantic_model:
+      enabled: true
+      name: sustainer_month
+    agg_time_dimension: start_month
+    derived_semantics:
+      entities:
+        - name: sustainer_month
+          type: primary
+          expr: "concat(person_id, '|', cast(month_number as string))"
+    metrics:
+      - name: sustainers_started
+        label: Monthly donors started
+        description: "Cohort size: people whose first recurring payment was in the start month (their month 1 row)."
+        type: simple
+        agg: sum
+        expr: "case when month_number = 1 then 1 else 0 end"
+      - name: sustainer_months_observed
+        label: Monthly donors observed
+        description: "Starters whose month N is over. Group by month_number."
+        type: simple
+        agg: sum
+        expr: "case when is_observed then 1 else 0 end"
+      - name: sustainer_months_giving
+        label: Monthly donors still giving
+        description: "Of those observed, made a recurring payment that calendar month."
+        type: simple
+        agg: sum
+        expr: "case when is_observed and gave then 1 else 0 end"
+      - name: sustainer_month_revenue
+        label: Monthly donor revenue
+        type: simple
+        agg: sum
+        expr: "case when is_observed then amount else 0 end"
     columns:
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+      - name: start_month
+        granularity: month
+        dimension: {type: time}
       - name: month_number
         data_tests: [not_null]
+        dimension: {type: categorical}
       - name: is_observed
         data_tests: [not_null]
+        dimension: {type: categorical}
 
   - name: pocore_cohort__person__first_gift_age
     description: >
