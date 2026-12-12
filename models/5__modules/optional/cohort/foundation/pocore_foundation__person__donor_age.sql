@@ -8,7 +8,12 @@
     age_months        one of module__cohort.value_horizons_months (e.g. 3, 6, 12, 24, 36)
     window_end        first_gift_date + age_months: the window is [first_gift_date, window_end)
     given_to_date     net KPI-eligible giving in the window, all gift types (refunds subtract,
-                      dated by the refund date). Not capped here: the cap is a cohort statistic.
+                      dated by the refund date). Uncapped.
+    cap_amount        the cohort's cap at this age: the 95th percentile of given_to_date over the
+                      cohort's observed donors who gave more than $0 (nearest rank). The same for
+                      every donor of a cohort_year x age; null until someone has given.
+    capped_given_to_date   given_to_date lowered to cap_amount where above it: summed, it gives a
+                      cohort value that one very large gift can't swing.
     gave_again        another qualifying gift in the window after the first one: a later one-time
                       gift or a new recurring sign-up. Routine recurring payments don't count.
     is_observed       the whole window has happened (its last day is on or before as_of)
@@ -29,6 +34,8 @@
     Without either, acquisition_cost is a typed null so the output columns never change. -#}
 {%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
+{#- one big gift shouldn't make a cohort look rich: values above the cohort's 95th percentile are capped -#}
+{%- set cap_percentile = 95 -%}
 
 with
 
@@ -127,7 +134,10 @@ window_totals as (
         and eligible_gifts.gift_date <  person_ages.window_end
     group by person_ages.person_id, person_ages.age_months
 
-)
+),
+
+-- Every donor x age, before the cap.
+donor_ages as (
 
 select
     person_ages.person_id,
@@ -149,3 +159,45 @@ inner join people
 left join window_totals
     on  window_totals.person_id  = person_ages.person_id
     and window_totals.age_months = person_ages.age_months
+
+),
+
+-- The cap is per cohort_year x age over the WHOLE cohort (not per channel), from observed donors
+-- who gave more than $0. Rank them by given_to_date, smallest first.
+observed_values_ranked as (
+
+    select
+        cohort_year,
+        age_months,
+        given_to_date,
+        row_number() over (partition by cohort_year, age_months order by given_to_date) as value_rank,
+        count(*) over (partition by cohort_year, age_months)                            as donors_above_zero
+    from donor_ages
+    where is_observed and given_to_date > 0
+
+),
+
+caps as (
+
+    select
+        cohort_year,
+        age_months,
+        -- nearest rank: the smallest value whose rank reaches 95% of donors, i.e.
+        -- value_rank / donors_above_zero >= 0.95, written as integers to avoid float rounding
+        min(case when value_rank * 100 >= {{ cap_percentile }} * donors_above_zero then given_to_date end) as cap_amount
+    from observed_values_ranked
+    group by cohort_year, age_months
+
+)
+
+select
+    donor_ages.*,
+    caps.cap_amount,
+    -- values above the cap are lowered to it. No cap (nobody above $0 yet): the value stands;
+    -- $0 and net-negative donors are below any cap, so untouched
+    case when caps.cap_amount is not null and donor_ages.given_to_date > caps.cap_amount
+         then caps.cap_amount else donor_ages.given_to_date end                    as capped_given_to_date
+from donor_ages
+left join caps
+    on  caps.cohort_year = donor_ages.cohort_year
+    and caps.age_months  = donor_ages.age_months

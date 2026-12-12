@@ -108,6 +108,25 @@ saved_queries:
       where:
         - "{{ Dimension('person_sustainer_month__is_observed') }} = true"
 
+  - name: new_donor_value_by_age
+    label: What new donors were worth, by months since their first gift
+    description: "First-gift cohorts by the fiscal year of the first gift and age (module__cohort.value_horizons_months): new donors, observed (finished when equal), value per donor uncapped and capped at the cohort's 95th percentile, and the second-gift rate. Observed donors only in the money and the rate."
+    query_params:
+      metrics: [cohort_donors, cohort_donors_observed, value_to_date, capped_value_to_date, second_gift_rate]
+      group_by:
+        - "TimeDimension('person_donor_age__first_gift_date', 'fiscal_year')"
+        - "Dimension('person_donor_age__age_months')"
+
+  - name: new_donor_value_by_age_and_channel
+    label: What new donors were worth, by recruitment channel
+    description: "new_donor_value_by_age split by acquisition_channel (blank = unknown). The value index of a channel = its capped_value_to_date / the whole cohort's in new_donor_value_by_age."
+    query_params:
+      metrics: [cohort_donors, cohort_donors_observed, value_to_date, capped_value_to_date, second_gift_rate]
+      group_by:
+        - "TimeDimension('person_donor_age__first_gift_date', 'fiscal_year')"
+        - "Dimension('person_donor_age__age_months')"
+        - "Dimension('person__acquisition_channel')"
+
   - name: one_time_donors_by_cohort_year
     label: One-time donors, who gives again
     description: "People whose first gift was one-time, by the fiscal year of that gift (cohort_year) and each fiscal year since: cohort size, how many gave, and the share. Any gift counts, so a one-time donor who later goes monthly is still giving."

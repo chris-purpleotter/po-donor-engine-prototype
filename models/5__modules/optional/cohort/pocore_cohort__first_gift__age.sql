@@ -27,7 +27,6 @@
   Input: pocore_foundation__person__donor_age (one row per donor x age).
 #}
 
-{%- set cap_percentile = 95 -%}
 {%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
@@ -40,57 +39,18 @@ pocore_foundation__person__donor_age as (select * from {{ ref('pocore_foundation
 person_ages_by_breakdown as (
 
     select cohort_year, 'all' as breakdown_by, 'all' as breakdown_value,
-           person_id, age_months, given_to_date, gave_again, is_observed, acquisition_cost
+           person_id, age_months, given_to_date, cap_amount, capped_given_to_date, gave_again, is_observed, acquisition_cost
     from pocore_foundation__person__donor_age
     union all
     select cohort_year, 'acquisition_channel' as breakdown_by, acquisition_channel as breakdown_value,
-           person_id, age_months, given_to_date, gave_again, is_observed, acquisition_cost
+           person_id, age_months, given_to_date, cap_amount, capped_given_to_date, gave_again, is_observed, acquisition_cost
     from pocore_foundation__person__donor_age
 
 ),
 
--- The cap is per cohort_year x age over the WHOLE cohort (not per channel), from observed donors
--- who gave more than $0. Rank them by given_to_date, smallest first.
-observed_values_ranked as (
-
-    select
-        cohort_year,
-        age_months,
-        given_to_date,
-        row_number() over (partition by cohort_year, age_months order by given_to_date) as value_rank,
-        count(*) over (partition by cohort_year, age_months)                            as donors_above_zero
-    from pocore_foundation__person__donor_age
-    where is_observed and given_to_date > 0
-
-),
-
-caps as (
-
-    select
-        cohort_year,
-        age_months,
-        -- nearest rank: the smallest value whose rank reaches 95% of donors, i.e.
-        -- value_rank / donors_above_zero >= 0.95, written as integers to avoid float rounding
-        min(case when value_rank * 100 >= {{ cap_percentile }} * donors_above_zero then given_to_date end) as cap_amount
-    from observed_values_ranked
-    group by cohort_year, age_months
-
-),
-
+-- The cap (cap_amount, capped_given_to_date) comes from pocore_foundation__person__donor_age.
 capped as (
-
-    select
-        person_ages_by_breakdown.*,
-        caps.cap_amount,
-        -- values above the cap are lowered to it. No cap (nobody above $0 yet): the value stands;
-        -- $0 and net-negative donors are below any cap, so untouched
-        case when caps.cap_amount is not null and person_ages_by_breakdown.given_to_date > caps.cap_amount
-             then caps.cap_amount else person_ages_by_breakdown.given_to_date end      as capped_given_to_date
-    from person_ages_by_breakdown
-    left join caps
-        on  caps.cohort_year = person_ages_by_breakdown.cohort_year
-        and caps.age_months  = person_ages_by_breakdown.age_months
-
+    select * from person_ages_by_breakdown
 ),
 
 -- Sums per cohort x breakdown x age. Giving is summed over OBSERVED donors only (an unobserved

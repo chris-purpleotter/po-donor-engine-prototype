@@ -140,6 +140,24 @@ CHECKS = [
         extra_ok=True,
     ),
     dict(
+        saved_query="new_donor_value_by_age",
+        table_sql="select * from {pocore__cohort__age} where cohort_type = 'first_gift'",
+        keys={"person_donor_age__first_gift_date__fiscal_year": "cohort_year", "person_donor_age__age_months": "age_months"},
+        columns={"cohort_donors": "people_started", "cohort_donors_observed": "people_observed",
+                 "value_to_date": "value_to_date", "capped_value_to_date": "capped_value_to_date",
+                 "second_gift_rate": "second_gift_rate"},
+    ),
+    dict(
+        saved_query="new_donor_value_by_age_and_channel",
+        table_sql="""select *, nullif(breakdown_value, 'unknown') as channel from {pocore__cohort__age__breakdown}
+                     where cohort_type = 'first_gift' and breakdown_by = 'acquisition_channel'""",
+        keys={"person_donor_age__first_gift_date__fiscal_year": "cohort_year", "person_donor_age__age_months": "age_months",
+              "person__acquisition_channel": "channel"},
+        columns={"cohort_donors": "people_started", "cohort_donors_observed": "people_observed",
+                 "value_to_date": "value_to_date", "capped_value_to_date": "capped_value_to_date",
+                 "second_gift_rate": "second_gift_rate"},
+    ),
+    dict(
         saved_query="one_time_donors_by_cohort_year",
         table_sql="select * from {pocore__cohort__year} where cohort_type = 'first_one_time'",
         keys={"person_fiscal_year__cohort_year": "cohort_year", "metric_time__fiscal_year": "fiscal_year"},
