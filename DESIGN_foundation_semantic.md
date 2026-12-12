@@ -198,6 +198,11 @@ Each step ships on its own and can stop there.
    value cap, payback month) need a decision: a per-person foundation column, or the report.
 3. **Switch the report.** pocore-insights reads saved queries with the period filter. Gate: reports identical to
    today's apart from period handling.
+   Done 2026-12-11 on branches (pocore-insights `step3-saved-queries` 0.17.0, demo-client `step3-as-of`): every
+   number from saved queries and metrics; report data identical to 0.16.0 on demo-client dev (BigQuery). No
+   separate period filter was needed: the saved queries already return every period and the report picks (the
+   year picker, the finished-numbers rule). `as_of` = yesterday: the template now counts "this time last year"
+   months from the latest month-end on or before as_of, as the engine does.
 4. **Delete** the summary and config export tables. Update SPEC's output contract. Migrate nonprofit-analytics.
 
 ## Open questions
@@ -212,8 +217,8 @@ Each step ships on its own and can stop there.
    previous year (`last_year_*`), so "so far" and "last year" are plain sums on the same row. Also found: an
    `offset_window` metric joins last year on every group-by, so a saved query grouped by anything that changes
    from year to year (`is_partial_year`, `same_period_end_date`) puts last year's numbers on rows of their own.
-2. **Saved query + period:** confirm MetricFlow's API adds a `where` to a saved query; else the period comes from
-   `is_complete_month` inside the saved query.
+2. **Saved query + period:** not needed in step 3 (the saved queries return every period; the report picks). Open
+   again if a report must filter a saved query by date.
 3. **Reproducibility:** a report rerun later sees outcomes that arrived since. If a report must never change, it
    stores its numbers (pinned build). Every number names its query and data-through date.
 4. **Small-cell suppression and person-level privacy** move to whatever shows numbers: the report, and the agent's
