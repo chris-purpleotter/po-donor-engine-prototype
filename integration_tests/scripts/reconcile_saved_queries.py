@@ -171,6 +171,13 @@ CHECKS = [
         keys={"channel_year__acquisition_channel": "acquisition_channel", "channel_year__recruiting_year": "recruiting_year"},
         columns={"channel_year__new_donors": "new_donors", "channel_year__cost_per_new_donor": "cost_per_new_donor", "channel_year__raised_per_donor_3m": "raised_per_donor_3m", "channel_year__raised_per_donor_6m": "raised_per_donor_6m", "channel_year__raised_per_donor_12m": "raised_per_donor_12m", "channel_year__raised_per_donor_24m": "raised_per_donor_24m", "channel_year__payback_months": "payback_months", "channel_year__months_finished": "months_finished"},
     ),
+    dict(
+        saved_query="experiment_results",
+        table_sql="select * from {pocore__experiment}",
+        keys={"experiment": "experiment_id"},
+        columns={"experiment__experiment_label": "experiment_label", "experiment__measure": "measure", "experiment__window_days": "window_days", "experiment__intended_control_pct": "intended_control_pct", "experiment__test_people": "test_people", "experiment__control_people": "control_people", "experiment__control_share": "control_share", "experiment__is_finished": "is_finished", "experiment__test_rate": "test_rate", "experiment__control_rate": "control_rate", "experiment__rate_difference": "rate_difference", "experiment__difference_low": "difference_low", "experiment__difference_high": "difference_high", "experiment__result": "result", "experiment__extra_revenue": "extra_revenue", "experiment__test_gave_before_rate": "test_gave_before_rate", "experiment__control_gave_before_rate": "control_gave_before_rate", "experiment__is_split_as_intended": "is_split_as_intended", "experiment__is_balanced": "is_balanced", "experiment__is_trustworthy": "is_trustworthy",
+                 "experiment__first_assigned_date__day": "first_assigned_date", "experiment__result_date__day": "result_date"},
+    ),
     # The "Try a different group" cube: no saved query (its dimensions are the client's insights.dimensions, so the
     # report asks MetricFlow directly). Compared as totals per period; the periods are worked out here, as the
     # report will in step 3.
