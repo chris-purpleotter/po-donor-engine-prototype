@@ -1,5 +1,8 @@
 # po_core study guide
 
+> **Out of date since 0.20.0:** written for 0.19, when the report read certified summary tables. Many tables named
+> here were removed; CHANGELOG.md lists what replaces each one.
+
 A guided review of three repos, end to end, in nine sessions of 45-90 minutes each. It is written for
 you as the owner: you set the design and know the domain, but most of the code was written for you. The
 goal is to own it: to be able to defend every number, and to spot what is wrong.

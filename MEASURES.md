@@ -1,5 +1,8 @@
 # Measures: what every number means and how it is calculated
 
+> **Out of date since 0.20.0:** written for 0.19, when the report read certified summary tables. Many tables named
+> here were removed; CHANGELOG.md lists what replaces each one.
+
 Every number in Supporter Insights is a column of a certified po_core table, picked with a filter and at most plain
 arithmetic (DESIGN §5.5; `pocore-insights/RECIPES.md` maps each card). Only finished numbers are shown: a number
 that doesn't yet cover everyone it describes reads "not yet", and "–" means fewer than `min_group_size` people (default 5).
