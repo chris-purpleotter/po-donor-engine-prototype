@@ -37,9 +37,9 @@ saved_queries:
     label: Donor file by fiscal year
     description: "The Scoreboard: donors, revenue, new, reactivated and retained donors, last year's donors and overall retention (finished years only), per fiscal year."
     query_params:
-      metrics: [year_donors, year_revenue, year_new_donors, year_reactivated_donors, year_retained_donors, year_last_year_donors, overall_retention]
+      metrics: [fiscal_year_donors, fiscal_year_revenue, fiscal_year_new_donors, fiscal_year_reactivated_donors, fiscal_year_retained_donors, fiscal_year_last_year_donors, overall_retention]
       group_by:
-        - "Dimension('person_fiscal_year__fiscal_year')"
+        - "TimeDimension('metric_time', 'fiscal_year')"
 
   - name: donor_file_by_year_and_channel
     config:
@@ -47,9 +47,9 @@ saved_queries:
     label: Donor file by fiscal year and recruitment channel
     description: "donor_file_by_year split by acquisition_channel_band (one channel per person, so rows add up to the year)."
     query_params:
-      metrics: [year_donors, year_revenue, year_new_donors, year_reactivated_donors, year_retained_donors, year_last_year_donors, overall_retention]
+      metrics: [fiscal_year_donors, fiscal_year_revenue, fiscal_year_new_donors, fiscal_year_reactivated_donors, fiscal_year_retained_donors, fiscal_year_last_year_donors, overall_retention]
       group_by:
-        - "Dimension('person_fiscal_year__fiscal_year')"
+        - "TimeDimension('metric_time', 'fiscal_year')"
         - "Dimension('person__acquisition_channel_band')"
 
   - name: monthly_donor_retention

@@ -2,5 +2,5 @@ version: 2
 
 models:
   - name: pocore__experiment
-    description: "The old public name of pocore_foundation__experiment: a view over it until the report reads saved queries (deleted in step 4). Read pocore_foundation__experiment."
+    description: "The old public name of pocore_foundation__experiment: a copy of it until the report reads saved queries (deleted in step 4). Read pocore_foundation__experiment."
 

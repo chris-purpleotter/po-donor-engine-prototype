@@ -374,10 +374,15 @@ models:
           arguments: {columns: ['date_day']}
     time_spine:
       standard_granularity_column: date_day
+      custom_granularities:
+        - name: fiscal_year
+          column_name: fiscal_year
     columns:
       - name: date_day
         data_tests: [not_null]
         granularity: day
+      - name: fiscal_year
+        description: "The fiscal year the day falls in (var fiscal_year_start_month), named by the calendar year it ends in. MetricFlow's custom granularity: group any metric by metric_time__fiscal_year."
       - name: is_complete_month
         description: "The day's month has ended by as_of (data through). False for the partial latest month: drop or label it when reporting by month."
 

@@ -17,7 +17,7 @@ models:
     semantic_model:
       enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
       name: person_fiscal_year
-    agg_time_dimension: stage_date
+    agg_time_dimension: fiscal_year_end_date   # fiscal_year_* metrics only make sense by metric_time__fiscal_year
     derived_semantics:
       entities:
         - name: person_fiscal_year
@@ -35,9 +35,17 @@ models:
                 to: ref('pocore_foundation__person')
                 field: person_id
       - name: fiscal_year
-        description: Fiscal year, named by the calendar year it ends in.
+        description: >
+          Fiscal year, named by the calendar year it ends in. In MetricFlow use metric_time__fiscal_year: this table's
+          time is fiscal_year_end_date, so each row lands in its own fiscal year.
+      - name: fiscal_year_end_date
+        description: >
+          The fiscal year's last day, or as_of for the year in progress. The table's time in MetricFlow.
+        data_tests:
+          - not_null
+        granularity: day
         dimension:
-          type: categorical
+          type: time
       - name: cohort_year
         dimension:
           type: categorical
@@ -84,33 +92,35 @@ models:
         dimension:
           type: categorical
     metrics:
-      - name: year_donors
+      - name: fiscal_year_donors
         label: Donors (fiscal year)
         description: >
-          People who gave in the fiscal year (at least one eligible, non-refund gift). Matches pocore__year.total_donors.
+          People who gave in the fiscal year: at least one eligible, non-refund gift, monthly payments included (givers,
+          on the gift table, counts qualifying gifts only, so it leaves routine monthly payments out). By
+          metric_time__fiscal_year only, like every fiscal_year_* metric. Matches pocore__year.total_donors.
         type: simple
         agg: sum
         expr: case when gave then 1 else 0 end
-      - name: year_revenue
+      - name: fiscal_year_revenue
         label: Revenue (fiscal year)
         description: >
           Net KPI-eligible giving in the fiscal year (refunds count only in years the person also gave). Matches pocore__year.revenue.
         type: simple
         agg: sum
         expr: amount_given
-      - name: year_new_donors
+      - name: fiscal_year_new_donors
         label: New donors (fiscal year)
         description: >
           First gift ever, or the first in 5+ years. Matches pocore__year.new_donors.
         type: simple
         agg: sum
         expr: case when movement_status = 'New' then 1 else 0 end
-      - name: year_reactivated_donors
+      - name: fiscal_year_reactivated_donors
         label: Reactivated donors
         type: simple
         agg: sum
         expr: case when movement_status = 'Reactivated' then 1 else 0 end
-      - name: year_retained_donors
+      - name: fiscal_year_retained_donors
         label: Retained donors
         description: >
           Gave last year and this year (Second year, Continuing, Reactivated - second year).
@@ -118,7 +128,7 @@ models:
         agg: sum
         expr: >
           case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year') then 1 else 0 end
-      - name: year_last_year_donors
+      - name: fiscal_year_last_year_donors
         label: Last year's donors
         description: 'Gave last year: the retained donors plus the Lost.'
         type: simple
@@ -131,8 +141,8 @@ models:
           Of last year's donors, the share who gave again this year. Finished years only: the year in progress is filtered out. Matches pocore__year.overall_retention.
         type: ratio
         numerator:
-          name: year_retained_donors
+          name: fiscal_year_retained_donors
           filter: "{{ Dimension('person_fiscal_year__is_partial_year') }} = false"
         denominator:
-          name: year_last_year_donors
+          name: fiscal_year_last_year_donors
           filter: "{{ Dimension('person_fiscal_year__is_partial_year') }} = false"

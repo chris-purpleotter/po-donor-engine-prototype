@@ -8,7 +8,7 @@ version: 2
 
 models:
   - name: pocore__person__year
-    description: "The old public name of pocore_foundation__person__fiscal_year: a view over it until the report reads saved queries (deleted in step 4). Read pocore_foundation__person__fiscal_year."
+    description: "The old public name of pocore_foundation__person__fiscal_year: a copy of it until the report reads saved queries (deleted in step 4). Read pocore_foundation__person__fiscal_year."
 
   - name: pocore__year
     description: >

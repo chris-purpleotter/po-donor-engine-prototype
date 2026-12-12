@@ -32,6 +32,16 @@ pocore_movement__person__year as (select * from {{ ref('pocore_movement__person_
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
+pocore_foundation__date as (select * from {{ ref('pocore_foundation__date') }}),
+
+-- Each fiscal year's last day, or as_of for the year in progress (the date table ends at as_of):
+-- the table's time in MetricFlow, so its metrics land in their own metric_time__fiscal_year.
+fiscal_year_ends as (
+    select fiscal_year, max(date_day) as fiscal_year_end_date
+    from pocore_foundation__date
+    group by fiscal_year
+),
+
 -- Individuals and the attributes shown on every row.
 people as (
 
@@ -146,6 +156,7 @@ select
         when with_giving.last_gave_year_before is not null          then 'Not giving'
         else 'Never given'
     end                                                                         as movement_status,
+    fiscal_year_ends.fiscal_year_end_date,
     year_dates.stage_date,
     stages_now.lifecycle_stage                                                  as stage,
     stages_1y_ago.lifecycle_stage                                             as stage_1y_ago,
@@ -155,6 +166,8 @@ select
 from with_giving
 inner join people
     on people.person_id = with_giving.person_id
+inner join fiscal_year_ends
+    on fiscal_year_ends.fiscal_year = with_giving.fiscal_year
 left join year_dates
     on year_dates.fiscal_year = with_giving.fiscal_year
 left join stages as stages_now

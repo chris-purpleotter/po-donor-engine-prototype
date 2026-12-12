@@ -1,7 +1,8 @@
 {#
   pocore_foundation__date — ONE ROW PER DAY: the CALENDAR DIMENSION of the foundation star.
-  From the earliest gift or snapshot month (whichever is first) to as_of, every day, whether
-  anything happened or not.
+  From the earliest gift, snapshot month or person record (whichever is first) to as_of, every day,
+  whether anything happened or not. It is MetricFlow's time spine, so every date a semantic model
+  uses must be in it (a fiscal year with no row here has no metric_time__fiscal_year).
 
   Join a fact's date to date_day: foundation__gift.gift_date, foundation__person__month_end.month_end_date.
   Then group by month, fiscal year or quarter without re-deriving them in every query, and filter
@@ -21,8 +22,10 @@ pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
 
 pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollup__person__month_end_lookback') }}),
 
--- Start at the earliest date any fact uses: the first gift, or the first day of the first
--- snapshot month (whichever is earlier).
+pocore_entity__person as (select * from {{ ref('pocore_entity__person') }}),
+
+-- Start at the earliest date any fact uses: the first gift, the first day of the first snapshot
+-- month, or the first person record (whichever is earliest).
 bounds as (
 
     select cast(min(first_day) as date) as first_day
@@ -30,6 +33,8 @@ bounds as (
         select min(gift_date) as first_day from pocore_event__gift
         union all
         select cast({{ dbt.date_trunc('month', 'min(snapshot_date)') }} as date) from pocore_rollup__person__month_end_lookback
+        union all
+        select cast(min(created_at) as date) from pocore_entity__person
     ) as candidate_starts
 
 ),

@@ -59,7 +59,7 @@ An analyst can check at two levels:
 
 Every table gets a semantic model; an optional module's semantic models, metrics and saved queries switch off with it.
 Built 2026-12-11 (step 1b): the old public names (`pocore__group`, `pocore__group__test_option`, `pocore__experiment`,
-`pocore__person__year`) are views over the new tables until step 4. Columns copied from the person table stay in
+`pocore__person__year`) are copies of the new tables until step 4 (tables, not views: an existing install already has tables by those names). Columns copied from the person table stay in
 the per-person tables until step 4 deletes the summary tables that read them; they aren't declared in the semantic
 layer (MetricFlow reaches them as `person__...`). Metrics on the new tables come with their saved queries in step 2.
 

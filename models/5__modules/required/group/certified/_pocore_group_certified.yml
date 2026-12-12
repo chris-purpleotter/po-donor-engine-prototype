@@ -8,10 +8,10 @@ version: 2
 
 models:
   - name: pocore__group
-    description: "The old public name of pocore_foundation__group: a view over it until the report reads saved queries (deleted in step 4). Read pocore_foundation__group."
+    description: "The old public name of pocore_foundation__group: a copy of it until the report reads saved queries (deleted in step 4). Read pocore_foundation__group."
 
   - name: pocore__group__test_option
-    description: "The old public name of pocore_foundation__group__test_option: a view over it until the report reads saved queries (deleted in step 4). Read pocore_foundation__group__test_option."
+    description: "The old public name of pocore_foundation__group__test_option: a copy of it until the report reads saved queries (deleted in step 4). Read pocore_foundation__group__test_option."
 
   - name: pocore__group__month
     description: >
