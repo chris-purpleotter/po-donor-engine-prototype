@@ -57,6 +57,37 @@ Every table gets a semantic model. Group and experiment rows hold **values worke
 - If a saved query needs a metric, statistics queries use a plain `groups` / `tests` count and group by the
   statistic dimensions.
 
+## Client columns (no generator)
+
+A client's own columns are declared once, in their own project, on the conform model they already maintain.
+The engine ships a stub; the client adds one tagged entry per column (tested 2026-12-11 on a scratch copy of
+demo-client: Fusion build, MetricFlow validate, queries add back to totals):
+
+```yaml
+models:
+  - name: conform_people          # person columns; gift columns go on conform_gifts (entity gift)
+    semantic_model: {enabled: true}
+    columns:
+      - name: person_id
+        entity: {type: primary, name: person}    # leave as is (must be primary, not unique)
+      # --- your columns below ---
+      - name: donor_segment
+        dimension: {type: categorical}
+```
+
+- The tag does both jobs: MetricFlow sees `person__donor_segment`; the engine reads the tagged columns
+  (`graph`, works in Fusion) and carries them into the foundation. `people_extra_columns` /
+  `gifts_extra_columns` retire.
+- Standard columns are never tagged (the engine already makes them dimensions). Tagging one fails semantic
+  validation with a clear message naming the column, so no engine guard.
+- No extra columns: the stub still validates (0 errors).
+- **Every build runs `mf validate-configs` after `dbt build`**: Fusion skips semantic validation, so without it
+  semantic mistakes pass the build.
+- Client-defined metrics: deferred. Conform lacks the engine's flags (`is_after_as_of`, `is_kpi_eligible`), so a
+  metric on conform would count refunds and post-as_of gifts. Engine metric + filter on the client's dimension
+  covers most needs.
+- Untested: the gift side (`conform_gifts`, primary entity `gift`).
+
 ## What goes away
 
 - **Summary tables** become saved queries, deleted once each reconciles: `pocore__year`, `pocore__cohort__year`,
