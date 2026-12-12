@@ -12,13 +12,13 @@ version: 2
 # gift, and person_month (the snapshot's own key, so it is never joined to gifts on person alone).
 # Metrics are sums of 0/1 person- or gift-level flags wherever possible, so every breakdown adds up;
 # snapshot metrics are non-additive over month_end_date (MetricFlow takes the last month-end, never
-# a sum across month-ends). Client attr_* columns are not declared here yet (they vary by client).
+# a sum across month-ends). Client columns are declared on the client's own conform models (a `dimension:` line), never here.
 
 models:
   - name: pocore_foundation__person
     description: >
       DIMENSION. One row per person: everyone in the `people` contract, with or without gifts.
-      Who they are now (contract attributes and the client's attr_* columns, current values) and
+      Who they are now (contract attributes, current values) and
       where the record came from (source_system, source_record_id). No state or measures.
     data_tests:
       - pocore_unique_combination:
@@ -46,11 +46,10 @@ models:
       - name: acquisition_channel
         description: "How the person was recruited, in the client's own words (one per person)."
         dimension: {type: categorical}
-      - name: acquisition_channel_band
-        description: "acquisition_channel grouped into the client's reporting bands (acquisition_channel_bands)."
-        dimension: {type: categorical}
       - name: acquisition_theme
         dimension: {type: categorical}
+      - name: acquisition_cost
+        description: "The client's own per-person recruitment cost (optional contract column; null when not given). Cost per new donor: pocore_foundation__person__acquisition." 
       - name: source_system
         description: "Lineage: the system this person record came from."
         dimension: {type: categorical}
@@ -98,7 +97,7 @@ models:
   - name: pocore_foundation__gift
     description: >
       TRANSACTION FACT. One row per gift: every gift and refund in the `gifts` contract, eligible
-      or not, so totals tie exactly to the input. Contract columns, attr_* gift columns, lineage,
+      or not, so totals tie exactly to the input. Contract columns, lineage,
       and the engine's gift-level definitions: is_qualifying (counts as "gave"),
       is_recurring_payment, gift_number / is_first_gift, is_reactivation_gift,
       days_since_previous_gift, and stage_at_gift. Amounts add up freely over any period.
@@ -444,7 +443,7 @@ models:
     description: >
       One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost number in the
       cohort tables. allocated_cost = the channel's spend in the donor's acquisition fiscal year / the channel's
-      new donors that year (spend_model). acquisition_cost = the client's own per-person cost (attr_acquisition_cost)
+      new donors that year (spend_model). acquisition_cost = the client's own per-person cost (people.acquisition_cost)
       when given, else allocated_cost. Used by every cohort, first-gift and monthly (v0.16.0 removed the separate
       monthly-donor cost).
     data_tests:

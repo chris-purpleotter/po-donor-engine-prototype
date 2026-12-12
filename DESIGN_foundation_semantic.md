@@ -212,7 +212,15 @@ Each step ships on its own and can stop there.
    foundation logic now read the foundation (payback, group size, terms vs membership). SPEC §3 rewritten.
    Gone with the tables, unread by the report: sustainer CPA / LTV:CPA, first-gift return per $1,
    `pocore__group__month`'s per-group trend columns.
-   b) Still to do: the report config exports and the cube (pocore-insights reads the semantic layer's metadata and
+   b) 1c done 2026-12-12 on branch `step4-1c` (demo-client `step4-1c`): `people_extra_columns`,
+   `gifts_extra_columns`, `acquisition_channel_bands`, the `attr_` copies and `acquisition_channel_band` removed (each
+   setting stops the build with what to do). The engine reads the client's own columns from their conform models
+   at run time (`pocore_client_config__client_columns`): group rules, custom rollups' `where` and the cube name them
+   directly. Client bands are a `case` in conform (user, 2026-12-12: keep client config minimal; the engine bands
+   only what changes per month-end). `acquisition_cost` is an optional contract column. demo-client: channel groups
+   became its own column `acquisition_channel_group` with a `dimension:` line (spend uses the raw channel words, so
+   the groups can't replace `acquisition_channel`); the `*_and_channel` saved queries now split by the raw channel.
+   c) Still to do: the report config exports and the cube (pocore-insights reads the semantic layer's metadata and
    asks MetricFlow for the cube), 1c (client columns), nonprofit-analytics (pins v0.19.1, so unaffected until it
    upgrades: its marts read `pocore__year`, `pocore__group__month`, `pocore__group`, `pocore__person__year`).
 

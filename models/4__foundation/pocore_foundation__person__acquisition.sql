@@ -8,7 +8,7 @@
     started_monthly          the first gift was a recurring payment
     allocated_cost           from spend (spend_model): the channel's spend in that fiscal year /
                              the channel's new donors that year. Null without spend for that channel-year.
-    acquisition_cost         the client's own per-person cost (attr_acquisition_cost, when given)
+    acquisition_cost         the client's own per-person cost (people.acquisition_cost, when given)
                              or else allocated_cost. Used by every cohort, first-gift and monthly
                              (v0.16.0: one cost per new donor, no special rule for monthly donors).
 
@@ -17,7 +17,6 @@
   (see the test assert_spend_allocation). Individuals only, like every cohort.
 #}
 
-{%- set has_attr = pocore_client_config__has_people_extra('acquisition_cost') -%}
 {%- set has_spend = var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 
@@ -39,11 +38,7 @@ new_donors as (
         {{ pocore_helpers__fiscal_year('pocore_foundation__gift.gift_date') }}    as acquisition_year,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')       as acquisition_channel,
         (pocore_foundation__gift.gift_type = 'recurring')                         as started_monthly,
-        {%- if has_attr %}
-        cast(pocore_foundation__person.attr_acquisition_cost as {{ float }})    as given_cost
-        {%- else %}
-        cast(null as {{ float }})                                                as given_cost
-        {%- endif %}
+        cast(pocore_foundation__person.acquisition_cost as {{ float }})         as given_cost
     from pocore_foundation__gift
     inner join pocore_foundation__person
         on pocore_foundation__person.person_id = pocore_foundation__gift.person_id

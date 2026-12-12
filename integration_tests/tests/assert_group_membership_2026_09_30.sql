@@ -6,7 +6,7 @@
 -- Default filter: D08 is an organization, D09 is deceased -> in NO group.
 -- cust_lapsed_100_v1 (lapsed and lifetime >= $100):
 --   D01 $125 yes; D04 $40 no; D06 $0 (refunded) no; D10 $250 (capital gift excluded) yes.
--- cust_board_v1 (attr_is_board_member, a client extra column): D10 only.
+-- cust_board_v1 (is_board_member, a column of the client's people model): D10 only.
 -- cust_givers_v1 (gift_count_lifetime > 0): D01-D06, D10 (D06's gift was refunded but still counts
 --   as a gift made; D07 has none).
 -- cust_givers_web_v1 (has given and acquisition_channel = 'Web'): D01, D04, D06.

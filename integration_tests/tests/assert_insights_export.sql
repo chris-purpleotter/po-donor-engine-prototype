@@ -6,7 +6,7 @@
 --   (the cube holds the stage LABELS: lifecycle_stage gets the engine's labels as bands, v0.3.6)
 --   Lifetime giving (engine band, v0.19.0): $0 = D06, D07; $1 - $99 = D02 25, D04 40, D05 60;
 --   $100 - $249 = D01 125; $250 - $999 = D03 250, D10 250
---   Recruitment cost (client band on attr_acquisition_cost): Under $20 = D01 (10); $20+ = D05 (30); Not recorded 6
+--   Recruitment cost (client band, written in conform_people): Under $20 = D01 (10); $20+ = D05 (30); Not recorded 6
 -- The 'now' cube rows must add up to exactly that, and each combination appears once per period.
 
 with cube as (
@@ -34,7 +34,7 @@ actual as (
     union all
     select 'band', lifetime_giving_band, sum(people) from cube where period = 'now' group by lifetime_giving_band
     union all
-    select 'cost', attr_acquisition_cost_band, sum(people) from cube where period = 'now' group by attr_acquisition_cost_band
+    select 'cost', acquisition_cost_band, sum(people) from cube where period = 'now' group by acquisition_cost_band
     union all
     select 'total', 'all', sum(people) from cube where period = 'now'
 ),
@@ -49,7 +49,7 @@ counts as (
 dupes as (
     select period as kind, lifecycle_stage as value, 'duplicate combination' as problem
     from cube
-    group by period, lifecycle_stage, attr_is_board_member, lifetime_giving_band, attr_acquisition_cost_band
+    group by period, lifecycle_stage, is_board_member, lifetime_giving_band, acquisition_cost_band
     having count(*) > 1
 ),
 
@@ -64,9 +64,9 @@ settings as (
 
 dims as (
     select 'dimensions' as kind, cast(count(*) as {{ dbt.type_string() }}) as value,
-           'expected 16 rows (6 stages + 1 plain + 6 lifetime bands + 3 cost bands, each band list ending Not recorded)' as problem
+           'expected 14 rows (6 stages + 6 lifetime bands ending Not recorded + 2 client columns, one row each: the report lists their values)' as problem
     from {{ ref('pocore_export__insights_dimensions') }}
-    having count(*) <> 16
+    having count(*) <> 14
 )
 
 select * from counts

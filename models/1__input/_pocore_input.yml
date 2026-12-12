@@ -49,36 +49,9 @@ models:
         data_tests:
           - not_null:
               config: {severity: warn}
-
-  - name: pocore_input__people_attr
-    description: >
-      Client-chosen extra donor columns (var people_extra_columns), from the same conform model
-      as pocore_input__people, renamed attr_<name>. Not contracted. Flows through pocore_entity__person
-      into the person x month-end rollup and the foundation, for group rules and report dimensions.
-      Current values only: never attributes that change because of giving (D7).
-    columns:
-      - name: person_id
-        data_tests:
-          - unique
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('pocore_input__people')
-                field: person_id
-
-  - name: pocore_input__gifts_attr
-    description: >
-      Client-chosen extra gift columns (var gifts_extra_columns), from the same conform model as
-      pocore_input__gifts, renamed attr_<name>. Not contracted. Gift-level only on day one.
-    columns:
-      - name: gift_id
-        data_tests:
-          - unique
-          - not_null
-          - relationships:
-              arguments:
-                to: ref('pocore_input__gifts')
-                field: gift_id
+      - name: acquisition_cost
+        data_type: "{{ 'numeric' if target.type == 'bigquery' else 'numeric(18,2)' }}"   # must mirror macros/helpers/pocore_helpers__type_money.sql
+        description: "Optional: what it cost to recruit this person, when the client knows it per person. Null when the client's people model has no acquisition_cost column. Beats the spend allocation in pocore_foundation__person__acquisition."
 
   - name: pocore_input__gifts
     description: "Canonical gifts: every hard-credit revenue row, labelled, never dropped (D1). Soft credits excluded."

@@ -16,7 +16,8 @@
 
   Population: individuals, not deceased (the same as groups). Built from foundation:
   pocore_foundation__person__month_end (the month-end snapshots with their gave_<N>d / revenue_<N>d
-  outcomes) and pocore_foundation__person (who the person is).
+  outcomes), pocore_foundation__person (who the person is) and the client's own people model (their
+  columns, current values: pocore_client_config__client_columns).
 
   A person appears once per month-end in a period, so 'recent' and 'same_season' count each person
   up to 3 times (person-months).
@@ -26,12 +27,22 @@
 {%- set window_days = insights_settings.window_days | int -%}   {#- picks the gave_<N>d / revenue_<N>d / is_complete_<N>d columns -#}
 {%- set str = dbt.type_string() -%}
 {%- set flt = dbt.type_float() -%}
+{%- set client_columns = pocore_client_config__client_columns('people',
+        ['person_id', 'months_back'] + pocore_columns__person() + pocore_columns__person_month_end()) -%}
 
 with
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+client_people as (
+    select
+        cast(person_id as {{ dbt.type_string() }}) as person_id
+        {%- for c in client_columns %},
+        {{ c }}
+        {%- endfor %}
+    from {{ pocore_client_config__input_model('people') }}
+),
 
 -- The latest month-end in the snapshot history ('now').
 latest as (
@@ -50,10 +61,15 @@ base as (
         {%- for c in pocore_columns__person() %}
         pocore_foundation__person.{{ c }},
         {%- endfor %}
+        {%- for c in client_columns %}
+        client_people.{{ c }},
+        {%- endfor %}
         {{ dbt.datediff('pocore_foundation__person__month_end.month_end_date', 'latest.latest_month_end', 'month') }} as months_back
     from pocore_foundation__person__month_end
     inner join pocore_foundation__person
         on pocore_foundation__person.person_id = pocore_foundation__person__month_end.person_id
+    left join client_people
+        on client_people.person_id = pocore_foundation__person.person_id
     cross join latest
     where pocore_foundation__person.person_type = 'individual'
       and not pocore_foundation__person.is_deceased

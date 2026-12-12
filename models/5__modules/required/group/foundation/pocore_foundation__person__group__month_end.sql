@@ -8,8 +8,10 @@
     standard  std_*_vN   engine-defined, the same for every client (pocore_engine_config__standard_groups)
     custom    cust_*_vN  the client's `groups` setting (module__group.groups)
 
-  What a rule can see (MODULE group reads only the foundation):
-    - who the person is: the columns of pocore_foundation__person (pocore_columns__person())
+  What a rule can see:
+    - who the person is: the columns of pocore_foundation__person (pocore_columns__person()), and every
+      column of the client's own people model (pocore_client_config__client_columns: no attr_ prefix,
+      nothing to configure)
     - what was true AS OF the month-end: the looking-back columns of
       pocore_foundation__person__month_end (pocore_columns__person_month_end())
   The outcome columns (gave_90d, revenue_365d ...) describe the FUTURE after the month-end
@@ -46,12 +48,24 @@
 {%- endif -%}
 
 {%- set default_population_filter = "person_type = 'individual' and not is_deceased" -%}
+{%- set client_columns = pocore_client_config__client_columns('people',
+        ['person_id', 'snapshot_date'] + pocore_columns__person() + pocore_columns__person_month_end()) -%}
 
 with
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+
+-- the client's own person columns, as they are now (their people model)
+client_people as (
+    select
+        cast(person_id as {{ dbt.type_string() }}) as person_id
+        {%- for c in client_columns %},
+        {{ c }}
+        {%- endfor %}
+    from {{ pocore_client_config__input_model('people') }}
+),
 
 -- One row per person x month-end: everything a group rule may use, and nothing from the future.
 person_state_at_month_end as (
@@ -61,12 +75,17 @@ person_state_at_month_end as (
         {%- for c in pocore_columns__person() %}
         pocore_foundation__person.{{ c }},
         {%- endfor %}
+        {%- for c in client_columns %}
+        client_people.{{ c }},
+        {%- endfor %}
         {%- for c in pocore_columns__person_month_end() %}
         pocore_foundation__person__month_end.{{ c }}{{ ',' if not loop.last }}
         {%- endfor %}
     from pocore_foundation__person__month_end
     inner join pocore_foundation__person
         on pocore_foundation__person.person_id = pocore_foundation__person__month_end.person_id
+    left join client_people
+        on client_people.person_id = pocore_foundation__person.person_id
 ),
 
 -- The default population every group starts from.

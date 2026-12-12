@@ -436,44 +436,33 @@ Two serving tables (in `pode_srv`, D13: client and consultant both read them):
 
 Thresholds are fixed numbers until a client needs different ones. The check list grows only when a real conform surprises us. Data-quality judgments (are the regions right?) belong in the group profile review (§5a), not here.
 
-### 6.5 Extra (client-chosen) columns: `attr_*`
+### 6.5 The client's own columns (step 4, 2026-12-12)
 
-Any conform model can carry extra columns beyond the contract. The client lists which ones to bring through, per input
-(v0.19.0 form; a plain list of names stops the build with this form):
+Any column of the client's conform people or gifts model that isn't a contract column is the client's own. Nothing to
+configure, no `attr_` prefix:
 
-```yaml
-vars:
-  po_core:
-    people_extra_columns:
-      - name: is_board_member                 # -> attr_is_board_member
-      - name: wealth_rating                   # -> attr_wealth_rating
-        bands:                                #    and attr_wealth_rating_band
-          - {label: "Top", values: ["A", "B"]}
-          - {label: "Other", values: ["C", "D", "E"]}
-    acquisition_channel_bands:                # -> acquisition_channel_band
-      - {label: "Online", values: ["Web", "Email Campaign"]}
-    gifts_extra_columns: [campaign_code, payment_method]
-```
-
-- **Bands live on columns, defined once** (`{label, values}` for text, `{label, min, max}` for numbers; overlaps stop
-  the build; values in no band get "Not recorded"). The same band column works in group rules, the foundation, BI
-  tools and the report.
-- **Adding a column is not showing it.** These columns reach the foundation and group rules; a column appears in the
-  Supporter Insights report only if listed in `module__insights.dimensions` (name, label, section; at most 8,
-  ideally 8 values or fewer each).
-
-- **Companion models, not the contracted ones.** The enforced contracts need a fixed column list, so extras go to `pode_can__donor_attributes` (`donor_id` + `attr_*`) and `pode_can__gift_attributes` (`gift_id` + `attr_*`), both built from the **same** conform models. There is nothing extra for the client to build. Values pass through as-is (no casting).
-- **Person attributes join into the person snapshot** (`pocore_rollup__person__month_end_lookback`, then `pocore_foundation__person`) as `attr_<name>` (and `attr_<name>_band`) columns, so they work in group rules (`rule: "attr_is_board_member"`).
-- **Gift attributes** are available at gift level on day one. Donor-level features derived from them (e.g. "gave to the spring appeal") are a later step.
-- **D7 applies:** current values only, so donor attributes must not change *because of* giving (fine: board member, volunteer, screened wealth rating; never: donor status, major-donor flags). Time-aware attributes are the upgrade path (§6.3).
-- Empty lists (the default) change nothing.
+- **Group rules** name the client's person columns directly (`rule: "is_board_member"`); **custom rollups' `where`**
+  names their gift columns (`where: "campaign_code like 'YE-%'"`); **`module__insights.dimensions`** lists either.
+  The engine reads the column list from the warehouse when it runs. A client column that reuses an engine column
+  name stops the build (a rule naming it would be ambiguous).
+- **Bands** on client data are a `case` in the conform model, a column like any other. The engine bands only what it
+  works out per month-end from gifts (`first_gift_band`, `lifetime_giving_band`). The report lists a client column's
+  values alphabetically.
+- **MetricFlow:** a `dimension:` line on the client's model makes the column a dimension (`person__<column>`,
+  `gift__<column>`; see `DESIGN_foundation_semantic.md`). The engine never copies client columns into its tables.
+- **`acquisition_cost`** is an optional contract column on people (the client's own per-person recruitment cost); null
+  when their model doesn't have it.
+- **D7 applies:** current values only, so person columns must not change *because of* giving (fine: board member,
+  volunteer, screened wealth rating; never: donor status, major-donor flags).
+- Removed: `people_extra_columns`, `gifts_extra_columns`, `acquisition_channel_bands` (setting one stops the build
+  with what to do instead).
 
 ### 6.6 Tiers: what a client must supply, and what's optional
 
 | tier | what's missing | engine behaviour |
 |---|---|---|
 | Required contract | `donors` or `gifts` can't be produced | No engine. Closing this gap *is* the conform work. |
-| Optional column | e.g. `acquisition_cost` (via `donors_extra_columns`) | Everything runs; dependent columns are null (CPA, LTV:CPA). |
+| Optional column | e.g. `acquisition_cost` (contract, optional) | Everything runs; dependent columns are null (CPA, LTV:CPA). |
 | Optional module | a whole area is absent or untrustworthy (e.g. no recurring giving) | Switch the module off; its models aren't built, so its srv tables don't exist (better than empty tables a BI tool or LLM reads as zeros). |
 
 Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Modules default to on; an unknown module name is an error. Engine models opt in with `{{ config(enabled=pode_module_enabled('<module>')) }}`.
@@ -603,7 +592,7 @@ Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Module
 
 ### Still open
 
-- ~~**Client-specific features in group rules.**~~ **Resolved (§6.5):** extra columns from any conform model are passed through as `attr_*`. Donor attributes become snapshot columns usable in group rules and breakdowns. Still open: turning **gift** attributes (campaign, appeal, payment method) into donor-level features, and time-aware (`valid_from`/`valid_to`) attributes.
+- ~~**Client-specific features in group rules.**~~ **Resolved (§6.5):** the client's own conform columns are usable by name (no `attr_`). Donor attributes become snapshot columns usable in group rules and breakdowns. Still open: turning **gift** attributes (campaign, appeal, payment method) into donor-level features, and time-aware (`valid_from`/`valid_to`) attributes.
 
 ---
 

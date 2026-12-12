@@ -1,8 +1,8 @@
 {{ config(enabled=pocore_client_config__module_enabled('insights'), severity='warn') }}
 
--- Report dimensions should have 8 values or fewer (v0.19.0). Warns, doesn't fail: band the column
--- (bands on its people_extra_columns entry, or acquisition_channel_bands) and list the _band column
--- instead, or drop it from module__insights.dimensions.
+-- Report dimensions should have 8 values or fewer (v0.19.0). Warns, doesn't fail: band the column (a case
+-- expression in the conform people model) and list the banded column instead, or drop it from
+-- module__insights.dimensions.
 -- One row per dimension over the limit, with how many distinct values the cube's 'now' rows have
 -- (the people in the population today; 'unknown' counts as a value).
 

@@ -53,7 +53,7 @@ select
             then 'capital_campaign'
     end                                                      as exclusion_reason,
 
-    -- extra (non-contract) column, brought through via gifts_extra_columns
+    -- the client's own column: custom rollups' `where` can name it
     campaign_code,
 
     -- lineage (v0.4.0): where each record came from

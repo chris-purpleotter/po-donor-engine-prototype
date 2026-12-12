@@ -5,7 +5,7 @@ version: 2
 
 models:
   - name: pocore_entity__person
-    description: "One row per person: contract attributes, attr_* columns and lineage, joined once. The slot for engine-standard person attributes."
+    description: "One row per person: contract attributes and lineage, joined once. The slot for engine-standard person attributes."
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id']}

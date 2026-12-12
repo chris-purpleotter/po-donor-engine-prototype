@@ -2,12 +2,12 @@
   pocore_foundation__person — ONE ROW PER PERSON: the PERSON DIMENSION of the foundation star.
   Everyone in the `people` contract, with or without gifts.
 
-  Who each person is: contract attributes and the client's attr_* columns, as they are NOW
+  Who each person is: contract attributes, as they are NOW
   (current values, D7), plus where the record came from (lineage). No state and no measures:
   "what was true at a month-end" lives on pocore_foundation__person__month_end; "what happened
   in a period" on pocore_foundation__gift; join on person_id.
 
-  A straight copy of pocore_entity__person (where the columns and bands are built): the
+  A straight copy of pocore_entity__person: the
   foundation exposes it under its public name. Columns: macro pocore_columns__person.
 #}
 

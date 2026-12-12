@@ -17,7 +17,7 @@
 {%- set state_on_person = [] %}
 {%- for c in ['lifecycle_stage', 'net_giving_lifetime', 'days_since_last_gift', 'rollup_gift_count_100_plus_lifetime', 'as_of_month_end'] if c in person_cols %}{% do state_on_person.append(c) %}{% endfor %}
 {%- set attrs_on_month_end = [] %}
-{%- for c in ['region', 'acquisition_channel', 'person_type', 'is_deceased', 'attr_is_board_member'] if c in month_end_cols %}{% do attrs_on_month_end.append(c) %}{% endfor %}
+{%- for c in ['region', 'acquisition_channel', 'person_type', 'is_deceased', 'is_board_member'] if c in month_end_cols %}{% do attrs_on_month_end.append(c) %}{% endfor %}
 
 select 'shape' as check_name, 'person dimension has state: {{ state_on_person | join(", ") }}' as problem
 where {{ state_on_person | length }} > 0

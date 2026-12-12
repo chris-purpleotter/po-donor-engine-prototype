@@ -87,15 +87,10 @@ vars:
     # person (experiment_id, person_id, arm 'test' | 'control', assigned_date), e.g.
     # 'conform_test_assignments'. Turns on the experiment module's results. null = no tests.
     experiment_assignments_model: null
-    # Extra columns brought through from the conform models, as attr_<name>
-    # Person attributes (v0.19.0: always `- name: x`, optionally with bands -> attr_x and attr_x_band).
-    # Adding a column is not showing it: it reaches the report only if listed in module__insights.dimensions.
-    people_extra_columns: []
-    # Optional bands for acquisition_channel (v0.19.0) -> acquisition_channel_band, e.g.
-    #   - {label: "Online", values: ["Web", "Email Campaign"]}
-    # Without them acquisition_channel_band is a copy of acquisition_channel.
-    acquisition_channel_bands: []
-    gifts_extra_columns: []
+    # The client's own columns (and bands, as case expressions) live on their conform people / gifts models: group
+    # rules, custom rollups' `where` and module__insights.dimensions name them directly; a `dimension:` line on the
+    # client's model makes them MetricFlow dimensions. Nothing to list here (step 4 removed people_extra_columns,
+    # gifts_extra_columns and acquisition_channel_bands).
     # Time
     # Data through = yesterday (the build day minus one), automatically: nothing dated later enters the
     # engine; report periods are query filters. No setting (var `as_of` exists only for the tests).

@@ -1,9 +1,12 @@
+{%- if var('gifts_extra_columns', none) -%}
+    {{ exceptions.raise_compiler_error("po_core: var 'gifts_extra_columns' was removed in step 4 (client columns): custom rollups' `where` can name any column of your conform gifts model directly (no attr_ prefix). Delete the setting.") }}
+{%- endif -%}
 {#
   pocore_event__gift — ONE ROW PER GIFT: every gift in the contract, refunds and ineligible
   gifts included. EVENT layer: one row per thing that happened, labelled; no aggregation.
 
-  The gift's own columns (from pocore_input__gifts, plus the client's attr_* gift columns from
-  pocore_input__gifts_attr) and the engine's gift-level definitions. The single source for both:
+  The gift's contract columns (from pocore_input__gifts) and the engine's gift-level definitions. The
+  client's own gift columns stay on their gifts model (custom rollups join them; pocore_client_config__client_columns). The single source for both:
   rollups and the foundation read gifts ONLY from here, never from pocore_input__gifts, so the
   definitions can't drift. Column definitions: _pocore_event.yml.
 
@@ -27,7 +30,6 @@ with
         where gift_date <= {{ pocore_client_config__as_of_date() }}
     ),
 
-    pocore_input__gifts_attr as (select * from {{ ref("pocore_input__gifts_attr") }}),
 
     -- Each person's real gifts in order, with the gap since the one before.
     -- gift_id breaks ties between gifts on the same day, so the order is stable.
@@ -83,9 +85,6 @@ select
     pocore_input__gifts.exclusion_reason,
     pocore_input__gifts.source_system,
     pocore_input__gifts.source_record_id,
-    {%- for c in var("gifts_extra_columns") %}
-        pocore_input__gifts_attr.attr_{{ c }},
-    {%- endfor %}
 
     -- the engine's definitions.
     -- coalesce(..., false): schedule_starts.first_payment_date is null for one-time gifts and
@@ -125,9 +124,6 @@ select
         false
     ) as is_reactivation_gift
 from pocore_input__gifts
-left join
-    pocore_input__gifts_attr
-    on pocore_input__gifts_attr.gift_id = pocore_input__gifts.gift_id
 left join
     eligible_gift_gaps
     on eligible_gift_gaps.gift_id = pocore_input__gifts.gift_id

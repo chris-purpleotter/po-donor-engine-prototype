@@ -60,9 +60,10 @@ the engine never needs them.
 | `acquisition_channel` | string | no | how they were first recruited |
 | `acquisition_theme` | string | no | the cause or campaign theme that recruited them |
 | `source_system`, `source_record_id` | string | column yes, value may be empty (warned) | where the record came from, e.g. `salesforce` / `0035e00000AbC` |
+| `acquisition_cost` | number | no (the column can be left out) | what it cost to recruit them, when you know it per person |
 
-Extra columns (age band, giving capacity, volunteer status ...) can come along as `attr_*`
-via `people_extra_columns`.
+Your own extra columns (age band, giving capacity, volunteer status ...) stay in your conform model: group rules and
+the report name them directly, and a `dimension:` line makes them MetricFlow dimensions. Nothing to configure.
 
 | person_id | created_at | person_type | is_deceased | region | acquisition_channel | acquisition_theme |
 |---|---|---|---|---|---|---|

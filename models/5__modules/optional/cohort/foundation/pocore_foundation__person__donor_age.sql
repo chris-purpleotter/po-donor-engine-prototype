@@ -32,7 +32,6 @@
 {%- endif -%}
 {#- Cost exists when the client gives a per-person acquisition_cost column or a spend_model.
     Without either, acquisition_cost is a typed null so the output columns never change. -#}
-{%- set has_cost = pocore_client_config__has_people_extra('acquisition_cost') or var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
 {#- one big gift shouldn't make a cohort look rich: values above the cohort's 95th percentile are capped -#}
 {%- set cap_percentile = 95 -%}
@@ -53,11 +52,7 @@ people as (
     select
         pocore_foundation__person.person_id,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
-        {%- if has_cost %}
-        pocore_foundation__person__acquisition.acquisition_cost            as acquisition_cost
-        {%- else %}
-        cast(null as {{ float }})                                           as acquisition_cost
-        {%- endif %}
+        pocore_foundation__person__acquisition.acquisition_cost            as acquisition_cost  -- null without cost data
     from pocore_foundation__person
     left join pocore_foundation__person__acquisition
         on pocore_foundation__person__acquisition.person_id = pocore_foundation__person.person_id

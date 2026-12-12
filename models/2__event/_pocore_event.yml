@@ -7,7 +7,7 @@ models:
   - name: pocore_event__gift
     description: >
       One row per gift: every gift and refund in the contract, eligible or not. The gift's own
-      columns (amount, type, refund, eligibility, lineage, attr_* extras) plus the engine's
+      columns (amount, type, refund, eligibility, lineage) plus the engine's
       gift-level definitions below. The single source of those definitions, so they can't drift.
     columns:
       - name: gift_id

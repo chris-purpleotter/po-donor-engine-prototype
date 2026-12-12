@@ -10,7 +10,7 @@
     3. per_snapshot     : join each row to the person's gifts dated on/before the snapshot; aggregate
     4. with_first_and_last_gift : add first gift, last gift amount and the days_since_* values
     5. flagged          : D6 flags (sustainer, new, reactivated)
-    6. final select     : person attributes, bands, lifecycle stage, attr_* and rollup_* columns
+    6. final select     : person attributes, bands, lifecycle stage and rollup_* columns
 
   D6 refund rule, used throughout: counts and recency ignore refunds (a refund isn't a gift);
   amounts (net_giving_*) are net of them (refunds are negative).
@@ -30,6 +30,8 @@
 {%- set lookback_months = var("snapshot_lookback_months") | int -%}
 {%- set recurring_active_days = var("recurring_active_days") | int -%}
 {%- set rollups = pocore_client_config__rollups() -%}
+{#- the client's gifts model, referenced outside any condition so dbt always records the dependency -#}
+{%- set client_gifts_model = pocore_client_config__input_model('gifts') -%}
 {%- set bands = pocore_engine_config__bands() -%}
 {#- The month spine runs from the first month in the lookback up to (not including) the month after as_of. -#}
 {%- set first_month_sql = dbt.dateadd(
@@ -82,14 +84,35 @@ with
     -- KPI-eligible gifts (refunds included: amounts are net of them), with the engine's
     -- definitions, plus one true/false column per custom rollup's `where` (rollup_match_<n>,
     -- numbered by the rollup's position in the list, so pocore_sql__rollup can find it).
+    {#- a rollup's `where` can name the client's own gift columns: joined from their gifts model, only when
+        some rollup has a `where` (pocore_client_config__client_columns) -#}
+    {%- set rollup_wheres = rollups | selectattr('where') | list %}
+    {%- set client_gift_columns = pocore_client_config__client_columns('gifts', adapter.get_columns_in_relation(ref('pocore_event__gift')) | map(attribute='name') | list if execute else []) if rollup_wheres else [] %}
+    {%- if client_gift_columns %}
+    client_gifts as (
+        select
+            cast(gift_id as {{ dbt.type_string() }}) as gift_id
+            {%- for c in client_gift_columns %},
+            {{ c }}
+            {%- endfor %}
+        from {{ client_gifts_model }}
+    ),
+    {%- endif %}
+
     gifts as (
 
         select
             pocore_event__gift.*
+            {%- for c in client_gift_columns %},
+            client_gifts.{{ c }}
+            {%- endfor %}
             {%- for r in rollups %}{% if r.where %},
             ({{ r.where }}) as rollup_match_{{ loop.index }}
             {%- endif %}{% endfor %}
         from pocore_event__gift
+        {%- if client_gift_columns %}
+        left join client_gifts on client_gifts.gift_id = pocore_event__gift.gift_id
+        {%- endif %}
         where pocore_event__gift.is_kpi_eligible
 
     ),
@@ -297,7 +320,6 @@ select
     pocore_entity__person.is_deceased,
     pocore_entity__person.region,
     pocore_entity__person.acquisition_channel,
-    pocore_entity__person.acquisition_channel_band,
     pocore_entity__person.acquisition_theme,
 
     -- first gift
@@ -354,9 +376,6 @@ select
         then 'deep_lapsed'
         else 'prospect'
     end as lifecycle_stage
-    {#- Client-chosen person attributes (SPEC §6.5): attr_* and attr_*_band, usable in group rules.
-        (A Jinja comment, not SQL `--`: the trimmed comma below would otherwise land inside it.) #}
-    {%- for c in pocore_client_config__people_attr_columns() %}, pocore_entity__person.{{ c }} {%- endfor %}
     {#- Custom rollups (var `rollups`, macro pocore_client_config__rollups). #}
     {%- for r in rollups %}, flagged.{{ r.name }} {%- endfor %}
 

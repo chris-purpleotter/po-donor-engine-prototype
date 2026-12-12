@@ -24,12 +24,12 @@ saved_queries:
 
   - name: giving_by_month_and_channel
     label: Giving by month and recruitment channel
-    description: "As giving_by_month, split by how the person was recruited (acquisition_channel_band). One channel per person, so rows add up to the month (givers too)."
+    description: "As giving_by_month, split by how the person was recruited (acquisition_channel). One channel per person, so rows add up to the month (givers too)."
     query_params:
       metrics: [eligible_gift_amount, qualifying_gifts, givers, new_donors_acquired, new_monthly_signups, reactivation_gifts]
       group_by:
         - "TimeDimension('metric_time', 'month')"
-        - "Dimension('person__acquisition_channel_band')"
+        - "Dimension('person__acquisition_channel')"
 
   - name: donor_file_by_year
     label: Donor file by fiscal year
@@ -57,12 +57,12 @@ saved_queries:
 
   - name: donor_file_by_year_and_channel
     label: Donor file by fiscal year and recruitment channel
-    description: "donor_file_by_year's main numbers split by acquisition_channel_band (one channel per person, so rows add up to the year)."
+    description: "donor_file_by_year's main numbers split by acquisition_channel (one channel per person, so rows add up to the year)."
     query_params:
       metrics: [fiscal_year_donors, fiscal_year_revenue, fiscal_year_new_donors, fiscal_year_reactivated_donors, fiscal_year_retained_donors, fiscal_year_last_year_donors, overall_retention]
       group_by:
         - "TimeDimension('metric_time', 'fiscal_year')"
-        - "Dimension('person__acquisition_channel_band')"
+        - "Dimension('person__acquisition_channel')"
 
   - name: donor_movement_by_year
     label: Donor movement and the dollar bridge by fiscal year

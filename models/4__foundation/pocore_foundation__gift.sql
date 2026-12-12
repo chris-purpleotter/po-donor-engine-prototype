@@ -3,7 +3,7 @@
   eligible or not, so totals tie exactly to the input (nothing is filtered; the sign-off totals
   per category and eligibility are in pocore_admin__reconciliation).
 
-  The contract columns, the client's attr_* gift columns, and what only the engine knows
+  The contract columns and what only the engine knows
   (pocore_event__gift, the only gift source): whether the gift counts as "gave", its number in the person's
   giving history, reactivation, and the person's stage when they gave.
 
@@ -57,9 +57,6 @@ select
     pocore_event__gift.exclusion_reason,
     pocore_event__gift.source_system,
     pocore_event__gift.source_record_id,
-    {%- for c in var('gifts_extra_columns') %}
-    pocore_event__gift.attr_{{ c }},
-    {%- endfor %}
 
     -- engine definitions
     pocore_event__gift.is_qualifying,

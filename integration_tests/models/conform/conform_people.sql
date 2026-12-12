@@ -12,10 +12,16 @@ select
         else 'individual'
     end                                  as person_type,
     coalesce(Deceased, false)            as is_deceased,
-    -- extra (non-contract) column, brought through via people_extra_columns
+    -- the client's own column: group rules and the report name it directly
     coalesce(BoardMember, false)         as is_board_member,
-    -- optional cost data: turns on CPA and LTV:CPA in pocore_srv__sustainer_ltv
+    -- optional contract column: the client's own per-person recruitment cost
     cast(AcquisitionCost as double)      as acquisition_cost,
+    -- the client's own band, written here (no engine config)
+    case
+        when AcquisitionCost is null then 'Not recorded'
+        when AcquisitionCost < 20 then 'Under $20'
+        else '$20+'
+    end                                  as acquisition_cost_band,
     -- lineage (v0.4.0): where each record came from
     'test_crm'                           as source_system,
     Id                                   as source_record_id

@@ -20,17 +20,8 @@ vars:
     experiment_assignments_model: conform_test_assignments
     # Fixed date so the expected lifecycle stages in tests/ never drift.
     as_of: '2026-09-30'
-    # Extra (non-contract) columns brought through from the conform models (SPEC §6.5).
-    # v0.19.0: one form (- name: x), bands optional -> attr_x_band (ranges here; Not recorded for the rest)
-    people_extra_columns:
-      - name: is_board_member
-      - name: acquisition_cost
-        bands:
-          - {label: "Under $20", max: 20}
-          - {label: "$20+", min: 20}
     # Finance-reported revenue for the sign-off check: 2024 matches, 2025 is deliberately off.
     finance_totals_model: finance_totals
-    gifts_extra_columns: [campaign_code]
     # Custom rollups (v0.3.8): person-level columns from gifts, as of each month-end.
     # The 2nd-4th mirror standard columns on purpose, so the test can cross-check them.
     rollups:
@@ -39,6 +30,8 @@ vars:
       - {source: gift, agg: max, column: amount, window: lifetime}
       - {source: gift, agg: days_since, label: recurring, where: "gift_type = 'recurring'", window: lifetime}
       - {source: gift, agg: any, window: ytd}
+      # a client gift column (conform_gifts.campaign_code) in a `where`: nothing to declare
+      - {source: gift, agg: count, label: year_end, where: "campaign_code like 'YE-%'", window: lifetime}
     # Module group (required): groups (one rule each) and test-planning settings.
     module__group:
       # Custom groups, as a client would add them (prove custom rules + attributes work).
@@ -52,7 +45,7 @@ vars:
             lifetime_giving_band: ["$100 - $249", "$250 - $999", "$1,000+"]
         - id: cust_board_v1
           label: "Board members (who've served)"   # apostrophe on purpose: tests quoting (D10 trap 7)
-          rule: "attr_is_board_member"
+          rule: "is_board_member"
         # judged on started_monthly: did they sign up to a new monthly plan?
         - id: cust_could_go_monthly_v1
           label: "Not giving monthly yet"
@@ -81,12 +74,12 @@ vars:
         - {id: spring_2025, label: "Spring renewal (who's refunded)", window_days: 30, control_pct: 50}
         - {id: monthly_2026, label: "Monthly ask 2026", measure: started_monthly, window_days: 90, control_pct: 20}
         - {id: planned_2027, label: "Planned, nobody assigned yet", control_pct: 10}
-    # Supporter Insights export: a client attr_ column, bands, and an apostrophe on purpose (D10 trap 7).
+    # Supporter Insights export: client columns (one banded in conform), and an apostrophe on purpose (D10 trap 7).
     module__insights:
       client_name: "Integration test (who's tested)"
       window_days: 90
       dimensions:
         - {name: lifecycle_stage, label: "Stage"}
-        - {name: attr_is_board_member, label: "Board member"}
+        - {name: is_board_member, label: "Board member"}
         - {name: lifetime_giving_band, label: "Lifetime giving"}
-        - {name: attr_acquisition_cost_band, label: "Recruitment cost", section: reach}
+        - {name: acquisition_cost_band, label: "Recruitment cost", section: reach}

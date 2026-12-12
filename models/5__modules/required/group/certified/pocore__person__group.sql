@@ -5,8 +5,8 @@
   groups (custom groups may overlap), so filter to one group before counting.
 
   Certified (a convenience table): who the person is (pocore_foundation__person) and their state
-  at that month-end (pocore_foundation__person__month_end) are repeated for display and filtering,
-  plus the client's extra person columns (attr_*, var people_extra_columns).
+  at that month-end (pocore_foundation__person__month_end) are repeated for display and filtering.
+  The client's own person columns aren't copied: join their people model on person_id.
   Built from pocore_foundation__person__group__month_end, keeping only the latest month-end.
 #}
 
@@ -34,7 +34,6 @@ select
     membership.month_end_date,
     month_end.lifecycle_stage,
     person.acquisition_channel,
-    person.acquisition_channel_band,
     person.region,
     month_end.first_gift_date,
     month_end.first_gift_band,
@@ -46,9 +45,6 @@ select
     month_end.net_giving_12m,
     month_end.is_recurring_active,
     month_end.is_reactivated
-    {%- for c in pocore_client_config__people_attr_columns() %},
-    person.{{ c }}
-    {%- endfor %}
 from pocore_foundation__person__group__month_end as membership
 inner join latest
     on membership.month_end_date = latest.month_end_date

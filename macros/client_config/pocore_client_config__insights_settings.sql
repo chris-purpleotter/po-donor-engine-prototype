@@ -14,20 +14,19 @@
           dimensions:               # the "Try a different group" checkboxes (v0.19.0: name, label, section)
             - {name: lifecycle_stage, label: "Lifecycle stage"}
             - {name: lifetime_giving_band, label: "Lifetime giving"}
-            - {name: attr_age_group_band, label: "Age", section: who}
+            - {name: age_group, label: "Age", section: who}      # a column of the client's people model
 
-  A dimension is a column of the person or month-end snapshot (attr_* and *_band included). Bands live
-  on columns, never here: engine band columns (first_gift_band, lifetime_giving_band), the client's
-  acquisition_channel_bands, and the bands of a people_extra_columns entry (`- name: ...` with bands)
-  (all listed by pocore_engine_config__bands). A band column's labels are listed in order
-  automatically; so are lifecycle_stage's stage labels.
+  A dimension is a column of the person or month-end snapshot, or of the client's own people model.
+  Bands live on columns, never here: the engine's band columns (first_gift_band, lifetime_giving_band,
+  listed in order automatically, as are lifecycle_stage's stage labels) or a case expression in the
+  client's conform model (its values listed alphabetically by the report).
 
   Returns the module's settings with `dimensions` replaced by checked entries:
     {'name', 'label', 'section', 'bands': [{'label', 'sql'}]}
   where bands (despite the name) are the dimension's known values in order, each with the SQL rule
   that selects it; empty for a plain column.
   section: who (who they are), giving (their giving), reach (how you reach them). Default: giving for
-  month-end and rollup columns, who for person columns.
+  month-end and rollup columns, who for everything else.
   At most 8 dimensions. Keep each to 8 values or fewer (a warn test counts them): every dimension
   multiplies the cube, and a cube close to one row per person is a list of individuals.
 #}
@@ -48,7 +47,7 @@
         {%- endif -%}
         {%- for key in d -%}
             {%- if key == 'bands' -%}
-                {{ exceptions.raise_compiler_error("po_core: insights dimension '" ~ d.name ~ "' has bands. Since v0.19.0 bands live on the column (people_extra_columns bands, acquisition_channel_bands, or an engine band column like lifetime_giving_band); list the _band column here instead.") }}
+                {{ exceptions.raise_compiler_error("po_core: insights dimension '" ~ d.name ~ "' has bands. Bands live on the column: an engine band column like lifetime_giving_band, or a case expression in your conform people model; list that column here instead.") }}
             {%- endif -%}
             {%- if key not in ['name', 'label', 'section'] -%}
                 {{ exceptions.raise_compiler_error("po_core: insights dimension '" ~ d.name ~ "' has '" ~ key ~ "'; settings: name, label, section") }}
@@ -61,7 +60,7 @@
             {{ exceptions.raise_compiler_error("po_core: insights dimension name '" ~ d.name ~ "' is used twice (or is reserved)") }}
         {%- endif -%}
         {%- do seen.append(d.name) -%}
-        {%- set section = d.get('section', 'who' if d.name in person_columns else 'giving') -%}
+        {%- set section = d.get('section', 'giving' if d.name in pocore_columns__person_month_end() else 'who') -%}
         {%- if section not in ['who', 'giving', 'reach'] -%}
             {{ exceptions.raise_compiler_error("po_core: insights dimension '" ~ d.name ~ "' section must be who, giving or reach; got '" ~ section ~ "'") }}
         {%- endif -%}

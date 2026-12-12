@@ -4,9 +4,8 @@
 
     first_gift_band        engine-owned, from first_gift_amount (person x month-end)
     lifetime_giving_band   engine-owned, from net_giving_lifetime (person x month-end)
-    acquisition_channel_band   the client's var acquisition_channel_bands (values of acquisition_channel);
-                           without it the column is a copy of acquisition_channel and has no fixed list
-    attr_<name>_band       the client's people_extra_columns bands
+  The client's own bands are columns of their conform people model (a case expression), not engine bands
+  (step 4); a report dimension on one lists its values alphabetically.
 
   Returns {band column: {'source': column it is built from, 'bands': [...] or none, 'missing': label for values
   in no band}}.
@@ -29,13 +28,5 @@
             {'label': '$1,000+', 'min': 1000}
         ]}
     } -%}
-    {%- set channel = var('acquisition_channel_bands', []) or [] -%}
-    {%- do out.update({'acquisition_channel_band': {'source': 'acquisition_channel', 'missing': 'Not recorded',
-            'bands': pocore_helpers__check_bands('acquisition_channel_bands', channel) if channel | length > 0 else none}}) -%}
-    {%- for c in pocore_client_config__people_extra_columns() -%}
-        {%- if c.bands -%}
-            {%- do out.update({'attr_' ~ c.name ~ '_band': {'source': 'attr_' ~ c.name, 'bands': c.bands, 'missing': 'Not recorded'}}) -%}
-        {%- endif -%}
-    {%- endfor -%}
     {{ return(out) }}
 {% endmacro %}
