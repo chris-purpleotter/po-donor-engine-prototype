@@ -13,9 +13,14 @@
   (`~` joins strings in Jinja: "cast('" ~ '2026-10-31' ~ "' as date)".)
 #}
 {% macro pocore_client_config__as_of_date() %}
+    {{ return("cast('" ~ pocore_client_config__as_of_text() ~ "' as date)") }}
+{% endmacro %}
+
+{#- The same date as plain text, '2026-10-31' (for a value written into a table, e.g. the report settings). -#}
+{% macro pocore_client_config__as_of_text() %}
     {%- set as_of = var('as_of', none) -%}
     {%- if not as_of -%}
         {%- set as_of = (modules.datetime.date.today() - modules.datetime.timedelta(days=1)).isoformat() -%}
     {%- endif -%}
-    {{ return("cast('" ~ as_of ~ "' as date)") }}
+    {{ return(as_of | string) }}
 {% endmacro %}

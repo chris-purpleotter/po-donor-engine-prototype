@@ -20,7 +20,7 @@
     ('min_group_size', insights_settings.min_group_size),
     ('revenue_cap', var('revenue_cap')),
     ('engine_version', pocore_engine_config__version()),
-    ('as_of', var('as_of')),
+    ('as_of', pocore_client_config__as_of_text()),
     ('fiscal_year_start_month', var('fiscal_year_start_month')),
     ('test_z', '%.6f' | format(test_z)),
 ] -%}
