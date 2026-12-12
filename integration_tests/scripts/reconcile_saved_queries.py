@@ -147,6 +147,12 @@ CHECKS = [
                  "fiscal_year_cohort_members": "cohort_size", "fiscal_year_donors": "total_donors",
                  "cohort_retention_rate": "pct_of_cohort"},
     ),
+    dict(
+        saved_query="channel_payback",
+        table_sql="select * from {pocore__channel__payback}",
+        keys={"channel_year__acquisition_channel": "acquisition_channel", "channel_year__recruiting_year": "recruiting_year"},
+        columns={"channel_year__new_donors": "new_donors", "channel_year__cost_per_new_donor": "cost_per_new_donor", "channel_year__raised_per_donor_3m": "raised_per_donor_3m", "channel_year__raised_per_donor_6m": "raised_per_donor_6m", "channel_year__raised_per_donor_12m": "raised_per_donor_12m", "channel_year__raised_per_donor_24m": "raised_per_donor_24m", "channel_year__payback_months": "payback_months", "channel_year__months_finished": "months_finished"},
+    ),
 ]
 
 

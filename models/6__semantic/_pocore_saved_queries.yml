@@ -146,3 +146,20 @@ saved_queries:
       group_by:
         - "TimeDimension('spend_line__spend_month', 'month')"
         - "Dimension('spend_line__channel')"
+
+  - name: channel_payback
+    label: How recruitment costs come back, by channel
+    description: "One row per channel x recruiting year: new donors with a cost, cost per new donor, raised per donor at 3 / 6 / 12 / 24 months and the payback month. Finished numbers only (null = not yet). No rows without recruitment costs."
+    query_params:
+      metrics: []
+      group_by:
+        - "Dimension('channel_year__acquisition_channel')"
+        - "Dimension('channel_year__recruiting_year')"
+        - "Dimension('channel_year__new_donors')"
+        - "Dimension('channel_year__cost_per_new_donor')"
+        - "Dimension('channel_year__raised_per_donor_3m')"
+        - "Dimension('channel_year__raised_per_donor_6m')"
+        - "Dimension('channel_year__raised_per_donor_12m')"
+        - "Dimension('channel_year__raised_per_donor_24m')"
+        - "Dimension('channel_year__payback_months')"
+        - "Dimension('channel_year__months_finished')"

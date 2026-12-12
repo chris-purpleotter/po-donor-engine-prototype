@@ -158,7 +158,7 @@ Rules:
   `pocore_cohort__first_gift__age`, `pocore_cohort__sustainer__age`, `pocore__group__month`,
   `pocore_group__flows__month`, `pocore_export__insights_cube`, `pocore_export__insights_month`,
   `pocore_export__insights_next_gift`, `pocore_export__insights_tenure`.
-- **Payback** (`pocore__channel__payback`) becomes a ratio metric.
+- **Payback** (`pocore__channel__payback`) moved to the foundation in step 2 as `pocore_foundation__channel__payback` (channel x recruiting year; its numbers are dimensions, like the experiment readout: the payback month is a search over months, not a sum). Saved query `channel_payback`. Always built; no rows without cost data. The spend table is also always built (no rows without `spend_model`): dbt v2 couldn't build a project without spend once spend had a semantic model.
 - **Report config tables** (`pocore_export__insights_settings`, `__dimensions`, `__measures`, `__group_boxes`) come
   from the semantic layer's own definitions (labels, descriptions, `meta`) and the vars.
 - **The as-of cutoff:** `is_after_as_of` flags and the metric gating on them.

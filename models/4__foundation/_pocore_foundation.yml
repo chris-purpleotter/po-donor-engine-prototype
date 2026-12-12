@@ -3,7 +3,7 @@ version: 2
 # FOUNDATION: the STAR. Two dimensions (person, date) and two facts, plus one optional fact:
 #   foundation__gift                "what happened": one row per gift; sum freely over people AND time
 #   foundation__person__month_end   "where they stood": a moment; sum across people at ONE month-end only
-#   foundation__spend               optional (spend_model): acquisition spend per month x channel x vendor
+#   foundation__spend               acquisition spend per month x channel x vendor (no rows without spend_model)
 # No business opinions, no copied attributes: join the dimensions (person_id; a date to date_day).
 # Grain = the table name; keys are tested unique; every foreign key is tested.
 #
@@ -66,7 +66,7 @@ models:
 
   - name: pocore_foundation__spend
     description: >
-      PERIODIC FACT (optional, v0.13.0; only with spend_model). One row per month x channel x vendor:
+      PERIODIC FACT (v0.13.0; no rows without spend_model). One row per month x channel x vendor:
       acquisition spend as the client reported it, summed (vendor 'unspecified' where none was given),
       with the month's fiscal_year. Adds up freely. Cost per new donor is worked out from it in the
       cohort module (pocore_foundation__person__acquisition), by channel and fiscal year.
