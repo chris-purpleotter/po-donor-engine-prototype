@@ -7,6 +7,127 @@ version: 2
 
 metrics:
 
+  # Per donor and per gift (gift table: any period, any breakdown)
+
+  - name: average_gift
+    label: Average gift
+    description: "Net giving / gifts: what an eligible gift brings in on average, refunds netted off."
+    type: ratio
+    numerator: eligible_gift_amount
+    denominator: eligible_gifts
+
+  - name: revenue_per_donor
+    label: Net giving per donor
+    description: "Net giving / donors in the period."
+    type: ratio
+    numerator: eligible_gift_amount
+    denominator: donors
+
+  - name: gifts_per_donor
+    label: Gifts per donor
+    description: "Eligible gifts / donors in the period."
+    type: ratio
+    numerator: eligible_gifts
+    denominator: donors
+
+  # Shares. A share of "whatever you group by" can't be one metric (the denominator would be split too),
+  # so the engine ships named shares; for others, divide two query results.
+
+  - name: recurring_revenue_share
+    label: Monthly giving share
+    description: "Share of net giving that came from monthly (recurring) payments."
+    type: ratio
+    numerator:
+      name: eligible_gift_amount
+      alias: recurring_gift_amount   # required: the same metric twice without an alias gives wrong SQL (both columns named eligible_gift_amount)
+      filter: "{{ Dimension('gift__gift_type') }} = 'recurring'"
+    denominator: eligible_gift_amount
+
+  # Rolling 12 months: at each period, the 12 months up to and including it
+
+  - name: eligible_gift_amount_rolling_12m
+    label: Net giving, last 12 months
+    description: >
+      Net giving in the 12 months up to the period's end. Group by month; the first 11 months of history have
+      less than a year. MetricFlow counts back 12 months from the last day, so the February after a leap year
+      also includes 29 February of the year before (one extra day).
+    type: cumulative
+    input_metric: eligible_gift_amount
+    window: 12 months
+    period_agg: last   # the window ending on the period's LAST day (MetricFlow's default, first, ends it on the first day)
+
+  - name: donors_rolling_12m
+    label: Donors, last 12 months
+    description: >
+      Distinct donors in the 12 months up to the period's end (the usual 'active donors' count). Group by month.
+      As for net giving, the February after a leap year also includes 29 February of the year before.
+    type: cumulative
+    input_metric: donors
+    window: 12 months
+    period_agg: last   # the window ending on the period's LAST day (MetricFlow's default, first, ends it on the first day)
+
+  # Against last year. Two offsets, each exact at its own grain (checked against plain SQL on demo-client):
+  #   *_vs_last_year           group by month (or week, day): the same months a year earlier. By fiscal year it
+  #                            is off by a leap day (MetricFlow shifts each day back a year).
+  #   *_vs_last_fiscal_year    group by metric_time__fiscal_year: each fiscal year against the whole previous one.
+  # The latest period may be partial (is_complete_month): compare finished periods, or read it as "so far".
+
+  - name: eligible_gift_amount_vs_last_year
+    label: Net giving vs last year
+    description: "(Net giving - net giving in the same month a year earlier) / the year-earlier figure. 0.05 = up 5%. Group by month; by fiscal year use eligible_gift_amount_vs_last_fiscal_year."
+    type: derived
+    expr: "(this_period - year_earlier) / nullif(year_earlier, 0)"
+    input_metrics:
+      - name: eligible_gift_amount
+        alias: this_period
+      - name: eligible_gift_amount
+        alias: year_earlier
+        offset_window: 1 year
+
+  - name: donors_vs_last_year
+    label: Donors vs last year
+    description: "(Donors - donors in the same month a year earlier) / the year-earlier figure. 0.05 = up 5%. Group by month; by fiscal year use donors_vs_last_fiscal_year."
+    type: derived
+    expr: "(this_period - year_earlier) / nullif(year_earlier, 0)"
+    input_metrics:
+      - name: donors
+        alias: this_period
+      - name: donors
+        alias: year_earlier
+        offset_window: 1 year
+
+  - name: eligible_gift_amount_vs_last_fiscal_year
+    label: Net giving vs last fiscal year
+    description: >
+      (Net giving - net giving in the previous fiscal year) / the previous year's figure. Group by
+      metric_time__fiscal_year. The year in progress is compared with a whole year: filter to finished years, or
+      read it as progress.
+    type: derived
+    expr: "(this_year - previous_year) / nullif(previous_year, 0)"
+    input_metrics:
+      - name: eligible_gift_amount
+        alias: this_year
+      - name: eligible_gift_amount
+        alias: previous_year
+        offset_window: 1 fiscal_year
+
+  - name: donors_vs_last_fiscal_year
+    label: Donors vs last fiscal year
+    description: >
+      (Donors - donors in the previous fiscal year) / the previous year's figure. Group by
+      metric_time__fiscal_year. The year in progress is compared with a whole year: filter to finished years, or
+      read it as progress.
+    type: derived
+    expr: "(this_year - previous_year) / nullif(previous_year, 0)"
+    input_metrics:
+      - name: donors
+        alias: this_year
+      - name: donors
+        alias: previous_year
+        offset_window: 1 fiscal_year
+
+  # Month-end snapshot rates
+
   - name: gave_rate_90d
     label: Gave within 90 days (rate)
     description: "Of the people at the month-end, the share who gave in the next 90 days. Filter is_complete_90d = true."

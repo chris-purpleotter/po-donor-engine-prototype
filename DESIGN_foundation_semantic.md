@@ -184,8 +184,12 @@ Each step ships on its own and can stop there.
 
 ## Open questions
 
-1. **"So far vs the same point last year"** (the Scoreboard's partial year): untested whether period-offset metrics
-   express "same day last fiscal year".
+1. **"So far vs the same point last year"** (the Scoreboard's partial year). Step 1e found (demo-client, vs plain SQL):
+   a 1-year offset grouped by fiscal year does compare the year so far with the same days last year, but MetricFlow
+   shifts each day, so a leap day is dropped or doubled (2021, 2024, 2025 off by ~0.2 points). A `1 fiscal_year`
+   offset is exact for whole years but compares the partial year with a whole one. By month, the 1-year offset is
+   exact. The engine ships both (`*_vs_last_year` by month, `*_vs_last_fiscal_year` by fiscal year); the Scoreboard's
+   "so far" number still needs a decision in step 2 (e.g. sum the finished months of both years).
 2. **Saved query + period:** confirm MetricFlow's API adds a `where` to a saved query; else the period comes from
    `is_complete_month` inside the saved query.
 3. **Reproducibility:** a report rerun later sees outcomes that arrived since. If a report must never change, it

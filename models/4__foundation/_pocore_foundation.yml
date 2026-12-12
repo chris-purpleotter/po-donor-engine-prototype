@@ -197,6 +197,21 @@ models:
         type: simple
         agg: sum
         expr: "case when is_reactivation_gift then 1 else 0 end"
+      - name: eligible_gifts
+        label: Gifts
+        description: "KPI-eligible gifts, refunds not counted: one-time gifts and every monthly payment."
+        type: simple
+        agg: sum
+        expr: "case when is_kpi_eligible and not is_refund then 1 else 0 end"
+      - name: donors
+        label: Donors
+        description: >
+          Distinct people with a KPI-eligible gift in the period, monthly payments included: the people net giving
+          comes from (givers counts qualifying gifts only, so it leaves routine monthly payments out). A distinct
+          count: never add it across rows of a breakdown or across periods.
+        type: simple
+        agg: count_distinct
+        expr: "case when is_kpi_eligible and not is_refund then person_id end"
 
   - name: pocore_foundation__person__month_end
     description: >
