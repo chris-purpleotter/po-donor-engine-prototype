@@ -57,36 +57,46 @@ Every table gets a semantic model. Group and experiment rows hold **values worke
 - If a saved query needs a metric, statistics queries use a plain `groups` / `tests` count and group by the
   statistic dimensions.
 
-## Client columns (no generator)
+## Client columns: in conform, described in the semantic layer
 
-A client's own columns are declared once, in their own project, on the conform model they already maintain.
-The engine ships a stub; the client adds one tagged entry per column (tested 2026-12-11 on a scratch copy of
-demo-client: Fusion build, MetricFlow validate, queries add back to totals):
+**The pattern:** a client adds an extra column to their conform model (`conform_people`, `conform_gifts`) and
+gives it a `dimension:` line. Nothing else. The engine never copies, lists or validates client columns.
 
 ```yaml
+# the client's YAML for conform_people (only needed once they have an extra column)
 models:
-  - name: conform_people          # person columns; gift columns go on conform_gifts (entity gift)
+  - name: conform_people
     semantic_model: {enabled: true}
     columns:
       - name: person_id
-        entity: {type: primary, name: person}    # leave as is (must be primary, not unique)
-      # --- your columns below ---
-      - name: donor_segment
+        entity: {type: primary, name: person}    # links it to the engine's person; leave as is
+      - name: donor_segment                      # their own column
         dimension: {type: categorical}
 ```
 
-- The tag does both jobs: MetricFlow sees `person__donor_segment`; the engine reads the tagged columns
-  (`graph`, works in Fusion) and carries them into the foundation. `people_extra_columns` /
-  `gifts_extra_columns` retire.
-- Standard columns are never tagged (the engine already makes them dimensions). Tagging one fails semantic
-  validation with a clear message naming the column, so no engine guard.
-- No extra columns: the stub still validates (0 errors).
-- **Every build runs `mf validate-configs` after `dbt build`**: Fusion skips semantic validation, so without it
-  semantic mistakes pass the build.
+Gift columns: the same on `conform_gifts`, with `gift_id` as entity `gift`. Tested 2026-12-11 on a scratch copy of
+demo-client (Fusion build, `mf validate-configs`, queries add back to totals). The gift side is untested.
+
+| use of a client column | how |
+|---|---|
+| reports, agent | MetricFlow: `person__donor_segment`, joined on `person_id` |
+| analysts' SQL | join `conform_people` on `person_id` (not copied into the foundation: one fact, one place) |
+| bands | the client writes the `case` in their conform SQL |
+| report breakdowns | read from the semantic layer's dimensions |
+| group rules | the group-membership model joins the client's people model, so a rule can name any of its columns |
+
+Rules:
+- Standard columns are never given a `dimension:` line (the engine already makes them dimensions). Doing so fails
+  semantic validation with a message naming the column.
+- Don't reuse engine column names (e.g. `lifecycle_stage`) for client columns: group rule SQL would be ambiguous.
+- **Every build runs `mf validate-configs` after `dbt build`**: Fusion skips semantic validation.
 - Client-defined metrics: deferred. Conform lacks the engine's flags (`is_after_as_of`, `is_kpi_eligible`), so a
-  metric on conform would count refunds and post-as_of gifts. Engine metric + filter on the client's dimension
+  metric on conform would count refunds and gifts after as_of. Engine metric + filter on the client's dimension
   covers most needs.
-- Untested: the gift side (`conform_gifts`, primary entity `gift`).
+
+**Removed:** `people_extra_columns`, `gifts_extra_columns`, the `attr_` prefix, client bands and their macros.
+**Migration:** nonprofit-analytics uses `people_extra_columns` (3 columns, one banded), a group rule on
+`attr_giving_capacity` and two report breakdowns. On upgrade: band in its conform SQL, rule renamed, dimension lines.
 
 ## What goes away
 
