@@ -1,6 +1,6 @@
 version: 2
 
-# MODULE movement: foundation tables (semantic models follow the module switch). Keys tested, relationships declared (entities) and tested.
+# MODULE movement: foundation tables, always built (the module switch turns off only its summary tables). Keys tested, relationships declared (entities) and tested.
 
 models:
   - name: pocore_foundation__person__fiscal_year
@@ -15,7 +15,7 @@ models:
               - person_id
               - fiscal_year
     semantic_model:
-      enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      enabled: true
       name: person_fiscal_year
     agg_time_dimension: fiscal_year_end_date   # fiscal_year_* metrics only make sense by metric_time__fiscal_year
     derived_semantics:
@@ -91,6 +91,17 @@ models:
       - name: stage_3y_ago
         dimension:
           type: categorical
+      - name: giving_change
+        description: >
+          For people who gave last year: up / same / down (gave this year, more / the same / less than last year) or
+          stopped (gave nothing this year: movement_status Lost). Null for everyone else. fiscal_year_revenue_change
+          split by it is the dollar bridge: up = upgrade, down = downgrade, stopped = revenue lost.
+        dimension:
+          type: categorical
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [up, same, down, stopped]
       - name: has_full_history
         description: >
           5+ years of giving data before this fiscal year, so New and Reactivated are reliable (the first years of any
@@ -156,92 +167,14 @@ models:
         agg: sum
         expr: >
           case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year', 'Lost') then 1 else 0 end
-      - name: fiscal_year_second_year_donors
-        label: Second-year donors
-        description: Gave this year and last year, and last year was their first (New) year.
+      - name: fiscal_year_people
+        label: People (fiscal year)
+        description: >
+          People on the file in the fiscal year, given or not. Split by movement_status for each status (Lost, Not giving
+          and Never given included), or by giving_change for the dollar bridge's donor counts.
         type: simple
         agg: sum
-        expr: case when movement_status = 'Second year' then 1 else 0 end
-      - name: fiscal_year_continuing_donors
-        label: Continuing donors
-        description: Gave this year and the two years before (or more).
-        type: simple
-        agg: sum
-        expr: case when movement_status = 'Continuing' then 1 else 0 end
-      - name: fiscal_year_reactivated_second_year_donors
-        label: Reactivated donors, second year
-        description: Gave this year and last year, and last year they came back after a gap.
-        type: simple
-        agg: sum
-        expr: case when movement_status = 'Reactivated - second year' then 1 else 0 end
-      - name: fiscal_year_lost_donors
-        label: Lost donors
-        description: Gave last year, not this year.
-        type: simple
-        agg: sum
-        expr: case when movement_status = 'Lost' then 1 else 0 end
-      - name: fiscal_year_new_revenue
-        label: Revenue from new donors
-        type: simple
-        agg: sum
-        expr: case when movement_status = 'New' then amount_given else 0 end
-      - name: fiscal_year_reactivated_revenue
-        label: Revenue from reactivated donors
-        type: simple
-        agg: sum
-        expr: case when movement_status = 'Reactivated' then amount_given else 0 end
-      - name: fiscal_year_retained_revenue
-        label: Revenue from retained donors
-        description: This year's giving from donors who also gave last year.
-        type: simple
-        agg: sum
-        expr: >
-          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year') then amount_given else 0 end
-      - name: fiscal_year_upgrade_revenue
-        label: Upgrade (more than last year)
-        description: How much more retained donors gave than they did last year, summed over those who gave more.
-        type: simple
-        agg: sum
-        expr: >
-          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
-                    and amount_given > last_year_amount_given
-               then amount_given - last_year_amount_given else 0 end
-      - name: fiscal_year_downgrade_revenue
-        label: Downgrade (less than last year)
-        description: How much less retained donors gave than they did last year, summed over those who gave less.
-        type: simple
-        agg: sum
-        expr: >
-          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
-                    and amount_given < last_year_amount_given
-               then last_year_amount_given - amount_given else 0 end
-      - name: fiscal_year_lost_revenue
-        label: Revenue lost
-        description: Last year's giving from donors who didn't give this year.
-        type: simple
-        agg: sum
-        expr: case when movement_status = 'Lost' then last_year_amount_given else 0 end
-      - name: fiscal_year_upgraded_donors
-        label: Upgraded donors
-        type: simple
-        agg: sum
-        expr: >
-          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
-                    and amount_given > last_year_amount_given then 1 else 0 end
-      - name: fiscal_year_same_donors
-        label: Same as last year
-        type: simple
-        agg: sum
-        expr: >
-          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
-                    and amount_given = last_year_amount_given then 1 else 0 end
-      - name: fiscal_year_downgraded_donors
-        label: Downgraded donors
-        type: simple
-        agg: sum
-        expr: >
-          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
-                    and amount_given < last_year_amount_given then 1 else 0 end
+        expr: "1"
       - name: fiscal_year_same_period_revenue
         label: Revenue so far
         description: >
@@ -263,6 +196,17 @@ models:
         type: simple
         agg: sum
         expr: coalesce(last_year_amount_given, 0)
+      - name: fiscal_year_revenue_change
+        label: Revenue change from last year
+        description: >
+          This year's revenue minus the same people's revenue last year. Split by giving_change it is the dollar bridge:
+          up = upgrade, down = downgrade (negative), stopped = revenue lost (negative). Last year's revenue + the
+          change for up, same, down and stopped + new and reactivated revenue = this year's revenue.
+        type: derived
+        expr: fiscal_year_revenue - fiscal_year_last_year_revenue
+        input_metrics:
+          - name: fiscal_year_revenue
+          - name: fiscal_year_last_year_revenue
       - name: fiscal_year_last_year_new_donors
         label: Last year's new donors
         type: simple

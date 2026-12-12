@@ -11,7 +11,11 @@ or agent shows comes from a MetricFlow query over it, so an analyst can check an
   entities) and tested (dbt `relationships` tests). Analysts can query it directly with SQL.
 - **The engine's value is the foundation's columns:** the per-person sequence logic (lifecycle stage, movement
   status, finished outcome windows, what counts as a gift). Metrics are thin: mostly "sum this flag".
-- **Modules = switches.** A module adds foundation tables, their semantic models and saved queries.
+- **Modules = switches, where a switch is needed.** A module adds foundation tables, their semantic models and saved
+  queries. Movement and cohort facts are always built (step 2: dbt v2 can't build a project whose metrics sit on a
+  switched-off semantic model; it ignores `enabled` on metrics). Their switches turn off only their summary tables,
+  so they retire with those in step 4. Experiment keeps its switch (it needs the client's assignments, and has no
+  metrics on its models).
 - **MetricFlow = the only way numbers come out.** Reports are saved queries. The agent queries only through
   MetricFlow (no raw SQL tool). Every chart and answer names the query behind it.
 
@@ -57,7 +61,7 @@ An analyst can check at two levels:
 | `pocore_foundation__person__experiment` | person x test | experiment |
 | `pocore_foundation__experiment` | test (the readout) | experiment |
 
-Every table gets a semantic model; an optional module's semantic models, metrics and saved queries switch off with it.
+Every table gets a semantic model. Movement and cohort foundation tables are always built; experiment's semantic models switch off with the module.
 Built 2026-12-11 (step 1b): the old public names (`pocore__group`, `pocore__group__test_option`, `pocore__experiment`,
 `pocore__person__year`) are copies of the new tables until step 4 (tables, not views: an existing install already has tables by those names). Columns copied from the person table stay in
 the per-person tables until step 4 deletes the summary tables that read them; they aren't declared in the semantic

@@ -33,7 +33,8 @@ CHECKS = [
                             coalesce(last_year_new_donors, 0) as last_year_new,
                             coalesce(last_year_revenue, 0) as last_year_giving,
                             coalesce(last_year_same_period_donors, 0) as last_year_same_period_people,
-                            coalesce(last_year_same_period_revenue, 0) as last_year_same_period_giving
+                            coalesce(last_year_same_period_revenue, 0) as last_year_same_period_giving,
+                            second_year_donors + continuing_donors + reactivated_second_year_donors as retained_donors
                      from {pocore__year}""",
         keys={"metric_time__fiscal_year": "fiscal_year"},
         columns={
@@ -43,29 +44,65 @@ CHECKS = [
             "fiscal_year_donors": "total_donors",
             "fiscal_year_new_donors": "new_donors",
             "fiscal_year_reactivated_donors": "reactivated_donors",
-            "fiscal_year_second_year_donors": "second_year_donors",
-            "fiscal_year_continuing_donors": "continuing_donors",
-            "fiscal_year_reactivated_second_year_donors": "reactivated_second_year_donors",
-            "fiscal_year_lost_donors": "lost_donors",
-            "fiscal_year_upgraded_donors": "upgraded_donors",
-            "fiscal_year_same_donors": "same_donors",
-            "fiscal_year_downgraded_donors": "downgraded_donors",
+            "fiscal_year_retained_donors": "retained_donors",
             "fiscal_year_last_year_donors": "last_year_donors",
             "fiscal_year_last_year_new_donors": "last_year_new",
             "fiscal_year_revenue": "revenue",
             "fiscal_year_last_year_revenue": "last_year_giving",
-            "fiscal_year_new_revenue": "revenue_new",
-            "fiscal_year_reactivated_revenue": "revenue_reactivated",
-            "fiscal_year_retained_revenue": "revenue_retained",
-            "fiscal_year_upgrade_revenue": "revenue_upgrade",
-            "fiscal_year_downgrade_revenue": "revenue_downgrade",
-            "fiscal_year_lost_revenue": "revenue_lost",
             "fiscal_year_same_period_donors": "same_period_donors",
             "fiscal_year_same_period_revenue": "same_period_revenue",
             "fiscal_year_last_year_same_period_donors": "last_year_same_period_people",
             "fiscal_year_last_year_same_period_revenue": "last_year_same_period_giving",
             "overall_retention": "finished_overall_retention",
         },
+    ),
+    # donor_movement_by_year is long (year x status x change); folded back to the table's columns in SQL
+    dict(
+        saved_query="donor_movement_by_year",
+        name="donor_movement_by_year (by status)",
+        saved_query_sql="""select metric_time__fiscal_year, person_fiscal_year__movement_status as movement_status,
+                                  sum(fiscal_year_people) as people, sum(fiscal_year_revenue) as revenue
+                           from ({sql}) as metricflow_query
+                           where person_fiscal_year__movement_status
+                                 in ('New', 'Second year', 'Continuing', 'Reactivated', 'Reactivated - second year', 'Lost')
+                           group by 1, 2""",
+        table_sql="""select fiscal_year, 'New' as movement_status, new_donors as people, revenue_new as revenue from {pocore__year}
+                     union all select fiscal_year, 'Second year', second_year_donors, null from {pocore__year}
+                     union all select fiscal_year, 'Continuing', continuing_donors, null from {pocore__year}
+                     union all select fiscal_year, 'Reactivated', reactivated_donors, revenue_reactivated from {pocore__year}
+                     union all select fiscal_year, 'Reactivated - second year', reactivated_second_year_donors, null from {pocore__year}
+                     union all select fiscal_year, 'Lost', lost_donors, 0 from {pocore__year}""",
+        keys={"metric_time__fiscal_year": "fiscal_year", "movement_status": "movement_status"},
+        columns={"people": "people", "revenue": "revenue"},
+        null_ok=True,   # the table has no revenue per retained status (only retained in total, next check)
+    ),
+    dict(
+        saved_query="donor_movement_by_year",
+        name="donor_movement_by_year (dollar bridge)",
+        saved_query_sql="""select metric_time__fiscal_year, person_fiscal_year__giving_change as giving_change,
+                                  sum(fiscal_year_people) as people, sum(fiscal_year_revenue_change) as revenue_change,
+                                  sum(fiscal_year_revenue) as revenue
+                           from ({sql}) as metricflow_query
+                           where person_fiscal_year__giving_change is not null
+                           group by 1, 2""",
+        table_sql="""select fiscal_year, 'up' as giving_change, upgraded_donors as people, revenue_upgrade as revenue_change, null as revenue from {pocore__year}
+                     union all select fiscal_year, 'same', same_donors, 0, null from {pocore__year}
+                     union all select fiscal_year, 'down', downgraded_donors, -revenue_downgrade, null from {pocore__year}
+                     union all select fiscal_year, 'stopped', lost_donors, -revenue_lost, 0 from {pocore__year}""",
+        keys={"metric_time__fiscal_year": "fiscal_year", "giving_change": "giving_change"},
+        columns={"people": "people", "revenue_change": "revenue_change", "revenue": "revenue"},
+        null_ok=True,
+    ),
+    dict(
+        saved_query="donor_movement_by_year",
+        name="donor_movement_by_year (retained revenue)",
+        saved_query_sql="""select metric_time__fiscal_year, sum(fiscal_year_revenue) as retained_revenue
+                           from ({sql}) as metricflow_query
+                           where person_fiscal_year__giving_change in ('up', 'same', 'down')
+                           group by 1""",
+        table_sql="select fiscal_year, revenue_retained from {pocore__year}",
+        keys={"metric_time__fiscal_year": "fiscal_year"},
+        columns={"retained_revenue": "revenue_retained"},
     ),
     dict(
         saved_query="monthly_donor_retention",
@@ -145,6 +182,8 @@ def compare(check, mf_rows, table_rows):
             continue
         for mf_column, table_column in columns.items():
             mf_value, table_value = plain(mf_row[mf_column]), plain(table_row[table_column])
+            if table_value is None and check.get("null_ok"):
+                continue
             if isinstance(mf_value, float) and isinstance(table_value, float):
                 tolerance = 1e-9 if ("rate" in mf_column or "retention" in mf_column) else 0.005
                 ok = abs(mf_value - table_value) <= tolerance
@@ -153,10 +192,11 @@ def compare(check, mf_rows, table_rows):
             if not ok:
                 mismatches.append((row_key, mf_column, f"saved query={mf_value} table={table_value}"))
         matched += 1
-    for row_key in table_by_key:
-        mismatches.append((row_key, "only in the table", ""))
+    for row_key, table_row in table_by_key.items():
+        if any(isinstance(plain(table_row[c]), float) and plain(table_row[c]) != 0 for c in columns.values()):
+            mismatches.append((row_key, "only in the table", {c: plain(table_row[c]) for c in columns.values()}))
     status = "MATCH" if not mismatches else f"{len(mismatches)} MISMATCHES"
-    print(f"{check['saved_query']}: {matched} rows x {len(columns)} values compared: {status}")
+    print(f"{check.get('name', check['saved_query'])}: {matched} rows x {len(columns)} values compared: {status}")
     for mismatch in mismatches[:10]:
         print("   ", mismatch)
     return not mismatches
@@ -218,6 +258,8 @@ def main():
                 print(f"{check['saved_query']}: skipped ({missing} switched off)")
                 continue
             mf_sql = engine.explain(MetricFlowQueryRequest.create(saved_query_name=check["saved_query"])).sql_statement.sql
+            if check.get("saved_query_sql"):
+                mf_sql = check["saved_query_sql"].replace("{sql}", mf_sql)
             all_match &= compare(check, fetch(mf_sql), fetch(table_sql))
     sys.exit(0 if all_match else 1)
 

@@ -1,4 +1,4 @@
-{{ config(enabled=pocore_client_config__module_enabled('cohort')) }}
+{#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
 
 {#
   pocore_foundation__person__sustainer_month — ONE ROW PER SUSTAINER x MONTH SINCE THEY STARTED.

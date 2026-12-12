@@ -120,8 +120,8 @@ vars:
     # Every setting and its default: macros/client_config/pocore_client_config__module.sql
     # Optional modules take `enabled: false` to switch off (the rest of the block can stay).
     module__group: {}       # REQUIRED (no switch): groups (one rule each), test-planning settings
-    module__movement: {}    # optional: yearly donor status (pocore__year, __cohort__year, __person__year)
-    module__cohort: {}      # optional: monthly givers by months since they started (survival_months, ltv_horizons_months)
+    module__movement: {}    # optional summary tables (pocore__year, __cohort__year, __person__year); the foundation's yearly facts are always built
+    module__cohort: {}      # optional summary tables (cohort ages, wedge, payback); the foundation's cohort facts are always built (settings: survival_months, ltv_horizons_months ...)
     module__experiment: {}  # optional: test results (tests: id, label, measure, window_days, control_pct); needs experiment_assignments_model
     module__insights: {}    # optional: the Supporter Insights report (client_name, window_days, dimensions ...)
 

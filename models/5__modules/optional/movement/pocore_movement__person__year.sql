@@ -1,4 +1,4 @@
-{{ config(enabled=pocore_client_config__module_enabled('movement')) }}
+{#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
 {#
   pocore_movement__person__year — each donor's status in each (fiscal) year they gave.
   One row per donor x giving_year (years with at least one positive KPI-eligible gift).

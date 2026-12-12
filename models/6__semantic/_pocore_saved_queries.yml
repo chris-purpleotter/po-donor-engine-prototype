@@ -32,33 +32,18 @@ saved_queries:
         - "Dimension('person__acquisition_channel_band')"
 
   - name: donor_file_by_year
-    config:
-      enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # movement module only
     label: Donor file by fiscal year
-    description: "The Scoreboard, per fiscal year: donors by movement status, the dollar bridge (last year's revenue + upgrade - downgrade - lost + new + reactivated = revenue), giving so far against the same date last year, and overall retention (finished years only)."
+    description: "The Scoreboard's yearly totals: donors, revenue, new and reactivated donors, last year's numbers, giving so far against the same date last year, and overall retention (finished years only). For donors by status and the dollar bridge: donor_movement_by_year."
     query_params:
       metrics:
         - fiscal_year_donors
+        - fiscal_year_revenue
         - fiscal_year_new_donors
         - fiscal_year_reactivated_donors
         - fiscal_year_retained_donors
-        - fiscal_year_second_year_donors
-        - fiscal_year_continuing_donors
-        - fiscal_year_reactivated_second_year_donors
-        - fiscal_year_lost_donors
-        - fiscal_year_upgraded_donors
-        - fiscal_year_same_donors
-        - fiscal_year_downgraded_donors
         - fiscal_year_last_year_donors
         - fiscal_year_last_year_new_donors
-        - fiscal_year_revenue
         - fiscal_year_last_year_revenue
-        - fiscal_year_new_revenue
-        - fiscal_year_reactivated_revenue
-        - fiscal_year_retained_revenue
-        - fiscal_year_upgrade_revenue
-        - fiscal_year_downgrade_revenue
-        - fiscal_year_lost_revenue
         - fiscal_year_same_period_donors
         - fiscal_year_same_period_revenue
         - fiscal_year_last_year_same_period_donors
@@ -71,48 +56,25 @@ saved_queries:
         - "TimeDimension('person_fiscal_year__same_period_end_date', 'day')"
 
   - name: donor_file_by_year_and_channel
-    config:
-      enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # movement module only
     label: Donor file by fiscal year and recruitment channel
-    description: "donor_file_by_year split by acquisition_channel_band (one channel per person, so rows add up to the year)."
+    description: "donor_file_by_year's main numbers split by acquisition_channel_band (one channel per person, so rows add up to the year)."
     query_params:
-      metrics:
-        - fiscal_year_donors
-        - fiscal_year_new_donors
-        - fiscal_year_reactivated_donors
-        - fiscal_year_retained_donors
-        - fiscal_year_second_year_donors
-        - fiscal_year_continuing_donors
-        - fiscal_year_reactivated_second_year_donors
-        - fiscal_year_lost_donors
-        - fiscal_year_upgraded_donors
-        - fiscal_year_same_donors
-        - fiscal_year_downgraded_donors
-        - fiscal_year_last_year_donors
-        - fiscal_year_last_year_new_donors
-        - fiscal_year_revenue
-        - fiscal_year_last_year_revenue
-        - fiscal_year_new_revenue
-        - fiscal_year_reactivated_revenue
-        - fiscal_year_retained_revenue
-        - fiscal_year_upgrade_revenue
-        - fiscal_year_downgrade_revenue
-        - fiscal_year_lost_revenue
-        - fiscal_year_same_period_donors
-        - fiscal_year_same_period_revenue
-        - fiscal_year_last_year_same_period_donors
-        - fiscal_year_last_year_same_period_revenue
-        - overall_retention
+      metrics: [fiscal_year_donors, fiscal_year_revenue, fiscal_year_new_donors, fiscal_year_reactivated_donors, fiscal_year_retained_donors, fiscal_year_last_year_donors, overall_retention]
       group_by:
         - "TimeDimension('metric_time', 'fiscal_year')"
-        - "Dimension('person_fiscal_year__is_partial_year')"
-        - "Dimension('person_fiscal_year__has_full_history')"
-        - "TimeDimension('person_fiscal_year__same_period_end_date', 'day')"
         - "Dimension('person__acquisition_channel_band')"
 
+  - name: donor_movement_by_year
+    label: Donor movement and the dollar bridge by fiscal year
+    description: "People by movement_status (New, Second year, Continuing, Reactivated, Reactivated - second year, Lost, Not giving, Never given) and, for last year's donors, giving_change (up / same / down / stopped), with revenue, last year's revenue and the change. The dollar bridge: last year's revenue + the change for up, same, down and stopped + new and reactivated revenue = this year's revenue."
+    query_params:
+      metrics: [fiscal_year_people, fiscal_year_revenue, fiscal_year_last_year_revenue, fiscal_year_revenue_change]
+      group_by:
+        - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__movement_status')"
+        - "Dimension('person_fiscal_year__giving_change')"
+
   - name: monthly_donor_retention
-    config:
-      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # cohort module only
     label: Monthly donors, still giving by month since start
     description: "The wedge: monthly-donor cohorts by start month and month number (1 = the start month); observed, still giving, revenue and survival rate. Finished months only."
     query_params:
@@ -124,8 +86,6 @@ saved_queries:
         - "{{ Dimension('person_sustainer_month__is_observed') }} = true"
 
   - name: monthly_donor_retention_by_year
-    config:
-      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # cohort module only
     label: Monthly donors, still giving, by start year
     description: "monthly_donor_retention by the fiscal year of the start instead of the month. Monthly donors started = the month 1 row's count (blank on later months). Finished months only."
     query_params:
@@ -137,8 +97,6 @@ saved_queries:
         - "{{ Dimension('person_sustainer_month__is_observed') }} = true"
 
   - name: monthly_donor_retention_by_year_and_channel
-    config:
-      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # cohort module only
     label: Monthly donors, still giving, by start year and recruitment channel
     description: "monthly_donor_retention_by_year split by acquisition_channel (blank = unknown). One channel per person, so channels add up to the year."
     query_params:
@@ -151,8 +109,6 @@ saved_queries:
         - "{{ Dimension('person_sustainer_month__is_observed') }} = true"
 
   - name: one_time_donors_by_cohort_year
-    config:
-      enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # movement module only
     label: One-time donors, who gives again
     description: "People whose first gift was one-time, by the fiscal year of that gift (cohort_year) and each fiscal year since: cohort size, how many gave, and the share. Any gift counts, so a one-time donor who later goes monthly is still giving."
     query_params:

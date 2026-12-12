@@ -1,6 +1,6 @@
 version: 2
 
-# MODULE cohort: foundation tables (semantic models follow the module switch). Keys tested, relationships declared (entities) and tested.
+# MODULE cohort: foundation tables, always built (the module switch turns off only its summary tables). Keys tested, relationships declared (entities) and tested.
 
 models:
   - name: pocore_foundation__person__sustainer_month
@@ -14,7 +14,7 @@ models:
               - person_id
               - month_number
     semantic_model:
-      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      enabled: true
       name: person_sustainer_month
     agg_time_dimension: start_month
     derived_semantics:
@@ -103,7 +103,7 @@ models:
               - person_id
               - age_months
     semantic_model:
-      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      enabled: true
       name: person_donor_age
     derived_semantics:
       entities:

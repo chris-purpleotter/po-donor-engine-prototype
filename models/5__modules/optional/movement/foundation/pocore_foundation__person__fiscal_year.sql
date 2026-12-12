@@ -1,4 +1,4 @@
-{{ config(enabled=pocore_client_config__module_enabled('movement')) }}
+{#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
 {#
   pocore_foundation__person__fiscal_year — ONE ROW PER PERSON x FISCAL YEAR (the donor JOURNEY), from the fiscal year the person
   first appears (created or first gift, whichever is earlier) to the current fiscal year.
@@ -14,6 +14,10 @@
                                   that year's giving up to same_period_end_date (as_of moved into
                                   the year), to compare a year in progress with the same point
                                   last year
+    giving_change                 for people who gave last year: up / same / down (gave this year,
+                                  more / the same / less than last year) or stopped (Lost). Null
+                                  for everyone else. Revenue minus last year's revenue, split by
+                                  it, is the dollar bridge.
     has_full_history              5+ years of giving data before this year (New / Reactivated
                                   are over-counted in the first years of any dataset)
     movement_status               New / Second year / Continuing / Reactivated /
@@ -187,6 +191,15 @@ select
         when with_giving.last_gave_year_before is not null          then 'Not giving'
         else 'Never given'
     end                                                                         as movement_status,
+    case
+        when with_giving.last_gave_year_before = with_giving.fiscal_year - 1 then
+            case
+                when not with_giving.gave                                           then 'stopped'
+                when with_giving.amount_given > with_giving.last_year_amount_given  then 'up'
+                when with_giving.amount_given = with_giving.last_year_amount_given  then 'same'
+                else 'down'
+            end
+    end                                                                         as giving_change,
     fiscal_year_ends.fiscal_year_end_date,
     year_dates.stage_date,
     stages_now.lifecycle_stage                                                  as stage,
