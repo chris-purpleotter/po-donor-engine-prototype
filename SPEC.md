@@ -125,8 +125,8 @@ dimensions of that entity, never metrics: shown or grouped by, not added up.
 **Admin** (schema `pocore`): `pocore_admin__reconciliation` (sign-off totals, every gift once) and
 `pocore_admin__health` (§6.4).
 
-**Report exports** (insights module, until the report reads the semantic layer's own metadata):
-`pocore_export__insights_settings`, `_dimensions`, `_measures`, `_group_boxes`, `_cube`.
+**The report** (insights module) reads no engine tables of its own: its settings, wording and checkboxes come from
+the macro `pocore_report__settings` (through dbt), its numbers from the saved queries and MetricFlow.
 
 Tests: engine logic is checked by dbt tests on the fixture; the saved queries' results by
 `integration_tests/scripts/check_saved_queries.py` against hand-worked values

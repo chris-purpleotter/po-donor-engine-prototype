@@ -1,0 +1,14 @@
+version: 2
+
+# The client's own columns as MetricFlow dimensions (person__<column>): what a real client writes to put their
+# columns in the report's checkboxes or a BI tool. Only their own columns: the engine declares the standard ones.
+models:
+  - name: conform_people
+    semantic_model: {enabled: true}
+    columns:
+      - name: person_id
+        entity: {type: primary, name: person}    # leave as is
+      - name: is_board_member
+        dimension: {type: categorical}
+      - name: acquisition_cost_band
+        dimension: {type: categorical}

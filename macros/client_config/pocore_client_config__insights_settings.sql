@@ -22,9 +22,10 @@
   client's conform model (its values listed alphabetically by the report).
 
   Returns the module's settings with `dimensions` replaced by checked entries:
-    {'name', 'label', 'section', 'bands': [{'label', 'sql'}]}
-  where bands (despite the name) are the dimension's known values in order, each with the SQL rule
-  that selects it; empty for a plain column.
+    {'name', 'label', 'section', 'bands': [{'label', 'value', 'sql'}]}
+  where bands (despite the name) are the dimension's known values in order: the label the report shows, the
+  value the column holds (a lifecycle stage id; a band's label) and the SQL rule that selects it; empty for a
+  plain column.
   section: who (who they are), giving (their giving), reach (how you reach them). Default: giving for
   month-end and rollup columns, who for everything else.
   At most 8 dimensions. Keep each to 8 values or fewer (a warn test counts them): every dimension
@@ -69,11 +70,11 @@
         {%- set bands = [] -%}
         {%- if d.name == 'lifecycle_stage' -%}
             {%- for st in pocore_engine_config__lifecycle_stages() -%}
-                {%- do bands.append({'label': st.label, 'sql': "lifecycle_stage = '" ~ st.id ~ "'"}) -%}
+                {%- do bands.append({'label': st.label, 'value': st.id, 'sql': "lifecycle_stage = '" ~ st.id ~ "'"}) -%}
             {%- endfor -%}
         {%- elif d.name in band_columns and band_columns[d.name].bands -%}
             {%- for label in pocore_helpers__band_labels(band_columns[d.name].bands, band_columns[d.name].missing) -%}
-                {%- do bands.append({'label': label, 'sql': d.name ~ " = '" ~ label | replace("'", "''") ~ "'"}) -%}
+                {%- do bands.append({'label': label, 'value': label, 'sql': d.name ~ " = '" ~ label | replace("'", "''") ~ "'"}) -%}
             {%- endfor -%}
         {%- endif -%}
         {%- do dims.append({'name': d.name, 'label': d.label, 'section': section, 'bands': bands}) -%}

@@ -159,8 +159,10 @@ Rules:
   `pocore_group__flows__month`, `pocore_export__insights_cube`, `pocore_export__insights_month`,
   `pocore_export__insights_next_gift`, `pocore_export__insights_tenure`.
 - **Payback** (`pocore__channel__payback`) moved to the foundation in step 2 as `pocore_foundation__channel__payback` (channel x recruiting year; its numbers are dimensions, like the experiment readout: the payback month is a search over months, not a sum). Saved query `channel_payback`. Always built; no rows without cost data. The spend table is also always built (no rows without `spend_model`): dbt v2 couldn't build a project without spend once spend had a semantic model.
-- **Report config tables** (`pocore_export__insights_settings`, `__dimensions`, `__measures`, `__group_boxes`) come
-  from the semantic layer's own definitions (labels, descriptions, `meta`) and the vars.
+- **Report config tables** (`pocore_export__insights_settings`, `__dimensions`, `__measures`, `__group_boxes`): the
+  report calls the engine macro `pocore_report__settings` through dbt instead (step 4c; decided 2026-12-12: the
+  macros are the single source of the band order and stage labels, so copying them into semantic `meta` would
+  define them twice).
 - **The as-of cutoff:** `is_after_as_of` flags and the metric gating on them.
 - Internal helpers (`pocore_group__baselines__month`, `pocore_group__power`, `pocore_movement__person__year`) stay as
   engine internals feeding the foundation tables.
@@ -220,9 +222,13 @@ Each step ships on its own and can stop there.
    only what changes per month-end). `acquisition_cost` is an optional contract column. demo-client: channel groups
    became its own column `acquisition_channel_group` with a `dimension:` line (spend uses the raw channel words, so
    the groups can't replace `acquisition_channel`); the `*_and_channel` saved queries now split by the raw channel.
-   c) Still to do: the report config exports and the cube (pocore-insights reads the semantic layer's metadata and
-   asks MetricFlow for the cube), 1c (client columns), nonprofit-analytics (pins v0.19.1, so unaffected until it
-   upgrades: its marts read `pocore__year`, `pocore__group__month`, `pocore__group`, `pocore__person__year`).
+   c) Done 2026-12-12 on branch `step4c` (pocore-insights `step4c`, 0.18.0): the five export tables deleted.
+   The report reads settings, wording, checkboxes and "Start from" from `pocore_report__settings` and asks
+   MetricFlow for the cube (month-end metrics by the client's dimensions; a client column there needs a
+   `dimension:` line). Report data identical to 0.17.0 on the test project, also with the tables absent. The
+   check script also checks the report's cube query and the settings macro against hand-worked values.
+   Still to do: nonprofit-analytics (pins v0.19.1, so unaffected until it upgrades: its marts read
+   `pocore__year`, `pocore__group__month`, `pocore__group`, `pocore__person__year`), as part of the release.
 
 ## Open questions
 

@@ -65,9 +65,6 @@ models:
           foundation:
             +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
             +tags: ['pocore_foundation']
-        insights:
-          +schema: pocore               # EXPORT: tables shaped for Supporter Insights (module 'insights')
-          +tags: ['pocore_export']
     9__admin:
       +schema: pocore             # ADMIN: sign-off and health tables, next to certified
       +tags: ['pocore_admin']
