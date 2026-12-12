@@ -7,12 +7,12 @@
   Certified (a convenience table): who the person is (pocore_foundation__person) and their state
   at that month-end (pocore_foundation__person__month_end) are repeated for display and filtering,
   plus the client's extra person columns (attr_*, var people_extra_columns).
-  Built from pocore_group__membership__month, keeping only the latest month-end.
+  Built from pocore_foundation__person__group__month_end, keeping only the latest month-end.
 #}
 
 with
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
 
@@ -22,7 +22,7 @@ pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation
 latest as (
 
     select max(month_end_date) as month_end_date
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
 
 )
 
@@ -49,7 +49,7 @@ select
     {%- for c in pocore_client_config__people_attr_columns() %},
     person.{{ c }}
     {%- endfor %}
-from pocore_group__membership__month as membership
+from pocore_foundation__person__group__month_end as membership
 inner join latest
     on membership.month_end_date = latest.month_end_date
 inner join pocore_foundation__person as person

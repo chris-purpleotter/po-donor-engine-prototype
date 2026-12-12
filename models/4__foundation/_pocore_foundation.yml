@@ -69,7 +69,7 @@ models:
       PERIODIC FACT (optional, v0.13.0; only with spend_model). One row per month x channel x vendor:
       acquisition spend as the client reported it, summed (vendor 'unspecified' where none was given),
       with the month's fiscal_year. Adds up freely. Cost per new donor is worked out from it in the
-      cohort module (pocore_cohort__person__acquisition_cost), by channel and fiscal year.
+      cohort module (pocore_foundation__person__acquisition), by channel and fiscal year.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['month', 'channel', 'vendor']}
@@ -381,3 +381,37 @@ models:
       - name: is_complete_month
         description: "The day's month has ended by as_of (data through). False for the partial latest month: drop or label it when reporting by month."
 
+
+
+  - name: pocore_foundation__person__acquisition
+    description: >
+      One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost number in the
+      cohort tables. allocated_cost = the channel's spend in the donor's acquisition fiscal year / the channel's
+      new donors that year (spend_model). acquisition_cost = the client's own per-person cost (attr_acquisition_cost)
+      when given, else allocated_cost. Used by every cohort, first-gift and monthly (v0.16.0 removed the separate
+      monthly-donor cost).
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns:
+              - person_id
+    semantic_model:
+      enabled: true
+      name: person_acquisition
+    columns:
+      - name: person_id
+        entity:
+          type: primary
+          name: person
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_foundation__person')
+                field: person_id
+      - name: acquisition_year
+        dimension:
+          type: categorical
+      - name: started_monthly
+        dimension:
+          type: categorical

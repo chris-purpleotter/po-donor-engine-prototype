@@ -1,8 +1,7 @@
-{{ config(enabled=pocore_client_config__module_enabled('cohort')) }}
-
 {#
-  pocore_cohort__person__acquisition_cost — ONE ROW PER NEW DONOR (v0.13.0): what it cost to recruit
-  them. Every cost number in the cohort tables comes from here.
+  pocore_foundation__person__acquisition — ONE ROW PER NEW DONOR (v0.13.0): what it cost to recruit
+  them. Every cost number in the cohort tables comes from here. Always built (no module): without
+  spend or a client cost, the cost columns are null.
 
     acquisition_year         fiscal year of the donor's first gift
     acquisition_channel      people.acquisition_channel ('unknown' when empty)

@@ -10,7 +10,7 @@ pocore_export__insights_next_gift as (select * from {{ ref('pocore_export__insig
 
 pocore__group__month as (select * from {{ ref('pocore__group__month') }}),
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
@@ -30,13 +30,13 @@ tenure_mismatch as (
 ),
 
 gave_365 as (
-    select pocore_group__membership__month.group_id, pocore_group__membership__month.month_end_date,
+    select pocore_foundation__person__group__month_end.group_id, pocore_foundation__person__group__month_end.month_end_date,
            sum(pocore_foundation__person__month_end.gave_365d) as people
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
     inner join pocore_foundation__person__month_end
-        on  pocore_foundation__person__month_end.person_id      = pocore_group__membership__month.person_id
-        and pocore_foundation__person__month_end.month_end_date = pocore_group__membership__month.month_end_date
-    group by pocore_group__membership__month.group_id, pocore_group__membership__month.month_end_date
+        on  pocore_foundation__person__month_end.person_id      = pocore_foundation__person__group__month_end.person_id
+        and pocore_foundation__person__month_end.month_end_date = pocore_foundation__person__group__month_end.month_end_date
+    group by pocore_foundation__person__group__month_end.group_id, pocore_foundation__person__group__month_end.month_end_date
 ),
 
 next_gift_totals as (

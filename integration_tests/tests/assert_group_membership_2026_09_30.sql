@@ -49,7 +49,7 @@ with expected as (
 
 actual as (
     select group_id, person_id
-    from {{ ref('pocore_group__membership__month') }}
+    from {{ ref('pocore_foundation__person__group__month_end') }}
     where month_end_date = cast('2026-09-30' as date)
 )
 

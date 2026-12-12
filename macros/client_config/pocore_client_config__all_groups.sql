@@ -8,7 +8,7 @@
                          group exactly (lifecycle_stage by stage id, band columns by band label).
                          See pocore_client_config__group_boxes.
   Group id naming (std_ / cust_ prefix, _vN suffix, no duplicates) is checked in
-  pocore_group__membership__month.
+  pocore_foundation__person__group__month_end.
 #}
 {% macro pocore_client_config__all_groups() %}
     {%- set out = [] -%}

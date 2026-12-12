@@ -1,7 +1,7 @@
 {{ config(enabled=pocore_client_config__module_enabled('cohort')) }}
 
 {#
-  pocore_cohort__person__first_gift_age — ONE ROW PER DONOR x AGE (months since their first gift).
+  pocore_foundation__person__donor_age — ONE ROW PER DONOR x AGE (months since their first gift).
 
     first_gift_date   the donor's first KPI-eligible, non-refund gift (foundation__gift.is_first_gift)
     cohort_year       fiscal year of the first gift
@@ -17,7 +17,7 @@
   Individuals only, KPI-eligible gifts only, gifts on or before as_of (as everywhere else).
 
   Inputs: pocore_foundation__gift (gifts and their flags), pocore_foundation__person (channel, type),
-  pocore_cohort__person__acquisition_cost (cost per new donor). The cohort roll-up is
+  pocore_foundation__person__acquisition (cost per new donor). The cohort roll-up is
   pocore_cohort__first_gift__age.
 #}
 
@@ -36,10 +36,10 @@ pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
 
-pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
+pocore_foundation__person__acquisition as (select * from {{ ref('pocore_foundation__person__acquisition') }}),
 
 -- Individuals only, with their channel and acquisition cost. The cost comes from
--- pocore_cohort__person__acquisition_cost: the client's per-person cost, or else the channel's
+-- pocore_foundation__person__acquisition: the client's per-person cost, or else the channel's
 -- spend that fiscal year / its new donors that year.
 people as (
 
@@ -47,13 +47,13 @@ people as (
         pocore_foundation__person.person_id,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
         {%- if has_cost %}
-        pocore_cohort__person__acquisition_cost.acquisition_cost            as acquisition_cost
+        pocore_foundation__person__acquisition.acquisition_cost            as acquisition_cost
         {%- else %}
         cast(null as {{ float }})                                           as acquisition_cost
         {%- endif %}
     from pocore_foundation__person
-    left join pocore_cohort__person__acquisition_cost
-        on pocore_cohort__person__acquisition_cost.person_id = pocore_foundation__person.person_id
+    left join pocore_foundation__person__acquisition
+        on pocore_foundation__person__acquisition.person_id = pocore_foundation__person.person_id
     where pocore_foundation__person.person_type = 'individual'
 
 ),

@@ -11,7 +11,7 @@ with
 
 month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
-membership as (select * from {{ ref('pocore_group__membership__month') }}),
+membership as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 group_month as (select * from {{ ref('pocore__group__month') }}),
 

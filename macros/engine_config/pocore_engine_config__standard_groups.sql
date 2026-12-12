@@ -12,7 +12,7 @@
   question is whether they gave a qualifying gift.
   boxes (v0.19.0, optional): the report checkboxes that make up the group exactly ({dimension: [values]}),
   for "Start from" in the report; a test checks the counts agree (pocore_group_boxes_match).
-  The default filter (individuals, not deceased) is added by pocore_group__membership__month.
+  The default filter (individuals, not deceased) is added by pocore_foundation__person__group__month_end.
 #}
 
 {% macro pocore_engine_config__standard_groups() %}

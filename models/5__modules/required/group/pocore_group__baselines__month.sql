@@ -8,7 +8,7 @@
   "Of the people in this group at this month-end, what share did X in the next N days?"
 
   Inputs (all FOUNDATION or this module, so every number traces back to rows an analyst can query):
-    pocore_group__membership__month       who was in each group at each month-end
+    pocore_foundation__person__group__month_end       who was in each group at each month-end
     pocore_foundation__person__month_end  what each person did in the N days after that
                                           month-end (gave_90d, retained_365d, revenue_90d ...)
 
@@ -44,7 +44,7 @@
 
 with
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
@@ -54,9 +54,9 @@ pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation
 members_with_outcomes as (
 
     select
-        pocore_group__membership__month.group_id,
+        pocore_foundation__person__group__month_end.group_id,
         {%- for c in desc_cols %}
-        pocore_group__membership__month.{{ c }},
+        pocore_foundation__person__group__month_end.{{ c }},
         {%- endfor %}
         pocore_foundation__person__month_end.person_id,
         pocore_foundation__person__month_end.month_end_date as anchor_date,
@@ -68,10 +68,10 @@ members_with_outcomes as (
         pocore_foundation__person__month_end.revenue_uncapped_{{ w }}d,
         pocore_foundation__person__month_end.is_complete_{{ w }}d{{ ',' if not loop.last }}
         {%- endfor %}
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
     inner join pocore_foundation__person__month_end
-        on  pocore_foundation__person__month_end.person_id      = pocore_group__membership__month.person_id
-        and pocore_foundation__person__month_end.month_end_date = pocore_group__membership__month.month_end_date
+        on  pocore_foundation__person__month_end.person_id      = pocore_foundation__person__group__month_end.person_id
+        and pocore_foundation__person__month_end.month_end_date = pocore_foundation__person__group__month_end.month_end_date
 
 ),
 

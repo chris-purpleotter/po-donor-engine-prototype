@@ -1,5 +1,5 @@
 {#
-  pocore_group__membership__month — who is in which group at each month-end (SPEC §5a).
+  pocore_foundation__person__group__month_end — who is in which group at each month-end (SPEC §5a).
   ONE ROW = one group x one person x one month-end. Groups may overlap: a person can be in
   several groups at the same month-end (e.g. a standard group and a custom one).
 

@@ -15,7 +15,7 @@
 
 with
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
@@ -24,15 +24,15 @@ pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation
 first_gifts as (
 
     select
-        pocore_group__membership__month.group_id,
-        pocore_group__membership__month.month_end_date,
+        pocore_foundation__person__group__month_end.group_id,
+        pocore_foundation__person__group__month_end.month_end_date,
         (extract(year from pocore_foundation__person__month_end.next_gave_date) * 12 + extract(month from pocore_foundation__person__month_end.next_gave_date))
-          - (extract(year from pocore_group__membership__month.month_end_date) * 12 + extract(month from pocore_group__membership__month.month_end_date))
+          - (extract(year from pocore_foundation__person__group__month_end.month_end_date) * 12 + extract(month from pocore_foundation__person__group__month_end.month_end_date))
                                                                                     as months_after
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
     inner join pocore_foundation__person__month_end
-        on  pocore_foundation__person__month_end.person_id      = pocore_group__membership__month.person_id
-        and pocore_foundation__person__month_end.month_end_date = pocore_group__membership__month.month_end_date
+        on  pocore_foundation__person__month_end.person_id      = pocore_foundation__person__group__month_end.person_id
+        and pocore_foundation__person__month_end.month_end_date = pocore_foundation__person__group__month_end.month_end_date
     where pocore_foundation__person__month_end.next_gave_date is not null
 
 )

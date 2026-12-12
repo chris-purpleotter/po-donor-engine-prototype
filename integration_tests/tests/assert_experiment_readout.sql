@@ -27,7 +27,7 @@ with expected as (
            null, null, null, null, null, null, null, null
 ),
 
-actual as (select * from {{ ref('pocore__experiment') }})
+actual as (select * from {{ ref('pocore_foundation__experiment') }})
 
 select coalesce(expected.experiment_id, actual.experiment_id) as experiment_id
 from expected

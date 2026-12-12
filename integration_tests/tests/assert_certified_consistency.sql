@@ -15,7 +15,7 @@ with year_check as (
             count(case when movement_status = 'New' then 1 end)       as new_donors,
             count(case when movement_status = 'Lost' then 1 end)      as lost_donors,
             sum(amount_given)                                         as revenue
-        from {{ ref('pocore__person__year') }}
+        from {{ ref('pocore_foundation__person__fiscal_year') }}
         group by fiscal_year
     ) as p on p.fiscal_year = y.fiscal_year
     where coalesce(p.total_donors, 0) != y.total_donors
@@ -37,11 +37,11 @@ gift_check as (
 
 group_check as (
     select s.group_id
-    from {{ ref('pocore__group') }} as s
+    from {{ ref('pocore_foundation__group') }} as s
     left join (
         select group_id, count(*) as n
-        from {{ ref('pocore_group__membership__month') }}
-        where month_end_date = (select max(month_end_date) from {{ ref('pocore_group__membership__month') }})
+        from {{ ref('pocore_foundation__person__group__month_end') }}
+        where month_end_date = (select max(month_end_date) from {{ ref('pocore_foundation__person__group__month_end') }})
         group by group_id
     ) as m on m.group_id = s.group_id
     where coalesce(m.n, 0) != s.people_in_group

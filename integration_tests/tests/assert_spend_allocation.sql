@@ -1,6 +1,6 @@
 {{ config(enabled=po_core.pocore_client_config__module_enabled('cohort')) }}
 
--- v0.13.0 spend -> cost per new donor (pocore_cohort__person__acquisition_cost). Zero rows = pass.
+-- v0.13.0 spend -> cost per new donor (pocore_foundation__person__acquisition). Zero rows = pass.
 -- seeds/raw_spend.csv: Web 2025 $200 + $100 (no vendor), Direct Mail 2023 $80, Face to Face 2026 $500,
 -- Event 2022 $100 (no new Event donors that year -> not allocated).
 --   D02 DM 2023: 80 / 1 = 80          D04, D06 Web 2025: 300 / 2 = 150 each
@@ -20,7 +20,7 @@ with expected as (
     select 'D10', null,  null
 ),
 
-actual as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
+actual as (select * from {{ ref('pocore_foundation__person__acquisition') }}),
 
 differs as (
     select coalesce(expected.person_id, actual.person_id) as detail, 'wrong cost' as problem

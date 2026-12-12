@@ -1,0 +1,180 @@
+version: 2
+
+# MODULE experiment: foundation tables (semantic models follow the module switch). Keys tested, relationships declared (entities) and tested.
+
+models:
+  - name: pocore_foundation__person__experiment
+    description: >
+      One row per test x person: the side they were on (test / control), and what they did in the window after assigned_date, with the same definitions as the group outcomes (DESIGN §9.6).
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns:
+              - experiment_id
+              - person_id
+    semantic_model:
+      enabled: "{{ var('experiment_assignments_model', none) is not none and (var('module__experiment', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      name: person_experiment
+    derived_semantics:
+      entities:
+        - name: person_experiment
+          type: primary
+          expr: concat(experiment_id, '|', person_id)
+    columns:
+      - name: arm
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - test
+                  - control
+        dimension:
+          type: categorical
+      - name: outcome
+        data_tests:
+          - not_null
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_foundation__person')
+                field: person_id
+      - name: experiment_id
+        entity:
+          type: foreign
+          name: experiment
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_foundation__experiment')
+                field: experiment_id
+      - name: is_complete
+        dimension:
+          type: categorical
+      - name: assigned_date
+        granularity: day
+        dimension:
+          type: time
+      - name: result_date
+        granularity: day
+        dimension:
+          type: time
+
+  - name: pocore_foundation__experiment
+    description: >
+      One row per test in module__experiment.tests: people on each side, and (once the window has passed for everyone) each side's rate, the difference with its range, whether it is real (result), and the
+      extra capped revenue. Checks: was the control share what was intended, and were the two sides alike before the test (gave in the 365 days before)? Both true = is_trustworthy. The engine reads the
+      client's split; it never draws one (DESIGN §9.6). The readout values are DIMENSIONS of the test (shown, never summed or recalculated under a filter).
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns:
+              - experiment_id
+    semantic_model:
+      enabled: "{{ var('experiment_assignments_model', none) is not none and (var('module__experiment', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      name: experiment
+    columns:
+      - name: experiment_id
+        data_tests:
+          - not_null
+        entity:
+          type: primary
+          name: experiment
+      - name: result
+        description: >
+          'lift', 'drop', 'no_difference', or 'not_finished' (the window hasn't passed for everyone).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - lift
+                  - drop
+                  - no_difference
+                  - not_finished
+        dimension:
+          type: categorical
+      - name: group_id
+        entity:
+          type: foreign
+          name: group
+      - name: experiment_label
+        dimension:
+          type: categorical
+      - name: measure
+        dimension:
+          type: categorical
+      - name: window_days
+        dimension:
+          type: categorical
+      - name: intended_control_pct
+        dimension:
+          type: categorical
+      - name: test_people
+        dimension:
+          type: categorical
+      - name: control_people
+        dimension:
+          type: categorical
+      - name: control_share
+        dimension:
+          type: categorical
+      - name: is_finished
+        dimension:
+          type: categorical
+      - name: test_rate
+        dimension:
+          type: categorical
+      - name: control_rate
+        dimension:
+          type: categorical
+      - name: rate_difference
+        dimension:
+          type: categorical
+      - name: difference_low
+        dimension:
+          type: categorical
+      - name: difference_high
+        dimension:
+          type: categorical
+      - name: test_revenue_per_person
+        dimension:
+          type: categorical
+      - name: control_revenue_per_person
+        dimension:
+          type: categorical
+      - name: extra_revenue
+        dimension:
+          type: categorical
+      - name: test_gave_before_rate
+        dimension:
+          type: categorical
+      - name: control_gave_before_rate
+        dimension:
+          type: categorical
+      - name: is_split_as_intended
+        dimension:
+          type: categorical
+      - name: is_balanced
+        dimension:
+          type: categorical
+      - name: is_trustworthy
+        dimension:
+          type: categorical
+      - name: first_assigned_date
+        granularity: day
+        dimension:
+          type: time
+      - name: last_assigned_date
+        granularity: day
+        dimension:
+          type: time
+      - name: result_date
+        granularity: day
+        dimension:
+          type: time

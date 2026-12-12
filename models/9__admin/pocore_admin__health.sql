@@ -27,7 +27,7 @@ with
 
 pocore_input__gifts as (select * from {{ ref('pocore_input__gifts') }}),
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore_input__people as (select * from {{ ref('pocore_input__people') }}),
 
@@ -102,8 +102,8 @@ last_12m as (
 -- latest_members selected nobody.
 latest_members as (
     select group_id, count(*) as n
-    from pocore_group__membership__month
-    where month_end_date = (select max(month_end_date) from pocore_group__membership__month)
+    from pocore_foundation__person__group__month_end
+    where month_end_date = (select max(month_end_date) from pocore_foundation__person__group__month_end)
     group by group_id
 ),
 

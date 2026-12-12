@@ -9,11 +9,11 @@
 with checks as (
 
     select 'summary people_in_group' as check_name,
-           (select people_in_group from {{ ref('pocore__group') }} where group_id = 'std_lapsed_v1') as actual,
+           (select people_in_group from {{ ref('pocore_foundation__group') }} where group_id = 'std_lapsed_v1') as actual,
            4 as expected
     union all
     select 'summary outcome_window_days',
-           (select outcome_window_days from {{ ref('pocore__group') }} where group_id = 'std_lapsed_v1'),
+           (select outcome_window_days from {{ ref('pocore_foundation__group') }} where group_id = 'std_lapsed_v1'),
            180
     union all
     select 'roster count',

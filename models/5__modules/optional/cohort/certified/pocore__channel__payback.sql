@@ -30,7 +30,7 @@
   completed it, so every donor in the row contributes a whole window. Earlier donors' later gifts
   still go into their own month numbers; only the cut-off is set by the last donor.
 
-  Inputs: pocore_cohort__person__acquisition_cost (who had a cost, and how much),
+  Inputs: pocore_foundation__person__acquisition (who had a cost, and how much),
   pocore_foundation__gift, pocore_foundation__person.
 #}
 
@@ -44,20 +44,20 @@ pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
 
-pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
+pocore_foundation__person__acquisition as (select * from {{ ref('pocore_foundation__person__acquisition') }}),
 
 -- Individuals with a recruitment cost above $0 (the only donors this table is about).
 paid_donors as (
 
     select
-        pocore_cohort__person__acquisition_cost.person_id,
-        pocore_cohort__person__acquisition_cost.acquisition_channel,
-        pocore_cohort__person__acquisition_cost.acquisition_cost
-    from pocore_cohort__person__acquisition_cost
+        pocore_foundation__person__acquisition.person_id,
+        pocore_foundation__person__acquisition.acquisition_channel,
+        pocore_foundation__person__acquisition.acquisition_cost
+    from pocore_foundation__person__acquisition
     inner join pocore_foundation__person
-        on pocore_foundation__person.person_id = pocore_cohort__person__acquisition_cost.person_id
+        on pocore_foundation__person.person_id = pocore_foundation__person__acquisition.person_id
     where pocore_foundation__person.person_type = 'individual'
-      and pocore_cohort__person__acquisition_cost.acquisition_cost > 0
+      and pocore_foundation__person__acquisition.acquisition_cost > 0
 
 ),
 

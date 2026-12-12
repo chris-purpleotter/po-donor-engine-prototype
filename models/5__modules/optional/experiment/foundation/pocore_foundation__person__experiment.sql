@@ -1,7 +1,7 @@
 {{ config(enabled=pocore_client_config__module_enabled('experiment')) }}
 
 {#
-  pocore_experiment__person — ONE ROW PER TEST x PERSON (v0.18.0): each person on a test list, which
+  pocore_foundation__person__experiment — ONE ROW PER TEST x PERSON (v0.18.0): each person on a test list, which
   side they were on, and what they did after the list was drawn. Tests come from config
   (module__experiment.tests); who was on which side comes from the client (pocore_input__experiment_assignment).
   Assignments for a test id that isn't configured are left out.

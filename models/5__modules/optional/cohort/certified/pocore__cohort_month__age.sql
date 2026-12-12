@@ -20,12 +20,12 @@
                       year of data. Earlier cohorts can hold long-time donors whose real start
                       predates the data (the first months of data are the worst).
 
-  Same person x month rows as the yearly table (pocore_cohort__person__sustainer_age), so for any
+  Same person x month rows as the yearly table (pocore_foundation__person__sustainer_month), so for any
   fiscal year and age the monthly cohorts add up to the yearly one. "Giving" means a payment that
   calendar month: there is no schedule data, so quarterly or annual monthly-donors look like gaps.
   Whole cohorts only: monthly cohorts split by channel are too small to read.
 
-  Inputs: pocore_cohort__person__sustainer_age (the person x month rows) and
+  Inputs: pocore_foundation__person__sustainer_month (the person x month rows) and
   pocore_cohort__first_gift__age (only for the data start year behind has_full_history).
 #}
 
@@ -33,7 +33,7 @@
 
 with
 
-pocore_cohort__person__sustainer_age as (select * from {{ ref('pocore_cohort__person__sustainer_age') }}),
+pocore_foundation__person__sustainer_month as (select * from {{ ref('pocore_foundation__person__sustainer_month') }}),
 
 pocore_cohort__first_gift__age as (select * from {{ ref('pocore_cohort__first_gift__age') }}),
 
@@ -49,7 +49,7 @@ data_start as (
 starters as (
 
     select start_month as cohort_month, min(start_year) as cohort_year, count(*) as people_started
-    from pocore_cohort__person__sustainer_age
+    from pocore_foundation__person__sustainer_month
     where month_number = 1
     group by start_month
 
@@ -65,7 +65,7 @@ months as (
         count(*)                                                          as people_observed,
         count(case when gave then 1 end)                                  as people_giving,
         coalesce(sum(amount), 0)                                          as revenue
-    from pocore_cohort__person__sustainer_age
+    from pocore_foundation__person__sustainer_month
     where is_observed
     group by start_month, month_number
 

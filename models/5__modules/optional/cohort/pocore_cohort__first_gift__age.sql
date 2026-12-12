@@ -20,11 +20,11 @@
 
   Cost columns (paid_*, cost_per_new_person, paid_value_to_date, return_per_dollar): filled when the
   client gives a per-person acquisition_cost or a spend_model, otherwise typed nulls. The per-person
-  cost comes from pocore_cohort__person__acquisition_cost. "Paid" donors are those with
+  cost comes from pocore_foundation__person__acquisition. "Paid" donors are those with
   acquisition_cost > 0; cost_per_new_person is their total cost / their number, and
   return_per_dollar = paid_value_to_date / cost_per_new_person.
 
-  Input: pocore_cohort__person__first_gift_age (one row per donor x age).
+  Input: pocore_foundation__person__donor_age (one row per donor x age).
 #}
 
 {%- set cap_percentile = 95 -%}
@@ -33,7 +33,7 @@
 
 with
 
-pocore_cohort__person__first_gift_age as (select * from {{ ref('pocore_cohort__person__first_gift_age') }}),
+pocore_foundation__person__donor_age as (select * from {{ ref('pocore_foundation__person__donor_age') }}),
 
 -- Each donor x age row appears twice: once in the whole cohort (breakdown_by = 'all') and once
 -- under its acquisition channel.
@@ -41,11 +41,11 @@ person_ages_by_breakdown as (
 
     select cohort_year, 'all' as breakdown_by, 'all' as breakdown_value,
            person_id, age_months, given_to_date, gave_again, is_observed, acquisition_cost
-    from pocore_cohort__person__first_gift_age
+    from pocore_foundation__person__donor_age
     union all
     select cohort_year, 'acquisition_channel' as breakdown_by, acquisition_channel as breakdown_value,
            person_id, age_months, given_to_date, gave_again, is_observed, acquisition_cost
-    from pocore_cohort__person__first_gift_age
+    from pocore_foundation__person__donor_age
 
 ),
 
@@ -59,7 +59,7 @@ observed_values_ranked as (
         given_to_date,
         row_number() over (partition by cohort_year, age_months order by given_to_date) as value_rank,
         count(*) over (partition by cohort_year, age_months)                            as donors_above_zero
-    from pocore_cohort__person__first_gift_age
+    from pocore_foundation__person__donor_age
     where is_observed and given_to_date > 0
 
 ),

@@ -1,0 +1,148 @@
+version: 2
+
+# MODULE cohort: foundation tables (semantic models follow the module switch). Keys tested, relationships declared (entities) and tested.
+
+models:
+  - name: pocore_foundation__person__sustainer_month
+    description: >
+      One row per sustainer x month since their first recurring payment (month 1), for months that have started by as_of: gave (a real recurring payment that month), amount (net recurring revenue), is_observed
+      (the month is over). Donor-level: restarts keep the original start.
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns:
+              - person_id
+              - month_number
+    semantic_model:
+      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      name: person_sustainer_month
+    agg_time_dimension: start_month
+    derived_semantics:
+      entities:
+        - name: person_sustainer_month
+          type: primary
+          expr: concat(person_id, '|', cast(month_number as string))
+    columns:
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_foundation__person')
+                field: person_id
+      - name: start_month
+        description: The month the monthly gift started (the cohort).
+        granularity: day
+        dimension:
+          type: time
+      - name: month_number
+        description: 'Months since the start: 1 is the start month.'
+        data_tests:
+          - not_null
+        dimension:
+          type: categorical
+      - name: is_observed
+        data_tests:
+          - not_null
+        dimension:
+          type: categorical
+      - name: start_year
+        dimension:
+          type: categorical
+      - name: gave
+        dimension:
+          type: categorical
+      - name: month_start
+        granularity: day
+        dimension:
+          type: time
+    metrics:
+      - name: sustainers_started
+        label: Monthly donors started
+        description: >
+          Cohort size: people whose first recurring payment was in the start month (their month 1 row).
+        type: simple
+        agg: sum
+        expr: case when month_number = 1 then 1 else 0 end
+      - name: sustainer_months_observed
+        label: Monthly donors observed
+        description: Starters whose month N is over. Group by month_number.
+        type: simple
+        agg: sum
+        expr: case when is_observed then 1 else 0 end
+      - name: sustainer_months_giving
+        label: Monthly donors still giving
+        description: Of those observed, made a recurring payment that calendar month.
+        type: simple
+        agg: sum
+        expr: case when is_observed and gave then 1 else 0 end
+      - name: sustainer_month_revenue
+        label: Monthly donor revenue
+        type: simple
+        agg: sum
+        expr: case when is_observed then amount else 0 end
+      - name: sustainer_survival_rate
+        label: Still giving (monthly donors)
+        description: >
+          Of the monthly donors observed in month N after their start, the share who made a payment that month.
+        type: ratio
+        numerator: sustainer_months_giving
+        denominator: sustainer_months_observed
+
+  - name: pocore_foundation__person__donor_age
+    description: >
+      One row per donor x age (module__cohort.value_horizons_months, months since the first gift): given_to_date (net eligible giving in [first gift date, first gift date + age), uncapped), gave_again (another
+      qualifying gift in that window), is_observed (the whole window has happened). Every donor has a row for every age.
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns:
+              - person_id
+              - age_months
+    semantic_model:
+      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      name: person_donor_age
+    derived_semantics:
+      entities:
+        - name: person_donor_age
+          type: primary
+          expr: concat(person_id, '|', cast(age_months as string))
+    columns:
+      - name: given_to_date
+        data_tests:
+          - not_null
+      - name: is_observed
+        data_tests:
+          - not_null
+        dimension:
+          type: categorical
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_foundation__person')
+                field: person_id
+      - name: cohort_year
+        dimension:
+          type: categorical
+      - name: age_months
+        dimension:
+          type: categorical
+      - name: gave_again
+        dimension:
+          type: categorical
+      - name: first_gift_date
+        granularity: day
+        dimension:
+          type: time
+      - name: window_end
+        granularity: day
+        dimension:
+          type: time

@@ -3,7 +3,7 @@
   month-ends a person spent in a group, from the month they joined to the month they left.
   Someone who leaves and comes back has a second term (term_number 2).
 
-  Built from pocore_group__membership__month: a term is a run of CONSECUTIVE month-ends in it.
+  Built from pocore_foundation__person__group__month_end: a term is a run of CONSECUTIVE month-ends in it.
   Membership is checked at month-ends, so dates are month-ends, not days: a prospect who gave
   on Aug 12 "left" at Aug 31.
 
@@ -20,7 +20,7 @@
 
 with
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
@@ -46,7 +46,7 @@ numbered as (
         month_end_date,
         extract(year from month_end_date) * 12 + extract(month from month_end_date)
           - row_number() over (partition by group_id, person_id order by month_end_date)  as term_key
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
 
 ),
 
@@ -69,7 +69,7 @@ terms as (
 latest as (
 
     select max(month_end_date) as latest_month_end_date
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
 
 )
 

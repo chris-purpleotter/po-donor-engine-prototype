@@ -1,7 +1,7 @@
 {{ config(enabled=pocore_client_config__module_enabled('cohort')) }}
 
 {#
-  pocore_cohort__person__sustainer_age — ONE ROW PER SUSTAINER x MONTH SINCE THEY STARTED.
+  pocore_foundation__person__sustainer_month — ONE ROW PER SUSTAINER x MONTH SINCE THEY STARTED.
 
     start_month    calendar month of the donor's first recurring payment (= month 1)
     month_number   1, 2, 3 ... up to the longest of module__cohort.survival_months and

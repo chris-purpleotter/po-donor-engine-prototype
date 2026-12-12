@@ -18,11 +18,11 @@
 
   Cost columns (paid_*, cost_per_new_sustainer, paid_ltv_to_date): filled when the client gives a
   per-person acquisition_cost or a spend_model, otherwise typed nulls. The per-person cost comes
-  from pocore_cohort__person__acquisition_cost. "Paid" starters are those with acquisition_cost > 0;
+  from pocore_foundation__person__acquisition. "Paid" starters are those with acquisition_cost > 0;
   cost_per_new_sustainer is their total cost / their number. (Return per $1 is worked out in
   macros/sql/pocore_sql__cohort_age.sql.)
 
-  Input: pocore_cohort__person__sustainer_age (one row per sustainer x month since they started).
+  Input: pocore_foundation__person__sustainer_month (one row per sustainer x month since they started).
 #}
 
 {%- set max_months = (pocore_client_config__module('cohort').survival_months + pocore_client_config__module('cohort').ltv_horizons_months) | max -%}
@@ -33,12 +33,12 @@ with
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
 
-pocore_cohort__person__sustainer_age as (select * from {{ ref('pocore_cohort__person__sustainer_age') }}),
+pocore_foundation__person__sustainer_month as (select * from {{ ref('pocore_foundation__person__sustainer_month') }}),
 
-pocore_cohort__person__acquisition_cost as (select * from {{ ref('pocore_cohort__person__acquisition_cost') }}),
+pocore_foundation__person__acquisition as (select * from {{ ref('pocore_foundation__person__acquisition') }}),
 
 -- Every person's channel and acquisition cost. The cost comes from
--- pocore_cohort__person__acquisition_cost: the client's per-person cost, or else the channel's
+-- pocore_foundation__person__acquisition: the client's per-person cost, or else the channel's
 -- spend that fiscal year / its new donors that year. (Individuals only: the inner join below
 -- keeps only sustainers, who are individuals already.)
 people as (
@@ -47,13 +47,13 @@ people as (
         pocore_foundation__person.person_id,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
         {%- if has_cost %}
-        pocore_cohort__person__acquisition_cost.acquisition_cost            as acquisition_cost
+        pocore_foundation__person__acquisition.acquisition_cost            as acquisition_cost
         {%- else %}
         cast(null as {{ float }})                                           as acquisition_cost
         {%- endif %}
     from pocore_foundation__person
-    left join pocore_cohort__person__acquisition_cost
-        on pocore_cohort__person__acquisition_cost.person_id = pocore_foundation__person.person_id
+    left join pocore_foundation__person__acquisition
+        on pocore_foundation__person__acquisition.person_id = pocore_foundation__person.person_id
 
 ),
 
@@ -61,11 +61,11 @@ people as (
 -- person model's own limit.)
 sustainer_months_with_cost as (
 
-    select pocore_cohort__person__sustainer_age.*, people.acquisition_channel, people.acquisition_cost
-    from pocore_cohort__person__sustainer_age
+    select pocore_foundation__person__sustainer_month.*, people.acquisition_channel, people.acquisition_cost
+    from pocore_foundation__person__sustainer_month
     inner join people
-        on people.person_id = pocore_cohort__person__sustainer_age.person_id
-    where pocore_cohort__person__sustainer_age.month_number <= {{ max_months }}
+        on people.person_id = pocore_foundation__person__sustainer_month.person_id
+    where pocore_foundation__person__sustainer_month.month_number <= {{ max_months }}
 
 ),
 

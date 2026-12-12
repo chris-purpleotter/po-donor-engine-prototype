@@ -3,32 +3,6 @@ version: 2
 # MODULE group: people in a situation at each month-end (groups), and how they did.
 
 models:
-  - name: pocore_group__membership__month
-    description: >
-      Who is in which group at each month-end. One row per group_id x person_id x
-      month_end_date. A group is a named, versioned filter on the person's attributes and
-      looking-back state (foundation person + month_end, outcomes deliberately not visible), plus
-      the default filter (individuals, not deceased). Groups may overlap.
-    data_tests:
-      - pocore_unique_combination:
-          arguments: {columns: ['person_id', 'group_id', 'month_end_date']}
-    columns:
-      - name: group_id
-        description: "std_* (engine-defined, identical for every client) or cust_* (client-defined), ending in _vN."
-        data_tests: [not_null]
-      - name: group_label
-        description: "Human-readable name, shown in Lightdash."
-      - name: group_source
-        description: "'standard' (std_* groups) or 'custom' (cust_* groups)."
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ['standard', 'custom', 'set']
-      - name: person_id
-        data_tests: [not_null]
-      - name: month_end_date
-        data_tests: [not_null]
-
   - name: pocore_group__baselines__month
     description: >
       One row per group x KPI x window x anchor date: group size (n) and the rate (gave,

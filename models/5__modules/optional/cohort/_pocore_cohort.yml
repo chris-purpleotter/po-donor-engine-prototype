@@ -3,81 +3,6 @@ version: 2
 # MODULE cohort: people who started together, and how they aged.
 
 models:
-  - name: pocore_cohort__person__sustainer_age
-    description: >
-      One row per sustainer x month since their first recurring payment (month 1), for months that
-      have started by as_of: gave (a real recurring payment that month), amount (net recurring
-      revenue), is_observed (the month is over). Donor-level: restarts keep the original start.
-    data_tests:
-      - pocore_unique_combination:
-          arguments:
-            columns: ['person_id', 'month_number']
-    semantic_model:
-      enabled: true
-      name: sustainer_month
-    agg_time_dimension: start_month
-    derived_semantics:
-      entities:
-        - name: sustainer_month
-          type: primary
-          expr: "concat(person_id, '|', cast(month_number as string))"
-    metrics:
-      - name: sustainers_started
-        label: Monthly donors started
-        description: "Cohort size: people whose first recurring payment was in the start month (their month 1 row)."
-        type: simple
-        agg: sum
-        expr: "case when month_number = 1 then 1 else 0 end"
-      - name: sustainer_months_observed
-        label: Monthly donors observed
-        description: "Starters whose month N is over. Group by month_number."
-        type: simple
-        agg: sum
-        expr: "case when is_observed then 1 else 0 end"
-      - name: sustainer_months_giving
-        label: Monthly donors still giving
-        description: "Of those observed, made a recurring payment that calendar month."
-        type: simple
-        agg: sum
-        expr: "case when is_observed and gave then 1 else 0 end"
-      - name: sustainer_month_revenue
-        label: Monthly donor revenue
-        type: simple
-        agg: sum
-        expr: "case when is_observed then amount else 0 end"
-    columns:
-      - name: person_id
-        entity:
-          type: foreign
-          name: person
-      - name: start_month
-        description: "The month the monthly gift started (the cohort)."
-        granularity: month
-        dimension: {type: time}
-      - name: month_number
-        description: "Months since the start: 1 is the start month."
-        data_tests: [not_null]
-        dimension: {type: categorical}
-      - name: is_observed
-        data_tests: [not_null]
-        dimension: {type: categorical}
-
-  - name: pocore_cohort__person__first_gift_age
-    description: >
-      One row per donor x age (module__cohort.value_horizons_months, months since the first gift):
-      given_to_date (net eligible giving in [first gift date, first gift date + age), uncapped),
-      gave_again (another qualifying gift in that window), is_observed (the whole window has
-      happened). Every donor has a row for every age.
-    data_tests:
-      - pocore_unique_combination:
-          arguments:
-            columns: ['person_id', 'age_months']
-    columns:
-      - name: given_to_date
-        data_tests: [not_null]
-      - name: is_observed
-        data_tests: [not_null]
-
   - name: pocore_cohort__first_gift__age
     description: >
       One row per first-gift cohort x breakdown x age. Internal: whole-cohort rows (breakdown_by =
@@ -88,13 +13,3 @@ models:
           arguments:
             columns: ['cohort_year', 'breakdown_by', 'breakdown_value', 'age_months']
 
-  - name: pocore_cohort__person__acquisition_cost
-    description: >
-      One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost
-      number in the cohort tables. allocated_cost = the channel's spend in the donor's acquisition
-      fiscal year / the channel's new donors that year (spend_model). acquisition_cost = the client's
-      own per-person cost (attr_acquisition_cost) when given, else allocated_cost. Used by every
-      cohort, first-gift and monthly (v0.16.0 removed the separate monthly-donor cost).
-    data_tests:
-      - pocore_unique_combination:
-          arguments: {columns: ['person_id']}

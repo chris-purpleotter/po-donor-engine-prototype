@@ -19,9 +19,9 @@ where abs(value_per_point - people_in_group * 0.01 * revenue_per_extra_donor) > 
 
 union all
 select 'stale month_end_date' as model, group_id
-from {{ ref('pocore__group') }}
+from {{ ref('pocore_foundation__group') }}
 where month_end_date != cast('2026-09-30' as date)
 union all
 select 'std_new_v1 should be 0 now', group_id
-from {{ ref('pocore__group') }}
+from {{ ref('pocore_foundation__group') }}
 where group_id = 'std_new_v1' and people_in_group != 0

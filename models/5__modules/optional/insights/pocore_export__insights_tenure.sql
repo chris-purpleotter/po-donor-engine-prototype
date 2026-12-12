@@ -44,7 +44,7 @@
 
 with
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore__person__group__term as (select * from {{ ref('pocore__person__group__term') }}),
 
@@ -53,19 +53,19 @@ pocore__person__group__term as (select * from {{ ref('pocore__person__group__ter
 members as (
 
     select
-        pocore_group__membership__month.group_id,
-        pocore_group__membership__month.month_end_date,
+        pocore_foundation__person__group__month_end.group_id,
+        pocore_foundation__person__group__month_end.month_end_date,
         pocore__person__group__term.is_joined_before_data,
-        (extract(year from pocore_group__membership__month.month_end_date) * 12 + extract(month from pocore_group__membership__month.month_end_date))
+        (extract(year from pocore_foundation__person__group__month_end.month_end_date) * 12 + extract(month from pocore_foundation__person__group__month_end.month_end_date))
           - (extract(year from pocore__person__group__term.joined_month_end) * 12 + extract(month from pocore__person__group__term.joined_month_end))
                                                                                     as months_in_group
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
     inner join pocore__person__group__term
-        on  pocore__person__group__term.person_id = pocore_group__membership__month.person_id
-        and pocore__person__group__term.group_id  = pocore_group__membership__month.group_id
-        and pocore_group__membership__month.month_end_date >= pocore__person__group__term.joined_month_end
+        on  pocore__person__group__term.person_id = pocore_foundation__person__group__month_end.person_id
+        and pocore__person__group__term.group_id  = pocore_foundation__person__group__month_end.group_id
+        and pocore_foundation__person__group__month_end.month_end_date >= pocore__person__group__term.joined_month_end
         and (pocore__person__group__term.left_month_end is null
-             or pocore_group__membership__month.month_end_date < pocore__person__group__term.left_month_end)
+             or pocore_foundation__person__group__month_end.month_end_date < pocore__person__group__term.left_month_end)
 
 ),
 

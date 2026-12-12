@@ -42,21 +42,28 @@ An analyst can check at two levels:
 
 | table | grain | module |
 |---|---|---|
-| `pocore_foundation__person` (+ acquisition cost columns) | person | core |
+| `pocore_foundation__person` | person | core |
+| `pocore_foundation__person__acquisition` (cost per new donor; its own table: needs gifts and spend, new donors only) | person | core |
 | `pocore_foundation__gift` | gift | core |
 | `pocore_foundation__date` (time spine; fiscal periods, `is_complete_month`) | day | core |
 | `pocore_foundation__person__month_end` | person x month-end | core |
 | `pocore_foundation__spend` | month x channel x vendor | spend input |
 | `pocore_foundation__person__fiscal_year` | person x fiscal year | movement |
 | `pocore_foundation__person__sustainer_month` | sustainer x month since start | cohort |
-| `pocore_foundation__person__donor_month` | donor x month since first gift | cohort |
+| `pocore_foundation__person__donor_age` | donor x age checkpoint (3, 6, 12 ... months after the first gift) | cohort |
 | `pocore_foundation__person__group__month_end` | person x group x month-end | group |
 | `pocore_foundation__group` | group (size, baseline, what a test could detect, is testable) | group |
 | `pocore_foundation__group__test_option` | group x outcome window x holdout % | group |
 | `pocore_foundation__person__experiment` | person x test | experiment |
 | `pocore_foundation__experiment` | test (the readout) | experiment |
 
-Every table gets a semantic model. **What can't be added up, the design can't add up:**
+Every table gets a semantic model; an optional module's semantic models, metrics and saved queries switch off with it.
+Built 2026-12-11 (step 1b): the old public names (`pocore__group`, `pocore__group__test_option`, `pocore__experiment`,
+`pocore__person__year`) are views over the new tables until step 4. Columns copied from the person table stay in
+the per-person tables until step 4 deletes the summary tables that read them; they aren't declared in the semantic
+layer (MetricFlow reaches them as `person__...`). Metrics on the new tables come with their saved queries in step 2.
+
+**What can't be added up, the design can't add up:**
 - A value worked out per group or test (is testable, the readout) is a **dimension** of that entity, never a
   metric: it can be shown or grouped by, not summed, and it doesn't recalculate under a filter.
 - Joins only go many-to-one (MetricFlow refuses fan-out): a person row can carry its group's attributes, a group's

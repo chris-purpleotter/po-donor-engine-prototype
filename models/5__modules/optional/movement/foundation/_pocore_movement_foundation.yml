@@ -1,0 +1,138 @@
+version: 2
+
+# MODULE movement: foundation tables (semantic models follow the module switch). Keys tested, relationships declared (entities) and tested.
+
+models:
+  - name: pocore_foundation__person__fiscal_year
+    description: >
+      The donor journey: one row per person x fiscal year (individuals; from the year they first appear to now). That year's giving (gave, gifts, amount_given), movement_status (New / Second year / Continuing
+      / Reactivated / Reactivated - second year / Lost / Not giving / Never given), and the stage at the year's last month-end and 1, 2, 3 years before. For a Sankey, filter ONE fiscal_year and count people
+      by stage_1y_ago -> stage.
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns:
+              - person_id
+              - fiscal_year
+    semantic_model:
+      enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # follows the module switch
+      name: person_fiscal_year
+    agg_time_dimension: stage_date
+    derived_semantics:
+      entities:
+        - name: person_fiscal_year
+          type: primary
+          expr: concat(person_id, '|', cast(fiscal_year as string))
+    columns:
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_foundation__person')
+                field: person_id
+      - name: fiscal_year
+        description: Fiscal year, named by the calendar year it ends in.
+        dimension:
+          type: categorical
+      - name: cohort_year
+        dimension:
+          type: categorical
+      - name: stage
+        dimension:
+          type: categorical
+      - name: is_partial_year
+        dimension:
+          type: categorical
+      - name: movement_status
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - New
+                  - Second year
+                  - Continuing
+                  - Reactivated
+                  - Reactivated - second year
+                  - Lost
+                  - Not giving
+                  - Never given
+      - name: stage_date
+        description: >
+          The month-end the stage describes: the fiscal year's last month-end (the latest month-end for the current year).
+        granularity: day
+        dimension:
+          type: time
+      - name: stage_1y_ago
+        description: >
+          Lifecycle stage 12 months before stage_date. Null before the snapshot history starts or before the person existed.
+        dimension:
+          type: categorical
+      - name: gave
+        dimension:
+          type: categorical
+      - name: stage_2y_ago
+        dimension:
+          type: categorical
+      - name: stage_3y_ago
+        dimension:
+          type: categorical
+    metrics:
+      - name: year_donors
+        label: Donors (fiscal year)
+        description: >
+          People who gave in the fiscal year (at least one eligible, non-refund gift). Matches pocore__year.total_donors.
+        type: simple
+        agg: sum
+        expr: case when gave then 1 else 0 end
+      - name: year_revenue
+        label: Revenue (fiscal year)
+        description: >
+          Net KPI-eligible giving in the fiscal year (refunds count only in years the person also gave). Matches pocore__year.revenue.
+        type: simple
+        agg: sum
+        expr: amount_given
+      - name: year_new_donors
+        label: New donors (fiscal year)
+        description: >
+          First gift ever, or the first in 5+ years. Matches pocore__year.new_donors.
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'New' then 1 else 0 end
+      - name: year_reactivated_donors
+        label: Reactivated donors
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'Reactivated' then 1 else 0 end
+      - name: year_retained_donors
+        label: Retained donors
+        description: >
+          Gave last year and this year (Second year, Continuing, Reactivated - second year).
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year') then 1 else 0 end
+      - name: year_last_year_donors
+        label: Last year's donors
+        description: 'Gave last year: the retained donors plus the Lost.'
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year', 'Lost') then 1 else 0 end
+      - name: overall_retention
+        label: Overall retention
+        description: >
+          Of last year's donors, the share who gave again this year. Finished years only: the year in progress is filtered out. Matches pocore__year.overall_retention.
+        type: ratio
+        numerator:
+          name: year_retained_donors
+          filter: "{{ Dimension('person_fiscal_year__is_partial_year') }} = false"
+        denominator:
+          name: year_last_year_donors
+          filter: "{{ Dimension('person_fiscal_year__is_partial_year') }} = false"

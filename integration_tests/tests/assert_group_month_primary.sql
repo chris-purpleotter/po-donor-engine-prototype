@@ -7,7 +7,7 @@ with m as (
 ),
 
 s as (
-    select group_id, primary_kpi, outcome_window_days from {{ ref('pocore__group') }}
+    select group_id, primary_kpi, outcome_window_days from {{ ref('pocore_foundation__group') }}
 ),
 
 -- same measure and window as the group summary (every group in pocore__group)

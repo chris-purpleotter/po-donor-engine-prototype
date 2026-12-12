@@ -43,22 +43,34 @@ models:
       required:                       # always built: insights and admin depend on it (no switch)
         group:
           +tags: ['pocore_group']       # groups: who was in a situation at each month-end, and how they did
+          foundation:
+            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
+            +tags: ['pocore_foundation']
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']
       optional:                       # each has `enabled` in its module__<name> block
         movement:
           +tags: ['pocore_movement']    # yearly donor status
+          foundation:
+            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
+            +tags: ['pocore_foundation']
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']
         cohort:
           +tags: ['pocore_cohort']      # people who started together, and how they aged
+          foundation:
+            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
+            +tags: ['pocore_foundation']
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']
         experiment:
           +tags: ['pocore_experiment']  # test results: test vs control (the client's own split)
+          foundation:
+            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
+            +tags: ['pocore_foundation']
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']

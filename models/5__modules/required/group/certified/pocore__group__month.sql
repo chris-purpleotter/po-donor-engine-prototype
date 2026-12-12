@@ -30,7 +30,7 @@
   Inputs (all from this module or the foundation):
     pocore_group__baselines__month        the test-window rates and revenue means (long: one row
                                           per KPI x window), pivoted to columns in `outcomes`
-    pocore_group__membership__month   +   the long-run (730d / 1095d) outcomes, summed per group
+    pocore_foundation__person__group__month_end   +   the long-run (730d / 1095d) outcomes, summed per group
     pocore_foundation__person__month_end  in `long_run` (not in the baselines: not test windows)
     pocore_group__flows__month            people_entering / people_leaving
     pocore_sql__primary_choices()         each group's primary KPI and window (shared with pocore__group)
@@ -45,7 +45,7 @@
 
 with
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
 
@@ -91,18 +91,18 @@ outcomes as (
 long_run as (
 
     select
-        pocore_group__membership__month.group_id,
-        pocore_group__membership__month.month_end_date                                            as snapshot_date
+        pocore_foundation__person__group__month_end.group_id,
+        pocore_foundation__person__group__month_end.month_end_date                                            as snapshot_date
         {%- for w in long_windows %},
         sum(pocore_foundation__person__month_end.gave_{{ w }}d)                                    as gave_count_{{ w }}d,
         sum(pocore_foundation__person__month_end.revenue_uncapped_{{ w }}d)                        as revenue_uncapped_{{ w }}d,
         max(case when pocore_foundation__person__month_end.is_complete_{{ w }}d then 1 else 0 end) = 1 as is_complete_{{ w }}d
         {%- endfor %}
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
     inner join pocore_foundation__person__month_end
-        on  pocore_foundation__person__month_end.person_id      = pocore_group__membership__month.person_id
-        and pocore_foundation__person__month_end.month_end_date = pocore_group__membership__month.month_end_date
-    group by pocore_group__membership__month.group_id, pocore_group__membership__month.month_end_date
+        on  pocore_foundation__person__month_end.person_id      = pocore_foundation__person__group__month_end.person_id
+        and pocore_foundation__person__month_end.month_end_date = pocore_foundation__person__group__month_end.month_end_date
+    group by pocore_foundation__person__group__month_end.group_id, pocore_foundation__person__group__month_end.month_end_date
 
 ),
 

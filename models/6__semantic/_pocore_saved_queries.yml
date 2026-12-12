@@ -32,32 +32,38 @@ saved_queries:
         - "Dimension('person__acquisition_channel_band')"
 
   - name: donor_file_by_year
+    config:
+      enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # movement module only
     label: Donor file by fiscal year
     description: "The Scoreboard: donors, revenue, new, reactivated and retained donors, last year's donors and overall retention (finished years only), per fiscal year."
     query_params:
       metrics: [year_donors, year_revenue, year_new_donors, year_reactivated_donors, year_retained_donors, year_last_year_donors, overall_retention]
       group_by:
-        - "Dimension('person_year__fiscal_year')"
+        - "Dimension('person_fiscal_year__fiscal_year')"
 
   - name: donor_file_by_year_and_channel
+    config:
+      enabled: "{{ (var('module__movement', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # movement module only
     label: Donor file by fiscal year and recruitment channel
     description: "donor_file_by_year split by acquisition_channel_band (one channel per person, so rows add up to the year)."
     query_params:
       metrics: [year_donors, year_revenue, year_new_donors, year_reactivated_donors, year_retained_donors, year_last_year_donors, overall_retention]
       group_by:
-        - "Dimension('person_year__fiscal_year')"
+        - "Dimension('person_fiscal_year__fiscal_year')"
         - "Dimension('person__acquisition_channel_band')"
 
   - name: monthly_donor_retention
+    config:
+      enabled: "{{ (var('module__cohort', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # cohort module only
     label: Monthly donors, still giving by month since start
     description: "The wedge: monthly-donor cohorts by start month and month number (1 = the start month); observed, still giving, revenue and survival rate. Finished months only."
     query_params:
       metrics: [sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate]
       group_by:
-        - "TimeDimension('sustainer_month__start_month', 'month')"
-        - "Dimension('sustainer_month__month_number')"
+        - "TimeDimension('person_sustainer_month__start_month', 'month')"
+        - "Dimension('person_sustainer_month__month_number')"
       where:
-        - "{{ Dimension('sustainer_month__is_observed') }} = true"
+        - "{{ Dimension('person_sustainer_month__is_observed') }} = true"
 
   - name: lifecycle_by_month_end
     label: People by lifecycle stage at each month-end

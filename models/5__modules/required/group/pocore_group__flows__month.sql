@@ -16,12 +16,12 @@
 
 with
 
-pocore_group__membership__month as (select * from {{ ref('pocore_group__membership__month') }}),
+pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
 
 membership as (
 
     select group_id, person_id, month_end_date as snapshot_date
-    from pocore_group__membership__month
+    from pocore_foundation__person__group__month_end
 
 ),
 
