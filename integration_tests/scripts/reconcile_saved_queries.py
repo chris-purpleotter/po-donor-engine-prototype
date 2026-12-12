@@ -171,7 +171,80 @@ CHECKS = [
         keys={"channel_year__acquisition_channel": "acquisition_channel", "channel_year__recruiting_year": "recruiting_year"},
         columns={"channel_year__new_donors": "new_donors", "channel_year__cost_per_new_donor": "cost_per_new_donor", "channel_year__raised_per_donor_3m": "raised_per_donor_3m", "channel_year__raised_per_donor_6m": "raised_per_donor_6m", "channel_year__raised_per_donor_12m": "raised_per_donor_12m", "channel_year__raised_per_donor_24m": "raised_per_donor_24m", "channel_year__payback_months": "payback_months", "channel_year__months_finished": "months_finished"},
     ),
+    # The "Try a different group" cube: no saved query (its dimensions are the client's insights.dimensions, so the
+    # report asks MetricFlow directly). Compared as totals per period; the periods are worked out here, as the
+    # report will in step 3.
+    dict(
+        name="insights cube (MetricFlow query, totals per period)",
+        query="cube",
+        table_sql="""select period, sum(people) as people, sum(gave) as gave,
+                            sum(revenue_givers) as revenue_givers, sum(revenue_nongivers) as revenue_nongivers
+                     from {pocore_export__insights_cube} group by period""",
+        keys={"period": "period"},
+        columns={"people": "people", "gave": "gave", "revenue_givers": "revenue_givers",
+                 "revenue_nongivers": "revenue_nongivers"},
+    ),
+    # The group trend: the report uses pocore__group__month only for which month-ends have a finished window
+    # (is_primary_complete). That depends on the month-end and the group's window, not the group: is_complete_<N>d.
+    dict(
+        name="finished month-ends per window (MetricFlow query)",
+        query="finished_month_ends",
+        table_sql="""select distinct primary_window_days as window_days, month_end_date, is_primary_complete
+                     from {pocore__group__month}""",
+        keys={"window_days": "window_days", "month_end_date": "month_end_date"},
+        columns={"is_complete": "is_primary_complete"},
+        extra_ok=True,   # MetricFlow has every month-end; the table only those with group members
+    ),
 ]
+
+
+def finished_month_ends(fetch, engine, MetricFlowQueryRequest):
+    """(window_days, month_end_date, is_complete) for every month-end and window, from MetricFlow."""
+    out = []
+    for window in (30, 90, 180, 365):
+        request = MetricFlowQueryRequest.create(
+            metric_names=["snapshot_people"],
+            group_by_names=["person_month__month_end_date__day", f"person_month__is_complete_{window}d"])
+        for row in fetch(engine.explain(request).sql_statement.sql):
+            out.append({"window_days": window, "month_end_date": row["person_month__month_end_date__day"],
+                        "is_complete": row[f"person_month__is_complete_{window}d"]})
+    return out
+
+
+def cube_query(window_days):
+    """The month-end metrics behind the cube, by month-end, gave and window finished (population as the cube)."""
+    return dict(
+        metric_names=["snapshot_people", f"snapshot_revenue_{window_days}d"],
+        group_by_names=["person_month__month_end_date__day", f"person_month__gave_{window_days}d",
+                        f"person_month__is_complete_{window_days}d"],
+        where_constraints=["{{ Dimension('person__person_type') }} = 'individual'",
+                           "{{ Dimension('person__is_deceased') }} = false"])
+
+
+def cube_periods(rows, window_days):
+    """now = the latest month-end; recent = the 3 latest month-ends whose window has finished; same_season = 11-13
+    months back, finished. Then people, gave and revenue of givers / non-givers per period."""
+    def month_end(row):
+        return datetime.date.fromisoformat(plain(row["person_month__month_end_date__day"]))
+    latest = max(month_end(r) for r in rows)
+    finished = sorted({month_end(r) for r in rows if plain(r[f"person_month__is_complete_{window_days}d"]) == "true"})
+    recent = set(finished[-3:])
+    out = {}
+    for row in rows:
+        date = month_end(row)
+        months_back = (latest.year - date.year) * 12 + latest.month - date.month
+        is_finished = plain(row[f"person_month__is_complete_{window_days}d"]) == "true"
+        periods = (["now"] if months_back == 0 else []) + (["recent"] if date in recent else []) \
+            + (["same_season"] if 11 <= months_back <= 13 and is_finished else [])
+        gave = plain(row[f"person_month__gave_{window_days}d"]) == 1.0
+        people, revenue = plain(row["snapshot_people"]) or 0.0, plain(row[f"snapshot_revenue_{window_days}d"]) or 0.0
+        for period in periods:
+            total = out.setdefault(period, {"period": period, "people": 0.0, "gave": 0.0,
+                                            "revenue_givers": 0.0, "revenue_nongivers": 0.0})
+            total["people"] += people
+            total["gave"] += people if gave else 0.0
+            total["revenue_givers" if gave else "revenue_nongivers"] += revenue
+    return list(out.values())
 
 
 def plain(value):
@@ -220,7 +293,7 @@ def compare(check, mf_rows, table_rows):
         if any(isinstance(plain(table_row[c]), float) and plain(table_row[c]) != 0 for c in columns.values()):
             mismatches.append((row_key, "only in the table", {c: plain(table_row[c]) for c in columns.values()}))
     status = "MATCH" if not mismatches else f"{len(mismatches)} MISMATCHES"
-    print(f"{check.get('name', check['saved_query'])}: {matched} rows x {len(columns)} values compared: {status}")
+    print(f"{check.get('name') or check['saved_query']}: {matched} rows x {len(columns)} values compared: {status}")
     for mismatch in mismatches[:10]:
         print("   ", mismatch)
     return not mismatches
@@ -270,9 +343,27 @@ def main():
         _, table = adapter.execute(sql, auto_begin=True, fetch=True)
         return [dict(zip(table.column_names, row)) for row in table.rows]
 
+    project_vars = adapter.config.vars.to_dict()
+    insights = project_vars.get("module__insights") or (project_vars.get("po_core") or {}).get("module__insights") or {}
+    window_days = int(insights.get("window_days", 365))
+
     all_match = True
     with adapter.connection_named("pocore-reconcile"):
         for check in CHECKS:
+            if check.get("query") == "finished_month_ends":
+                all_match &= compare(check, finished_month_ends(fetch, engine, MetricFlowQueryRequest),
+                                     fetch(check["table_sql"].format(**relations)))
+                continue
+            if check.get("query") == "cube":
+                try:
+                    table_sql = check["table_sql"].format(**relations)
+                except KeyError as missing:
+                    print(f"{check['name']}: skipped ({missing} switched off)")
+                    continue
+                request = MetricFlowQueryRequest.create(**cube_query(window_days))
+                mf_rows = cube_periods(fetch(engine.explain(request).sql_statement.sql), window_days)
+                all_match &= compare(check, mf_rows, fetch(table_sql))
+                continue
             if check["saved_query"] not in saved_queries:
                 print(f"{check['saved_query']}: skipped (switched off)")
                 continue

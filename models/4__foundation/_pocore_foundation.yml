@@ -275,6 +275,15 @@ models:
         dimension: {type: categorical}
       - name: is_complete_365d
         dimension: {type: categorical}
+      - name: gave_90d
+        description: "1 when the person gave a qualifying gift in the 90 days after month_end_date, else 0. A dimension too, to split any snapshot metric into givers and non-givers. (Same for each window.)"
+        dimension: {type: categorical}
+      - name: gave_30d
+        dimension: {type: categorical}
+      - name: gave_180d
+        dimension: {type: categorical}
+      - name: gave_365d
+        dimension: {type: categorical}
     metrics:
       - name: snapshot_people
         label: People at month-end
@@ -302,6 +311,13 @@ models:
         agg: sum
         expr: "revenue_uncapped_30d"
         non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_30d
+        label: Revenue within 30 days (capped)
+        description: "Revenue in the 30 days after the month-end, each person capped (revenue_30d), so one very large gift can't swing a group. Split by gave_30d for givers / non-givers."
+        type: simple
+        agg: sum
+        expr: "revenue_30d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_gave_90d
         label: Gave within 90 days
         description: "People who gave a qualifying gift in the 90 days after the month-end. Filter is_complete_90d = true for final numbers."
@@ -320,6 +336,13 @@ models:
         type: simple
         agg: sum
         expr: "revenue_uncapped_90d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_90d
+        label: Revenue within 90 days (capped)
+        description: "Revenue in the 90 days after the month-end, each person capped (revenue_90d), so one very large gift can't swing a group. Split by gave_90d for givers / non-givers."
+        type: simple
+        agg: sum
+        expr: "revenue_90d"
         non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_gave_180d
         label: Gave within 180 days
@@ -340,6 +363,13 @@ models:
         agg: sum
         expr: "revenue_uncapped_180d"
         non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_180d
+        label: Revenue within 180 days (capped)
+        description: "Revenue in the 180 days after the month-end, each person capped (revenue_180d), so one very large gift can't swing a group. Split by gave_180d for givers / non-givers."
+        type: simple
+        agg: sum
+        expr: "revenue_180d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_gave_365d
         label: Gave within 365 days
         description: "People who gave a qualifying gift in the 365 days after the month-end. Filter is_complete_365d = true for final numbers."
@@ -358,6 +388,13 @@ models:
         type: simple
         agg: sum
         expr: "revenue_uncapped_365d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_365d
+        label: Revenue within 365 days (capped)
+        description: "Revenue in the 365 days after the month-end, each person capped (revenue_365d), so one very large gift can't swing a group. Split by gave_365d for givers / non-givers."
+        type: simple
+        agg: sum
+        expr: "revenue_365d"
         non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_retained_90d
         label: Still a monthly donor after 90 days

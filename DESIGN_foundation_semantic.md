@@ -167,6 +167,16 @@ Rules:
 
 ## The report
 
+Found in step 2, for step 3:
+- **"Try a different group" (the cube)** has no saved query: its dimensions are the client's `insights.dimensions`,
+  so the report asks MetricFlow directly (`snapshot_people`, `snapshot_revenue_<N>d` by month-end, `gave_<N>d`,
+  `is_complete_<N>d` and the chosen dimensions) and works out the periods (now, the 3 latest finished month-ends,
+  11-13 months back) itself. Reconciled as totals per period; the per-dimension labels wait for 1c (bands go).
+- **The group trend** reads only which month-ends have a finished window (`is_primary_complete`). That's
+  `is_complete_<N>d` for the group's window, from the same query: no per-group metrics.
+- **The value index** is a channel's `capped_value_to_date` / the whole cohort's: two saved-query rows divided.
+- **Donor counts by status and the dollar bridge** come long (`donor_movement_by_year`); the report pivots.
+
 Built from saved queries plus the semantic layer's metadata, through MetricFlow's Python API, with the report
 period added as a filter. What stays in the report's Python is presentation: reshaping rows for charts, hiding
 small groups ("–"), labelling the partial month.
