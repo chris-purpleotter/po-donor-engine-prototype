@@ -177,7 +177,11 @@ Each step ships on its own and can stop there.
    people model. d) Fiscal year as a MetricFlow time unit (custom granularity on the date table); `year_*` metrics
    renamed or dropped. e) Standard combination metrics. Gate: engine tests, summary outputs unchanged for the same
    period, demo-client reconcile.
-2. **Prove.** One saved query per summary table and a reconcile test per pair in the integration tests (DuckDB).
+2. **Prove.** A saved query for each summary-table number the report reads (not every column), and a reconcile
+   per pair: `integration_tests/scripts/reconcile_saved_queries.py` runs each saved query through MetricFlow and
+   compares it with the table, through dbt's adapter, so the same checks run on the test DuckDB and on a client's
+   warehouse (temporary: deleted with the tables in step 4). Statistics that aren't sums or ratios (the cohort
+   value cap, payback month) need a decision: a per-person foundation column, or the report.
 3. **Switch the report.** pocore-insights reads saved queries with the period filter. Gate: reports identical to
    today's apart from period handling.
 4. **Delete** the summary and config export tables. Update SPEC's output contract. Migrate nonprofit-analytics.
@@ -188,15 +192,21 @@ Each step ships on its own and can stop there.
    a 1-year offset grouped by fiscal year does compare the year so far with the same days last year, but MetricFlow
    shifts each day, so a leap day is dropped or doubled (2021, 2024, 2025 off by ~0.2 points). A `1 fiscal_year`
    offset is exact for whole years but compares the partial year with a whole one. By month, the 1-year offset is
-   exact. The engine ships both (`*_vs_last_year` by month, `*_vs_last_fiscal_year` by fiscal year); the Scoreboard's
-   "so far" number still needs a decision in step 2 (e.g. sum the finished months of both years).
+   exact. The engine ships both (`*_vs_last_year` by month, `*_vs_last_fiscal_year` by fiscal year). **Decided in
+   step 2:** the Scoreboard uses no offset. `person__fiscal_year` carries each person's giving up to as_of moved into
+   that year (`amount_given_same_period`, `gave_same_period`, as the movement model already had) and their own
+   previous year (`last_year_*`), so "so far" and "last year" are plain sums on the same row. Also found: an
+   `offset_window` metric joins last year on every group-by, so a saved query grouped by anything that changes
+   from year to year (`is_partial_year`, `same_period_end_date`) puts last year's numbers on rows of their own.
 2. **Saved query + period:** confirm MetricFlow's API adds a `where` to a saved query; else the period comes from
    `is_complete_month` inside the saved query.
 3. **Reproducibility:** a report rerun later sees outcomes that arrived since. If a report must never change, it
    stores its numbers (pinned build). Every number names its query and data-through date.
 4. **Small-cell suppression and person-level privacy** move to whatever shows numbers: the report, and the agent's
    MCP server (never group by person; minimum group size).
-5. **Tenure and next-gift** follow a group's members over time; check in step 2 that saved queries express them.
+5. **Tenure and next-gift** follow a group's members over time. Step 2 found nothing reads them
+   (`pocore_export__insights_month`, `_next_gift`, `_tenure` are not used by the report): deleted in step 4, not
+   migrated. Saved queries for them when a BI user asks.
 6. **Cost per new donor by channel** needs one channel shared by spend and people.
 7. **Today's attributes applied to the past:** person attributes are current values; descriptions say so until
    attribute history exists.

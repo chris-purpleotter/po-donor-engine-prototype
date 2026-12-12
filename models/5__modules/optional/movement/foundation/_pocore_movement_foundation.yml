@@ -91,6 +91,27 @@ models:
       - name: stage_3y_ago
         dimension:
           type: categorical
+      - name: has_full_history
+        description: >
+          5+ years of giving data before this fiscal year, so New and Reactivated are reliable (the first years of any
+          dataset over-count New). The same for every row of a year.
+        dimension:
+          type: categorical
+      - name: same_period_end_date
+        description: >
+          as_of moved into this fiscal year (as_of itself for the year in progress): the end of the "same period" that
+          gave_same_period and amount_given_same_period cover. The same for every row of a year.
+        granularity: day
+        dimension:
+          type: time
+      - name: last_year_amount_given
+        description: amount_given the year before (null in the person's first year).
+      - name: last_year_was_new
+        description: Last year's movement_status was New (null in the person's first year).
+      - name: last_year_amount_given_same_period
+        description: amount_given_same_period the year before (null in the person's first year).
+      - name: last_year_gave_same_period
+        description: gave_same_period the year before (null in the person's first year).
     metrics:
       - name: fiscal_year_donors
         label: Donors (fiscal year)
@@ -135,6 +156,145 @@ models:
         agg: sum
         expr: >
           case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year', 'Lost') then 1 else 0 end
+      - name: fiscal_year_second_year_donors
+        label: Second-year donors
+        description: Gave this year and last year, and last year was their first (New) year.
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'Second year' then 1 else 0 end
+      - name: fiscal_year_continuing_donors
+        label: Continuing donors
+        description: Gave this year and the two years before (or more).
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'Continuing' then 1 else 0 end
+      - name: fiscal_year_reactivated_second_year_donors
+        label: Reactivated donors, second year
+        description: Gave this year and last year, and last year they came back after a gap.
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'Reactivated - second year' then 1 else 0 end
+      - name: fiscal_year_lost_donors
+        label: Lost donors
+        description: Gave last year, not this year.
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'Lost' then 1 else 0 end
+      - name: fiscal_year_new_revenue
+        label: Revenue from new donors
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'New' then amount_given else 0 end
+      - name: fiscal_year_reactivated_revenue
+        label: Revenue from reactivated donors
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'Reactivated' then amount_given else 0 end
+      - name: fiscal_year_retained_revenue
+        label: Revenue from retained donors
+        description: This year's giving from donors who also gave last year.
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year') then amount_given else 0 end
+      - name: fiscal_year_upgrade_revenue
+        label: Upgrade (more than last year)
+        description: How much more retained donors gave than they did last year, summed over those who gave more.
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
+                    and amount_given > last_year_amount_given
+               then amount_given - last_year_amount_given else 0 end
+      - name: fiscal_year_downgrade_revenue
+        label: Downgrade (less than last year)
+        description: How much less retained donors gave than they did last year, summed over those who gave less.
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
+                    and amount_given < last_year_amount_given
+               then last_year_amount_given - amount_given else 0 end
+      - name: fiscal_year_lost_revenue
+        label: Revenue lost
+        description: Last year's giving from donors who didn't give this year.
+        type: simple
+        agg: sum
+        expr: case when movement_status = 'Lost' then last_year_amount_given else 0 end
+      - name: fiscal_year_upgraded_donors
+        label: Upgraded donors
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
+                    and amount_given > last_year_amount_given then 1 else 0 end
+      - name: fiscal_year_same_donors
+        label: Same as last year
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
+                    and amount_given = last_year_amount_given then 1 else 0 end
+      - name: fiscal_year_downgraded_donors
+        label: Downgraded donors
+        type: simple
+        agg: sum
+        expr: >
+          case when movement_status in ('Second year', 'Continuing', 'Reactivated - second year')
+                    and amount_given < last_year_amount_given then 1 else 0 end
+      - name: fiscal_year_same_period_revenue
+        label: Revenue so far
+        description: >
+          Giving from the start of the fiscal year to same_period_end_date. For the year in progress it equals
+          fiscal_year_revenue; compare it with fiscal_year_last_year_same_period_revenue.
+        type: simple
+        agg: sum
+        expr: amount_given_same_period
+      - name: fiscal_year_same_period_donors
+        label: Donors so far
+        type: simple
+        agg: sum
+        expr: case when gave_same_period then 1 else 0 end
+      - name: fiscal_year_last_year_revenue
+        label: Last year's revenue
+        description: >
+          Last year's giving, on this year's row (summed from each person's own last year, so it stays on the same row as
+          this year's numbers whatever else the query is grouped by).
+        type: simple
+        agg: sum
+        expr: coalesce(last_year_amount_given, 0)
+      - name: fiscal_year_last_year_new_donors
+        label: Last year's new donors
+        type: simple
+        agg: sum
+        expr: case when last_year_was_new then 1 else 0 end
+      - name: fiscal_year_last_year_same_period_revenue
+        label: Revenue by the same date last year
+        description: Last year's giving from the start of its year to the same date (last year's fiscal_year_same_period_revenue).
+        type: simple
+        agg: sum
+        expr: coalesce(last_year_amount_given_same_period, 0)
+      - name: fiscal_year_last_year_same_period_donors
+        label: Donors by the same date last year
+        type: simple
+        agg: sum
+        expr: case when last_year_gave_same_period then 1 else 0 end
+      - name: fiscal_year_cohort_members
+        label: Cohort size
+        description: >
+          People whose first gift was in cohort_year, counted in that year and every year after. Group by
+          person_fiscal_year__cohort_year and metric_time__fiscal_year: the number to divide that year's donors by.
+        type: simple
+        agg: sum
+        expr: case when cohort_year is not null and fiscal_year >= cohort_year then 1 else 0 end
+      - name: cohort_retention_rate
+        label: Share of the cohort giving
+        description: >
+          Of the people whose first gift was in cohort_year, the share who gave in the fiscal year (1 in the cohort year
+          itself). Group by person_fiscal_year__cohort_year and metric_time__fiscal_year.
+        type: ratio
+        numerator: fiscal_year_donors
+        denominator: fiscal_year_cohort_members
       - name: overall_retention
         label: Overall retention
         description: >

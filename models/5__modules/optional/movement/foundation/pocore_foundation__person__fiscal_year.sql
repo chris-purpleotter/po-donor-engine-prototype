@@ -7,6 +7,15 @@
 
   What happened in each person's year, and where they were on their journey:
     gave / gifts / amount_given   that year's KPI-eligible giving (SUMMABLE across years and people)
+    last_year_*                   the person's own previous year (null in their first year):
+                                  amount_given (for the dollar bridge: upgrade / downgrade / lost),
+                                  was_new, and the same-period columns
+    gave_same_period / amount_given_same_period
+                                  that year's giving up to same_period_end_date (as_of moved into
+                                  the year), to compare a year in progress with the same point
+                                  last year
+    has_full_history              5+ years of giving data before this year (New / Reactivated
+                                  are over-counted in the first years of any dataset)
     movement_status               New / Second year / Continuing / Reactivated /
                                   Reactivated - second year (they gave), Lost (gave last year,
                                   not this year), Not giving (gave before, not last year or
@@ -54,7 +63,8 @@ people as (
 -- The years each person gave, with their donor_status in that year.
 giving as (
 
-    select person_id, giving_year as fiscal_year, cohort_year, gifts, amount_given, donor_status
+    select person_id, giving_year as fiscal_year, cohort_year, gifts, amount_given, donor_status,
+           amount_given_same_period, gave_same_period
     from pocore_movement__person__year
 
 ),
@@ -124,6 +134,19 @@ with_giving as (
         coalesce(giving.gifts, 0)                                                    as gifts,
         coalesce(giving.amount_given, 0)                                             as amount_given,
         (giving.person_id is not null)                                               as gave,
+        coalesce(giving.amount_given_same_period, 0)                                 as amount_given_same_period,
+        coalesce(giving.gave_same_period, false)                                     as gave_same_period,
+        -- every person has a row in every year from their start, so the previous row is last year
+        lag(coalesce(giving.amount_given, 0)) over (
+            partition by person_years.person_id order by person_years.fiscal_year)   as last_year_amount_given,
+        lag(coalesce(giving.donor_status = 'New', false)) over (
+            partition by person_years.person_id order by person_years.fiscal_year)   as last_year_was_new,
+        lag(coalesce(giving.amount_given_same_period, 0)) over (
+            partition by person_years.person_id order by person_years.fiscal_year)   as last_year_amount_given_same_period,
+        lag(coalesce(giving.gave_same_period, false)) over (
+            partition by person_years.person_id order by person_years.fiscal_year)   as last_year_gave_same_period,
+        -- the first year anyone gave, for has_full_history (as pocore__year)
+        min(person_years.cohort_year) over ()                                        as first_giving_year,
         -- the latest year they gave BEFORE this one (null = never gave before): decides Lost vs
         -- Not giving vs Never given in the years they didn't give
         max(case when giving.person_id is not null then person_years.fiscal_year end) over (
@@ -148,6 +171,14 @@ select
     with_giving.gave,
     with_giving.gifts,
     with_giving.amount_given,
+    with_giving.last_year_amount_given,
+    with_giving.last_year_was_new,
+    with_giving.last_year_amount_given_same_period,
+    with_giving.last_year_gave_same_period,
+    with_giving.gave_same_period,
+    with_giving.amount_given_same_period,
+    cast({{ dbt.dateadd('year', '(with_giving.fiscal_year - bounds.current_year)', pocore_client_config__as_of_date()) }} as date) as same_period_end_date,
+    (with_giving.fiscal_year - with_giving.first_giving_year >= 5)             as has_full_history,
     -- gave this year: the yearly status. Otherwise: gave last year -> Lost; gave some earlier year
     -- -> Not giving; never gave -> Never given
     case
@@ -164,6 +195,7 @@ select
     stages_3y_ago.lifecycle_stage                                             as stage_3y_ago,
     with_giving.is_partial_year
 from with_giving
+cross join bounds
 inner join people
     on people.person_id = with_giving.person_id
 inner join fiscal_year_ends
