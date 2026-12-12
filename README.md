@@ -165,5 +165,7 @@ vars:
       # -> rollup_gift_count_100_plus_lifetime, usable in group rules
 ```
 
-Then `dbt deps` and `dbt build`. Details: `SPEC.md` (the contract and decisions) and
+Then `dbt deps` and `dbt build`, **with dbt v2 (Fusion)**: on dbt Core 1.12/1.13 the build fails on the
+engine's metrics ([dbt#16142](https://github.com/dbt-labs/dbt/issues/16142)). MetricFlow (`mf`) and
+scripts that only parse still run on dbt Core. Details: `SPEC.md` (the contract and decisions) and
 `DESIGN_v0.2.0.md` (foundation, certified, groups, Supporter Insights export).
