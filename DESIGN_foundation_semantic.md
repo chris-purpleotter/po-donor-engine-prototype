@@ -1,31 +1,42 @@
 # Foundation + semantic layer: one place for facts, one way to ask questions
 
-Status: proposal (2026-12-11), not built. Branch `dbt-1.12-metricflow`.
+Status: agreed direction (2026-12-11), not built. Branch `dbt-1.12-metricflow`.
 
 ## The goal
 
 **The foundation is a relational database with declared, tested relationships. Every number a report
 or agent shows comes from a MetricFlow query over it, so an analyst can check any of them.**
 
-- **Foundation = the core.** Tables with clear grains and keys, and relationships declared (semantic layer
+- **Foundation = the core.** Tables with clear grains and keys, relationships declared (semantic layer
   entities) and tested (dbt `relationships` tests). Analysts can query it directly with SQL.
-- **Modules = switches.** A module adds foundation tables, their semantic models and saved queries. Switched
-  off, they don't exist. The core (people, gifts, month-ends) is always on.
+- **The engine's value is the foundation's columns:** the per-person sequence logic (lifecycle stage, movement
+  status, finished outcome windows, what counts as a gift). Metrics are thin: mostly "sum this flag".
+- **Modules = switches.** A module adds foundation tables, their semantic models and saved queries.
 - **MetricFlow = the only way numbers come out.** Reports are saved queries. The agent queries only through
   MetricFlow (no raw SQL tool). Every chart and answer names the query behind it.
 
 An analyst can check at two levels:
 1. **The total:** rerun the named query, read its SQL (`mf query ... --explain`), or add it up from the
    foundation by hand.
-2. **The per-person logic** (why is this person "Reactivated" in 2023?): read that person's row. Facts are
-   per person, so every count can be traced to the people in it.
+2. **The per-person logic** (why is this person "Reactivated" in 2023?): read that person's row.
 
-## Why change
+## Decisions
 
-The modules grew three layers with three naming styles: the foundation, per-person tables filed under modules
-(`pocore__person__year`, `pocore_cohort__person__sustainer_age`), and summary tables (`pocore__year`,
-`pocore__cohort__age` ...) that MetricFlow now reproduces exactly. A number has two routes and an analyst can't
-tell where facts live.
+1. **The engine package owns the foundation and the semantic layer** (new-style YAML on its own models): standard
+   metrics and saved queries, the same for every client, upgraded with the package. Not a copied template:
+   definitions stay enforced.
+2. **Data through, not as-of.** The foundation holds everything up to the date the data is complete ("data
+   through", normally yesterday). Nothing is held back in the tables. The **report period is a filter in the
+   MetricFlow query** (`metric_time <= 2026-11-30`, `month_end_date = 2026-11-30`). The date table carries
+   `is_complete_month` so reports and the agent can drop or label the partial latest month. Replaces the
+   as-of cutoff and the `is_after_as_of` flags (2026-12-11), which go away.
+3. **Clients extend on their own conform models**: extra columns get a `dimension:` line; extra metrics go on the
+   same models (below). No generator, no `_custom` models, no `people_extra_columns`.
+4. **The engine ships common combinations** so clients rarely need their own: growth vs last year, rolling 12
+   months, shares of revenue, per-donor figures (revenue / gifts per donor, average gift).
+5. **Groups and cohorts stay config-driven** (below).
+6. **Build with dbt v2 (Fusion); every build runs `mf validate-configs` after `dbt build`** (Fusion skips semantic
+   validation). `mf` and parse-only scripts run on dbt Core. dbt Core can't build the engine (dbt#16142).
 
 ## The foundation after this
 
@@ -33,7 +44,7 @@ tell where facts live.
 |---|---|---|
 | `pocore_foundation__person` (+ acquisition cost columns) | person | core |
 | `pocore_foundation__gift` | gift | core |
-| `pocore_foundation__date` | day | core |
+| `pocore_foundation__date` (time spine; fiscal periods, `is_complete_month`) | day | core |
 | `pocore_foundation__person__month_end` | person x month-end | core |
 | `pocore_foundation__spend` | month x channel x vendor | spend input |
 | `pocore_foundation__person__fiscal_year` | person x fiscal year | movement |
@@ -45,58 +56,89 @@ tell where facts live.
 | `pocore_foundation__person__experiment` | person x test | experiment |
 | `pocore_foundation__experiment` | test (the readout) | experiment |
 
-Every table gets a semantic model. Group and experiment rows hold **values worked out per group or test**
-(is testable, the readout): they are attributes of that group or test and **don't recalculate under a filter**.
+Every table gets a semantic model. **What can't be added up, the design can't add up:**
+- A value worked out per group or test (is testable, the readout) is a **dimension** of that entity, never a
+  metric: it can be shown or grouped by, not summed, and it doesn't recalculate under a filter.
+- Joins only go many-to-one (MetricFlow refuses fan-out): a person row can carry its group's attributes, a group's
+  value can never be repeated per person and summed.
+- Snapshot counts carry `non_additive_dimension` on month-end: never added across month-ends.
+- Statistics saved queries use a plain `groups` / `tests` count and group by the statistic dimensions.
 
-**What can't be added up, the design can't add up** (enforced, not just described):
-- A value worked out per group or test is a **dimension** of that entity, never a metric. MetricFlow only
-  aggregates metrics, so it can be shown or grouped by, not summed.
-- Joins only go many-to-one (MetricFlow refuses fan-out). Person rows can carry their group's attributes
-  ("people, by whether their group is testable"); a group's value can never be repeated per person and summed.
-- Snapshot counts carry `non_additive_dimension` on month-end, so they're never added across month-ends.
-- If a saved query needs a metric, statistics queries use a plain `groups` / `tests` count and group by the
-  statistic dimensions.
-
-## Client columns: in conform, described in the semantic layer
-
-**The pattern:** a client adds an extra column to their conform model (`conform_people`, `conform_gifts`) and
-gives it a `dimension:` line. Nothing else. The engine never copies, lists or validates client columns.
+## Clients: columns and metrics on their own conform models
 
 ```yaml
-# the client's YAML for conform_people (only needed once they have an extra column)
 models:
-  - name: conform_people
+  - name: conform_people                       # only needed once they have an extra column
     semantic_model: {enabled: true}
     columns:
       - name: person_id
-        entity: {type: primary, name: person}    # links it to the engine's person; leave as is
-      - name: donor_segment                      # their own column
+        entity: {type: primary, name: person}    # leave as is
+      - name: donor_segment                      # their column
         dimension: {type: categorical}
+
+  - name: conform_gifts
+    semantic_model: {enabled: true}
+    agg_time_dimension: client_gift_date
+    columns:
+      - name: gift_id
+        entity: {type: primary, name: gift}      # leave as is
+      - name: person_id
+        entity: {type: foreign, name: person}    # leave as is: reaches their person columns
+      - name: gift_date
+        granularity: day
+        dimension: {type: time, name: client_gift_date}   # leave as is: gift__gift_date is the engine's
+      - name: campaign
+        dimension: {type: categorical}
+    metrics:
+      - name: gift_aid
+        type: simple
+        agg: sum
+        expr: gift_aid_amount
+        filter: "{{ Dimension('gift__is_kpi_eligible') }} = true"   # optional, visible
 ```
 
-Gift columns: the same on `conform_gifts`, with `gift_id` as entity `gift`. Tested 2026-12-11 on a scratch copy of
-demo-client (Fusion build, `mf validate-configs`, queries add back to totals). The gift side is untested.
+Tested 2026-12-11 on a scratch copy of demo-client (Fusion build, `mf validate-configs`, Core parse): client gift
+and person columns, an engine metric and a client metric in one query; the client metric exact against the
+foundation for all 84 months, with and without the eligibility filter.
 
 | use of a client column | how |
 |---|---|
-| reports, agent | MetricFlow: `person__donor_segment`, joined on `person_id` |
-| analysts' SQL | join `conform_people` on `person_id` (not copied into the foundation: one fact, one place) |
+| reports, agent | MetricFlow: `person__donor_segment`, `gift__campaign` |
+| analysts' SQL | join the conform model on `person_id` / `gift_id` (not copied into the foundation) |
 | bands | the client writes the `case` in their conform SQL |
 | report breakdowns | read from the semantic layer's dimensions |
 | group rules | the group-membership model joins the client's people model, so a rule can name any of its columns |
 
 Rules:
-- Standard columns are never given a `dimension:` line (the engine already makes them dimensions). Doing so fails
+- Standard columns never get a `dimension:` line (the engine already makes them dimensions). Doing so fails
   semantic validation with a message naming the column.
-- Don't reuse engine column names (e.g. `lifecycle_stage`) for client columns: group rule SQL would be ambiguous.
-- **Every build runs `mf validate-configs` after `dbt build`**: Fusion skips semantic validation.
-- Client-defined metrics: deferred. Conform lacks the engine's flags (`is_after_as_of`, `is_kpi_eligible`), so a
-  metric on conform would count refunds and gifts after as_of. Engine metric + filter on the client's dimension
-  covers most needs.
+- Don't reuse engine column names (e.g. `lifecycle_stage`): group rule SQL would be ambiguous.
+- `entity` must be `primary` (`unique` fails once the model has dimensions).
+- Engine rules are **visible dimensions** (`gift__is_kpi_eligible`, `gift__is_refund` ...): a client metric chooses
+  its filters in plain sight. With data through, there is no cutoff to remember.
+
+**What clients can and can't do:**
+- Any question: engine metrics + filters on any dimension (theirs included). Always works, in queries and saved queries.
+- Sums of their own columns: client metrics on their conform models. Works.
+- **A named metric built on an engine metric** (derived or ratio, e.g. year-end share of revenue): **blocked in
+  Fusion** (2.0.19 looks the engine metric up in the client project: `Dependency metric.<client>.eligible_gift_amount
+  not found`). Workarounds: query filters; the engine's standard combinations; or a client view over the engine
+  table with a metric summing its flag (restates a sum, never the logic). Lifts when dbt fixes it.
 
 **Removed:** `people_extra_columns`, `gifts_extra_columns`, the `attr_` prefix, client bands and their macros.
 **Migration:** nonprofit-analytics uses `people_extra_columns` (3 columns, one banded), a group rule on
 `attr_giving_capacity` and two report breakdowns. On upgrade: band in its conform SQL, rule renamed, dimension lines.
+
+## Groups and cohorts
+
+- **Groups (segments):** config unchanged (`module__group.groups`: id, label, rule). The engine evaluates each rule at
+  every month-end into `pocore_foundation__person__group__month_end`: trends, flows, tenure and test planning need
+  membership over time. Rules may use standard columns, engine state, rollups and any conform column by name.
+  `group` is an entity, so every metric splits by group. One-off segments need no config: a MetricFlow `where`.
+- **Cohorts:** a cohort is a column on a per-person table (`first_gift_month`, `start_month`, with `month_number`);
+  breakdowns by any dimension come from MetricFlow, so the engine's breakdown code goes. Later: custom cohorts as
+  "a group, measured from the month each person first entered it" (entry dates already exist).
+- **Rollups** stay config (per-person facts from gifts at each month-end: engine sequence logic).
 
 ## What goes away
 
@@ -105,39 +147,48 @@ Rules:
   `pocore_cohort__first_gift__age`, `pocore_cohort__sustainer__age`, `pocore__group__month`,
   `pocore_group__flows__month`, `pocore_export__insights_cube`, `pocore_export__insights_month`,
   `pocore_export__insights_next_gift`, `pocore_export__insights_tenure`.
-- **Payback** (`pocore__channel__payback`) becomes a ratio metric: revenue / acquisition cost by channel and year.
-- **Report config tables** (`pocore_export__insights_settings`, `__dimensions`, `__measures`, `__group_boxes`)
-  come from the semantic layer's own definitions (labels, descriptions, `meta` such as a dimension's report
-  section) and the vars.
-- Internal helpers (`pocore_group__baselines__month`, `pocore_group__power`, `pocore_movement__person__year`)
-  stay as engine internals feeding the foundation tables above; nothing reads them directly.
+- **Payback** (`pocore__channel__payback`) becomes a ratio metric.
+- **Report config tables** (`pocore_export__insights_settings`, `__dimensions`, `__measures`, `__group_boxes`) come
+  from the semantic layer's own definitions (labels, descriptions, `meta`) and the vars.
+- **The as-of cutoff:** `is_after_as_of` flags and the metric gating on them.
+- Internal helpers (`pocore_group__baselines__month`, `pocore_group__power`, `pocore_movement__person__year`) stay as
+  engine internals feeding the foundation tables.
 
 ## The report
 
-Built from saved queries plus the semantic layer's metadata, through MetricFlow's Python API. No `dbt show`
-of engine tables. What stays in the report's Python is presentation: reshaping rows for charts, and hiding
-small groups ("–").
+Built from saved queries plus the semantic layer's metadata, through MetricFlow's Python API, with the report
+period added as a filter. What stays in the report's Python is presentation: reshaping rows for charts, hiding
+small groups ("–"), labelling the partial month.
 
 ## Order
 
 Each step ships on its own and can stop there.
 
-1. **Move.** Per-person, group and experiment tables into the foundation under the new names, with semantic
-   models and `relationships` tests. Summary tables read the new names, so outputs don't change. `year_*`
-   metrics renamed.
+1. **Move.** a) Data through (its own commit: `as_of` means "data through", default yesterday; `is_complete_month`;
+   as-of flags removed). b) Per-person, group and experiment tables into the foundation under the new names, with
+   semantic models and `relationships` tests. c) Client-column code removed; group membership joins the client's
+   people model. d) Fiscal year as a MetricFlow time unit (custom granularity on the date table); `year_*` metrics
+   renamed or dropped. e) Standard combination metrics. Gate: engine tests, summary outputs unchanged for the same
+   period, demo-client reconcile.
 2. **Prove.** One saved query per summary table and a reconcile test per pair in the integration tests (DuckDB).
-3. **Switch the report.** pocore-insights reads saved queries and semantic-layer metadata. Gate: the
-   nonprofit-analytics and demo-client reports come out byte-identical to today's.
-4. **Delete** the summary and config export tables. Update SPEC's output contract.
+3. **Switch the report.** pocore-insights reads saved queries with the period filter. Gate: reports identical to
+   today's apart from period handling.
+4. **Delete** the summary and config export tables. Update SPEC's output contract. Migrate nonprofit-analytics.
 
 ## Open questions
 
-1. **"So far vs the same point last year"** (the Scoreboard's partial year). MetricFlow has period-offset
-   metrics; untested whether they express "same day last fiscal year".
-2. **Small-cell suppression** moves to whatever shows numbers (report, agent). Today it's split between the
-   engine and the report's guard.py.
-3. **Tenure and next-gift** follow a group's members over time; check in step 2 that saved queries express them.
-4. **Cost per new donor by channel** needs one channel shared by spend and people (today `channel` and
-   `acquisition_channel` match by value only).
-5. **Provenance format:** how a report chart and an agent answer name their query (saved query name, or the
-   full `mf` command).
+1. **"So far vs the same point last year"** (the Scoreboard's partial year): untested whether period-offset metrics
+   express "same day last fiscal year".
+2. **Saved query + period:** confirm MetricFlow's API adds a `where` to a saved query; else the period comes from
+   `is_complete_month` inside the saved query.
+3. **Reproducibility:** a report rerun later sees outcomes that arrived since. If a report must never change, it
+   stores its numbers (pinned build). Every number names its query and data-through date.
+4. **Small-cell suppression and person-level privacy** move to whatever shows numbers: the report, and the agent's
+   MCP server (never group by person; minimum group size).
+5. **Tenure and next-gift** follow a group's members over time; check in step 2 that saved queries express them.
+6. **Cost per new donor by channel** needs one channel shared by spend and people.
+7. **Today's attributes applied to the past:** person attributes are current values; descriptions say so until
+   attribute history exists.
+8. **Query cost:** measure report and agent query cost on BigQuery; cluster the month-end table if needed.
+9. **Saved-query tables for BI tools** (demo-client's generator): keep optional; check whether Fusion runs saved-query
+   exports locally.
