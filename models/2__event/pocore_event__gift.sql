@@ -7,6 +7,9 @@
   rollups and the foundation read gifts ONLY from here, never from pocore_input__gifts, so the
   definitions can't drift. Column definitions: _pocore_event.yml.
 
+  DATA THROUGH: only gifts dated on or before as_of (the date the data is complete through) enter the
+  engine. Later rows stay in pocore_input__gifts, where the admin reconciliation counts them.
+
   "Real gift" below means KPI-eligible and not a refund. The definitions:
     is_qualifying               counts as "gave": a real gift that is one-time, or the first
                                 payment of a recurring schedule (a new sign-up)
@@ -19,7 +22,10 @@
                                 days after the person's previous real gift
 #}
 with
-    pocore_input__gifts as (select * from {{ ref("pocore_input__gifts") }}),
+    pocore_input__gifts as (
+        select * from {{ ref("pocore_input__gifts") }}
+        where gift_date <= {{ pocore_client_config__as_of_date() }}
+    ),
 
     pocore_input__gifts_attr as (select * from {{ ref("pocore_input__gifts_attr") }}),
 

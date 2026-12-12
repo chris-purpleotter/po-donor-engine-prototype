@@ -1,7 +1,8 @@
 {#
-  The as-of date as SQL text: cast('2026-10-31' as date). Everything the engine builds is "as
-  of" this date (var as_of, set by the client or the PO_AS_OF env var): no gift after it is
-  seen, and an outcome window only counts as complete once it has ended by then.
+  The as-of date as SQL text: cast('2026-10-31' as date). as_of means DATA THROUGH: the last date the
+  client's data is complete (var as_of, set by the client or the PO_AS_OF env var; normally yesterday).
+  Nothing dated after it enters the engine, and an outcome window only counts as complete once it has
+  ended by then. A report period (e.g. "November") is a filter in the query, not this date.
 
   Returns SQL TEXT, not a date value, so it can go straight into SQL or into dbt's date macros:
       where gift_date <= {{ pocore_client_config__as_of_date() }}

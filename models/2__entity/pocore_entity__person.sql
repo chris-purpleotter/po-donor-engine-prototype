@@ -4,6 +4,9 @@
   (contract columns, the client's attr_* columns, lineage), joined once. Everything downstream
   reads people from here, never from pocore_input__*.
 
+  DATA THROUGH: a person enters the engine once they exist by as_of: created on or before it, or with
+  a gift on or before it (so every gift the engine sees has its person).
+
   Band columns are built here, once, so every downstream model reads the same labels:
     acquisition_channel_band   the client's var acquisition_channel_bands; without it, a plain copy
                                of acquisition_channel
@@ -48,3 +51,7 @@ from pocore_input__people
 left join
     pocore_input__people_attr
     on pocore_input__people_attr.person_id = pocore_input__people.person_id
+where pocore_input__people.created_at <= {{ pocore_client_config__as_of_date() }}
+   or pocore_input__people.person_id in (
+        select person_id from {{ ref('pocore_input__gifts') }} where gift_date <= {{ pocore_client_config__as_of_date() }}
+   )

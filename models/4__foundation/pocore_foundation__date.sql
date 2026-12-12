@@ -9,7 +9,9 @@
 
     month_start_date / month_end_date   the calendar month the day falls in
     is_month_end                        the last day of its month (the snapshot's dates)
-    is_latest_month_end                 the latest month-end on or before as_of (the report's "now")
+    is_latest_month_end                 the latest month-end on or before as_of (the latest complete month)
+    is_complete_month                   the day's month has ended by as_of; false for the partial latest
+                                        month (drop or label it when reporting by month)
     fiscal_year                         var fiscal_year_start_month; named by the year it ENDS in
 #}
 
@@ -62,6 +64,7 @@ calendar as (
 select
     calendar.*,
     (calendar.date_day = calendar.month_end_date)                                      as is_month_end,
+    (calendar.month_end_date <= {{ pocore_client_config__as_of_date() }})                       as is_complete_month,
     (calendar.date_day = max(case when calendar.date_day = calendar.month_end_date
                                   then calendar.date_day end) over ())                 as is_latest_month_end
 from calendar

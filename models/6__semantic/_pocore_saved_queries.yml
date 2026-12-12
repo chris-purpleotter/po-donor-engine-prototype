@@ -10,8 +10,8 @@ version: 2
 #     (someone in two rows is one person); dollars and gift counts add up freely
 #   - month-end snapshot counts are a moment: never add them across month-ends
 #   - rates are ratios of sums: to pool rows, add the numerator and denominator columns, never average rates
-#   - nothing after as_of: the metrics already skip it; the where on gift / person / spend queries also drops
-#     the empty rows (a $0 December reads as "nobody gave")
+#   - every query runs up to as_of (data through); the latest month can be partial. A report adds its period as
+#     a filter (e.g. metric_time <= its month-end)
 
 saved_queries:
   - name: giving_by_month
@@ -21,8 +21,6 @@ saved_queries:
       metrics: [eligible_gift_amount, qualifying_gifts, givers, new_donors_acquired, new_monthly_signups, reactivation_gifts]
       group_by:
         - "TimeDimension('metric_time', 'month')"
-      where:
-        - "{{ Dimension('gift__is_after_as_of') }} = false"
 
   - name: giving_by_month_and_channel
     label: Giving by month and recruitment channel
@@ -32,8 +30,6 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('person__acquisition_channel_band')"
-      where:
-        - "{{ Dimension('gift__is_after_as_of') }} = false"
 
   - name: donor_file_by_year
     label: Donor file by fiscal year
@@ -80,8 +76,6 @@ saved_queries:
       group_by:
         - "TimeDimension('person__created_at', 'month')"
         - "Dimension('person__acquisition_channel')"
-      where:
-        - "{{ Dimension('person__is_after_as_of') }} = false"
 
   - name: acquisition_spend_by_month
     label: Acquisition spend by month and channel
@@ -91,5 +85,3 @@ saved_queries:
       group_by:
         - "TimeDimension('spend_line__spend_month', 'month')"
         - "Dimension('spend_line__channel')"
-      where:
-        - "{{ Dimension('spend_line__is_after_as_of') }} = false"

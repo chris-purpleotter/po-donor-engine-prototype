@@ -155,7 +155,7 @@ checks as (
 
     union all
     select 'gifts_after_as_of', 'all',
-           'Gifts dated after as_of (in reconciliation, ignored by every metric)',
+           'Gifts dated after as_of (data through): in reconciliation, not in the engine',
            cast(count(*) as {{ float }}), cast(null as {{ float }}), 'info',
            cast(null as {{ str }})
     from all_gifts where gift_date > {{ pocore_client_config__as_of_date() }}

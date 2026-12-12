@@ -12,9 +12,6 @@
   attributes are NOT copied here: join pocore_foundation__person on person_id to group by them.
   source_system / source_record_id trace the gift back to its source record.
 
-    is_after_as_of  gift_date is after as_of. Kept so totals tie to the input, but outside every
-                    as-of view: the semantic layer's gift metrics (except gift_amount) skip these rows.
-
     stage_at_gift   the person's lifecycle stage at the last month-end BEFORE the gift's month,
                     i.e. before the gift could change it (a gift on 31 March reads the stage at
                     28/29 February, not 31 March). Null when there is no snapshot for that
@@ -73,8 +70,7 @@ select
     pocore_event__gift.is_reactivation_gift,
     pocore_event__gift.previous_gift_date,
     pocore_event__gift.days_since_previous_gift,
-    snapshots.lifecycle_stage                    as stage_at_gift,
-    pocore_event__gift.gift_date > {{ pocore_client_config__as_of_date() }}  as is_after_as_of
+    snapshots.lifecycle_stage                    as stage_at_gift
 from pocore_event__gift
 inner join gift_months
     on gift_months.gift_id = pocore_event__gift.gift_id

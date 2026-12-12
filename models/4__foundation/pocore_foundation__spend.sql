@@ -17,7 +17,7 @@ select
     {{ pocore_helpers__fiscal_year('month') }}           as fiscal_year,
     channel,
     coalesce(vendor, 'unspecified')                      as vendor,
-    sum(amount)                                          as amount,
-    month > {{ pocore_client_config__as_of_date() }}     as is_after_as_of
+    sum(amount)                                          as amount
 from pocore_input__spend
+where month <= {{ pocore_client_config__as_of_date() }}
 group by month, channel, coalesce(vendor, 'unspecified')

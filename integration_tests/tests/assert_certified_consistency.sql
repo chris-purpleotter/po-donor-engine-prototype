@@ -1,6 +1,6 @@
 -- Certified tables must agree with each other and with foundation (DESIGN §6.2). Zero rows = pass.
 --   1. pocore__year = sums of pocore__person__year, per fiscal year (movement module)
---   2. pocore_foundation__gift ties exactly to the gifts input (every gift once)
+--   2. pocore_foundation__gift ties exactly to the gifts input up to as_of (data through: every gift once)
 --   3. pocore__group people_in_group = membership rows at the latest month-end
 --   4. pocore__cohort__age__breakdown adds up to pocore__cohort__age, per cohort_type (cohort module)
 
@@ -30,7 +30,8 @@ with year_check as (
 gift_check as (
     select 1 as problem
     from (select count(*) as n, sum(amount) as amt from {{ ref('pocore_foundation__gift') }}) as f
-    cross join (select count(*) as n, sum(amount) as amt from {{ ref('pocore_input__gifts') }}) as c
+    cross join (select count(*) as n, sum(amount) as amt from {{ ref('pocore_input__gifts') }}
+                where gift_date <= date '2026-09-30') as c
     where f.n != c.n or abs(f.amt - c.amt) > 0.001
 ),
 
