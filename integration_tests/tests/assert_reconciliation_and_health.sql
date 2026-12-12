@@ -7,7 +7,7 @@
 --   excluded: category_grant 10000 (G012, 2025); capital_campaign 5000 (G014, 2026)
 -- Finance seed: 2024 = 175 (0% -> ok); 2025 = 10000 (engine +4.4% -> warn).
 -- Health:
---   data_freshness      latest gift 2026-09-01 -> 29 days -> ok
+--   data_freshness      latest gift 2026-09-01 -> 29 days -> warn (threshold 7)
 --   gifts_total 16, donors_total 11 (D11 created after as_of), gifts_after_as_of 1 (G018)
 --   suspected_unlinked_recurring 0 -> ok
 --   recurring_share_drop  Sep 2026: 1 of 1 recurring = 1.0;
@@ -54,8 +54,8 @@ health_checks as (
 status_checks as (
     select check_id || ':' || scope || ' status=' || status as check_name, 0.0 as actual, 1.0 as expected
     from health
-    where (check_id || ':' || scope) in ('finance_match:2025', 'empty_groups:all', 'months_without_gifts:all') and status != 'warn'
-       or (check_id || ':' || scope) in ('finance_match:2024', 'data_freshness:all', 'recurring_share_drop:all') and status != 'ok'
+    where (check_id || ':' || scope) in ('finance_match:2025', 'empty_groups:all', 'months_without_gifts:all', 'data_freshness:all') and status != 'warn'
+       or (check_id || ':' || scope) in ('finance_match:2024', 'recurring_share_drop:all') and status != 'ok'
        or (check_id = 'empty_groups' and detail != 'std_new_v1')
 )
 

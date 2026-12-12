@@ -37,7 +37,6 @@ Experiments (assignment, treatment lists, results, compliance) get their own spe
 # client dbt_project.yml
 vars:
   po_donor_engine:
-    as_of: "{{ env_var('PO_AS_OF', '2026-10-31') }}"   # scheduler sets PO_AS_OF; fallback is for local dev only (see D3)
     donors_model: conform_donors   # default: donors
     gifts_model:  conform_gifts    # default: gifts
 ```
@@ -395,8 +394,8 @@ Two serving tables (in `pode_srv`, D13: client and consultant both read them):
 
 | check | warns when |
 |---|---|
-| `data_freshness` | latest gift > 45 days before `as_of` |
-| `gifts_after_as_of` | info: count (ignored by every metric) |
+| `data_freshness` | latest gift > 7 days before `as_of` (a stalled source sync) |
+| `gifts_after_as_of` | info: count (in reconciliation, not in the engine) |
 | `months_without_gifts` | any month in the lookback, from the first gift on, has no gifts |
 | `recurring_share_drop` | latest complete month's recurring share < half the prior 12 months' |
 | `suspected_unlinked_recurring` | any (same logic as the warn test, shared macro) |
@@ -474,7 +473,7 @@ Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Module
   - Default is the **household** for clients that use direct mail; contacts are acceptable for email-only programs.
   - One grain per client, chosen in conform, documented, and not changed.
   - The engine doesn't know which grain it is.
-- **D3 Time:** `as_of` is a required var, and the engine never calls `current_date()`. Same inputs and same `as_of` give the same outputs.
+- **D3 Time:** `as_of` = data through = **yesterday**, the build day minus one; clients set nothing. Nothing dated after it enters the engine; report periods are query filters, and past month-ends stay in the month-end tables, so there is no re-running as of an old date. Var `as_of` overrides it only so the integration tests can freeze "today" on fixed seeds. (Was: a required var, 2026-12-11.)
 - **D4 Refunds:** separate rows with negative amount, dated at the refund date, with `is_refund = true`. Accepted consequence: a gift inside a KPI window that is refunded after the window still counts as "gave."
 - **D5 Currency and timezone:**
   - A single reporting currency; multi-currency is out of scope.
@@ -502,7 +501,7 @@ Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Module
   - Upgrade path: the optional `donor_attribute_history` input (§6.3). This is non-breaking.
   - Recommended for every client from day one: a dbt snapshot of the donors conform model. History can only be collected going forward, so it's cheap insurance even before the engine uses it.
 - **D8 Group config:** custom group rules live in YAML (vars), not seeds. YAML is read at compile time with no warehouse round-trip, and it is versioned in git. Details are in §5a.
-- **D9 The engine is always idempotent.** Same inputs and same `as_of` give the same outputs, and any model can be fully rebuilt at any time. Real-world events (experiment launches, sends) come in as **inputs**, never as stateful models.
+- **D9 The engine is always idempotent.** Same inputs on the same day give the same outputs (finished windows don't change from day to day), and any model can be fully rebuilt at any time. Real-world events (experiment launches, sends) come in as **inputs**, never as stateful models.
 - **D10 Warehouses:**
   - **BigQuery** (demo/dev) and **DuckDB/MotherDuck** are first-class from day one. `integration_tests/` run on local DuckDB: fast, free, no credentials, and it keeps the SQL portable.
   - **Snowflake** is added when the first Snowflake client arrives.
@@ -545,7 +544,7 @@ Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Module
 
   | name | means |
   |---|---|
-  | `as_of` (var) | the pipeline cutoff passed in (D3) |
+  | `as_of` | data through: yesterday (D3) |
   | `snapshot_date` | the month-end a row describes; the latest one is the last month-end on or before `as_of` |
   | `anchor_date` | a snapshot date used as the start of a KPI window (outcomes, internal metrics) |
   | `donors_at_snapshot` | donors in the group on `snapshot_date` |

@@ -146,10 +146,10 @@ finance as (
 checks as (
 
     select 'data_freshness' as check_id, 'all' as scope,
-           'Days between the latest gift (on or before as_of) and as_of' as description,
+           'Days between the latest gift and as_of (yesterday): a stalled source sync shows here' as description,
            cast({{ dbt.datediff('max(gift_date)', pocore_client_config__as_of_date(), 'day') }} as {{ float }}) as value,
-           cast(45 as {{ float }}) as threshold,
-           case when {{ dbt.datediff('max(gift_date)', pocore_client_config__as_of_date(), 'day') }} > 45 then 'warn' else 'ok' end as status,
+           cast(7 as {{ float }}) as threshold,
+           case when {{ dbt.datediff('max(gift_date)', pocore_client_config__as_of_date(), 'day') }} > 7 then 'warn' else 'ok' end as status,
            'latest gift ' || cast(max(gift_date) as {{ str }}) as detail
     from gifts_to_as_of
 

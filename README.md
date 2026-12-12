@@ -159,7 +159,6 @@ vars:
   po_core:
     people_model: conform_people
     gifts_model: conform_gifts
-    as_of: "{{ env_var('PO_AS_OF') }}"      # the month-end to report as of
     rollups:                                 # optional: extra person columns from gifts
       - {source: gift, agg: count, label: 100_plus, where: "amount >= 100", window: lifetime}
       # -> rollup_gift_count_100_plus_lifetime, usable in group rules

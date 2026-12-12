@@ -94,9 +94,8 @@ vars:
     acquisition_channel_bands: []
     gifts_extra_columns: []
     # Time
-    # `as_of` = DATA THROUGH: the last date the client's data is complete (normally yesterday). Nothing
-    # dated after it enters the engine; report periods are query filters. Deliberately NO default: it must
-    # come from the client (env var PO_AS_OF). See D3.
+    # Data through = yesterday (the build day minus one), automatically: nothing dated later enters the
+    # engine; report periods are query filters. No setting (var `as_of` exists only for the tests).
     fiscal_year_start_month: 1        # 1 = calendar year; 4 = April, 7 = July ... (FY named by its end year)
     snapshot_lookback_months: 72      # month-end rows kept (earlier history still counts in lifetime values)
     # Definitions
