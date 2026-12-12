@@ -343,12 +343,10 @@ def main():
         _, table = adapter.execute(sql, auto_begin=True, fetch=True)
         return [dict(zip(table.column_names, row)) for row in table.rows]
 
-    project_vars = adapter.config.vars.to_dict()
-    insights = project_vars.get("module__insights") or (project_vars.get("po_core") or {}).get("module__insights") or {}
-    window_days = int(insights.get("window_days", 365))
-
     all_match = True
     with adapter.connection_named("pocore-reconcile"):
+        # the cube's window, as the engine reads it (its default included)
+        window_days = int(adapter.execute_macro("pocore_client_config__insights_settings")["window_days"])
         for check in CHECKS:
             if check.get("query") == "finished_month_ends":
                 all_match &= compare(check, finished_month_ends(fetch, engine, MetricFlowQueryRequest),
