@@ -47,7 +47,15 @@ tell where facts live.
 
 Every table gets a semantic model. Group and experiment rows hold **values worked out per group or test**
 (is testable, the readout): they are attributes of that group or test and **don't recalculate under a filter**.
-Their descriptions say so, and they are not offered as metrics to slice.
+
+**What can't be added up, the design can't add up** (enforced, not just described):
+- A value worked out per group or test is a **dimension** of that entity, never a metric. MetricFlow only
+  aggregates metrics, so it can be shown or grouped by, not summed.
+- Joins only go many-to-one (MetricFlow refuses fan-out). Person rows can carry their group's attributes
+  ("people, by whether their group is testable"); a group's value can never be repeated per person and summed.
+- Snapshot counts carry `non_additive_dimension` on month-end, so they're never added across month-ends.
+- If a saved query needs a metric, statistics queries use a plain `groups` / `tests` count and group by the
+  statistic dimensions.
 
 ## What goes away
 
