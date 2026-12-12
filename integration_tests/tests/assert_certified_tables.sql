@@ -4,7 +4,7 @@
 -- std_lapsed_v1 at 2026-09-30 = {D01, D04, D06, D10} (see assert_group_membership).
 --   summary: people_in_group = 4, primary window 180
 --   roster:  exactly those 4 donors
---   trend:   the 2026-09-30 row has people_in_group = 4
+--   members: 4 rows in the membership table at 2026-09-30; D04 joined that month-end, nobody left
 
 with checks as (
 
@@ -28,18 +28,18 @@ with checks as (
     -- Flows into std_lapsed_v1 at 2026-09-30 vs 2026-08-31:
     --   08-31 lapsed: D01, D06, D10. D04 was still active (only gift 2025-09-01 -> 364 days).
     --   09-30: D04 is at 394 days -> lapsed. So 1 donor ENTERS (D04) and nobody leaves.
-    select 'flows entering lapsed 2026-09',
-           (select people_entering from {{ ref('pocore__group__month') }}
-             where group_id = 'std_lapsed_v1' and month_end_date = cast('2026-09-30' as date)),
+    select 'terms joining lapsed 2026-09',
+           (select count(*) from {{ ref('pocore__person__group__term') }}
+             where group_id = 'std_lapsed_v1' and joined_month_end = cast('2026-09-30' as date)),
            1
     union all
-    select 'flows leaving lapsed 2026-09',
-           (select people_leaving from {{ ref('pocore__group__month') }}
-             where group_id = 'std_lapsed_v1' and month_end_date = cast('2026-09-30' as date)),
+    select 'terms leaving lapsed 2026-09',
+           (select count(*) from {{ ref('pocore__person__group__term') }}
+             where group_id = 'std_lapsed_v1' and left_month_end = cast('2026-09-30' as date)),
            0
     union all
-    select 'trend people_in_group',
-           (select people_in_group from {{ ref('pocore__group__month') }}
+    select 'members at 2026-09-30',
+           (select count(*) from {{ ref('pocore_foundation__person__group__month_end') }}
              where group_id = 'std_lapsed_v1' and month_end_date = cast('2026-09-30' as date)),
            4
 

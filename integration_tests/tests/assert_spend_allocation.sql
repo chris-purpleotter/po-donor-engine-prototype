@@ -1,5 +1,3 @@
-{{ config(enabled=po_core.pocore_client_config__module_enabled('cohort')) }}
-
 -- v0.13.0 spend -> cost per new donor (pocore_foundation__person__acquisition). Zero rows = pass.
 -- seeds/raw_spend.csv: Web 2025 $200 + $100 (no vendor), Direct Mail 2023 $80, Face to Face 2026 $500,
 -- Event 2022 $100 (no new Event donors that year -> not allocated).

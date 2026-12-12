@@ -1,9 +1,9 @@
 {#
   Is an OPTIONAL module on? A module's models call this in their config:
-    {{ config(enabled=pocore_client_config__module_enabled('cohort')) }}
+    {{ config(enabled=pocore_client_config__module_enabled('insights')) }}
   Client switch (their dbt_project.yml), keeping the rest of the module's settings in place:
-    vars: {po_core: {module__cohort: {enabled: false}}}
-  Optional modules default to on. The required module (group) has no switch.
+    vars: {po_core: {module__insights: {enabled: false}}}
+  Optional modules (insights, experiment) default to on. group and cohort have no switch (always built).
 
   Rule for engine authors: nothing outside a module may ref() a model inside it, or dbt
   fails at parse time when the module is off.
@@ -18,8 +18,11 @@
 #}
 
 {% macro pocore_client_config__module_enabled(module) %}
-    {%- if module not in ['movement', 'cohort', 'insights', 'experiment'] -%}
-        {{ exceptions.raise_compiler_error("po_core: pocore_client_config__module_enabled called with '" ~ module ~ "'; optional modules: movement, cohort, insights, experiment") }}
+    {%- if module in ['movement', 'cohort'] -%}
+        {{ exceptions.raise_compiler_error("po_core: the " ~ module ~ " module has no switch since step 4 of DESIGN_foundation_semantic.md (its tables are foundation tables, always built). Remove the config(enabled=pocore_client_config__module_enabled('" ~ module ~ "')).") }}
+    {%- endif -%}
+    {%- if module not in ['insights', 'experiment'] -%}
+        {{ exceptions.raise_compiler_error("po_core: pocore_client_config__module_enabled called with '" ~ module ~ "'; optional modules: insights, experiment") }}
     {%- endif -%}
     {#- experiment also needs its input: no assignments, nothing to read out -#}
     {%- if module == 'experiment' and var('experiment_assignments_model', none) is none -%}

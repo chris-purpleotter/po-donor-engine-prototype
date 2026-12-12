@@ -13,8 +13,8 @@ or agent shows comes from a MetricFlow query over it, so an analyst can check an
   status, finished outcome windows, what counts as a gift). Metrics are thin: mostly "sum this flag".
 - **Modules = switches, where a switch is needed.** A module adds foundation tables, their semantic models and saved
   queries. Movement and cohort facts are always built (step 2: dbt v2 can't build a project whose metrics sit on a
-  switched-off semantic model; it ignores `enabled` on metrics). Their switches turn off only their summary tables,
-  so they retire with those in step 4. Experiment keeps its switch (it needs the client's assignments, and has no
+  switched-off semantic model; it ignores `enabled` on metrics). Their switches turned off only their summary tables,
+  and retired with those in step 4. Experiment keeps its switch (it needs the client's assignments, and has no
   metrics on its models).
 - **MetricFlow = the only way numbers come out.** Reports are saved queries. The agent queries only through
   MetricFlow (no raw SQL tool). Every chart and answer names the query behind it.
@@ -194,7 +194,7 @@ Each step ships on its own and can stop there.
 2. **Prove.** A saved query for each summary-table number the report reads (not every column), and a reconcile
    per pair: `integration_tests/scripts/reconcile_saved_queries.py` runs each saved query through MetricFlow and
    compares it with the table, through dbt's adapter, so the same checks run on the test DuckDB and on a client's
-   warehouse (temporary: deleted with the tables in step 4). Statistics that aren't sums or ratios (the cohort
+   warehouse (kept in step 4 as the permanent saved-query check, against hand-worked values). Statistics that aren't sums or ratios (the cohort
    value cap, payback month) need a decision: a per-person foundation column, or the report.
 3. **Switch the report.** pocore-insights reads saved queries with the period filter. Gate: reports identical to
    today's apart from period handling.
@@ -204,6 +204,17 @@ Each step ships on its own and can stop there.
    year picker, the finished-numbers rule). `as_of` = yesterday: the template now counts "this time last year"
    months from the latest month-end on or before as_of, as the engine does.
 4. **Delete** the summary and config export tables. Update SPEC's output contract. Migrate nonprofit-analytics.
+   a) Done 2026-12-12 on branch `step4-delete`: the summary tables, the old-name copies, `pocore_group__flows__month`
+   and the unread exports (`insights_month`, `_next_gift`, `_tenure`) deleted; the movement and cohort switches
+   removed (a client's `module__cohort.enabled` stops the build with a message). The reconcile script became
+   `integration_tests/scripts/check_saved_queries.py`, permanent: each saved query against hand-worked values
+   (`integration_tests/saved_query_expectations.yml`, taken from the retired table tests). Table tests that checked
+   foundation logic now read the foundation (payback, group size, terms vs membership). SPEC §3 rewritten.
+   Gone with the tables, unread by the report: sustainer CPA / LTV:CPA, first-gift return per $1,
+   `pocore__group__month`'s per-group trend columns.
+   b) Still to do: the report config exports and the cube (pocore-insights reads the semantic layer's metadata and
+   asks MetricFlow for the cube), 1c (client columns), nonprofit-analytics (pins v0.19.1, so unaffected until it
+   upgrades: its marts read `pocore__year`, `pocore__group__month`, `pocore__group`, `pocore__person__year`).
 
 ## Open questions
 

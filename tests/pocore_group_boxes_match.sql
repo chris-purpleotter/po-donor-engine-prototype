@@ -1,7 +1,7 @@
 {{ config(enabled=pocore_client_config__module_enabled('insights')) }}
 
 -- "Start from" must show exactly the group (v0.19.0): for every group with boxes in the report, its people
--- now (pocore__group) equal the report's count when those boxes are ticked (the cube's 'now' rows).
+-- now (pocore_foundation__group) equal the report's count when those boxes are ticked (the cube's 'now' rows).
 -- Returns the groups that disagree. Zero rows = pass.
 -- Groups and their boxes come from pocore_client_config__group_boxes() (only groups whose box
 -- dimensions are all report dimensions). With none, the test selects nothing and passes.
@@ -13,7 +13,7 @@ select 1 as group_id where 1 = 0
 {%- else %}
 with cube_now as (select * from {{ ref('pocore_export__insights_cube') }} where period = 'now'),
 
-group_counts as (select group_id, people_in_group from {{ ref('pocore__group') }}),
+group_counts as (select group_id, people_in_group from {{ ref('pocore_foundation__group') }}),
 
 -- One row per group: the cube's 'now' people summed over the ticked boxes. The where clause
 -- compiles to e.g.  lifecycle_stage in ('Lapsed') and lifetime_giving_band in ('$100 - $249', ...)

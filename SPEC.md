@@ -4,6 +4,8 @@ Status: **draft** · 2026-11-10 · dbt package name: `po_donor_engine`
 
 > **v0.2.0 (branch `v0.2.0`):** the package is now `po_core` (prefix `pocore_`), the entity `donor` is `person`, and the serving layer is replaced by **foundation** and **certified** tables. **`DESIGN_v0.2.0.md` supersedes** this spec's §3 (serving outputs), D13 (naming) and the layer table, and adds the new rules. Model and macro names below still use the old `pode_` prefix; read them as `pocore_`. A full fold-in of the design into this spec is still to do.
 
+> **2026-12-12:** §3 is rewritten for the semantic layer (MetricFlow over the foundation; no summary tables).
+
 > **Status 2026-12-04 (engine v0.19.0):** this is still the day-one spec, and much of it is out of date (old
 > `pode_` names, removed features such as baseline breakdowns). Up to date: **§6.0 Conform requirements**, §5's band
 > columns, §6.5, §10. For everything else read `DESIGN_v0.2.0.md` (version records), `VISION.md` (scope),
@@ -84,26 +86,53 @@ They can also override `generate_schema_name` / `generate_alias_name`, set `+dat
 
 ---
 
-## 3. Serving outputs (day one)
+## 3. Outputs (rewritten 2026-12-12, step 4 of `DESIGN_foundation_semantic.md`)
 
+Numbers come out through **MetricFlow**: the engine's metrics and saved queries over the foundation tables. There are
+no summary tables. A report, a BI tool or the agent runs a saved query (or a metric query), and can name it, so an
+analyst can rerun it, read its SQL (`mf query ... --explain`) or add it up from the foundation by hand.
 
-Everything a client exposes lives in one schema, `pode_srv` (D13). Each table is a final answer at its stated grain. The full calculation tables behind them are internal (`pode_mtr__*`).
+**Foundation** (schema `pocore_foundation`; every table has a semantic model; keys and `relationships` tested):
 
-| table | grain | answers |
-|---|---|---|
-| `pode_srv__group_summary` | group | Who to focus on: size now, headline rate, detectable lift, testable?, value per +1 point |
-| `pode_srv__group_summary_by_slice` | group × slice (`slice_by` = a breakdown column) | The same, split by channel / region / first-gift band / `attr_*` |
-| `pode_srv__test_planning` | group × window × holdout % | Compare test options: detectable lift vs donors held out |
-| `pode_srv__group_trend` | group × month-end | Size, entering / leaving, and gave / retained / revenue rates over time |
-| `pode_srv__group_roster` | group × donor (latest month-end) | Who is in each group, to act on |
-| `pode_srv__donor_movement` | fiscal year | New / second year / continuing / reactivated / reactivated second year / lost; retention |
-| `pode_srv__donor_cohorts` | acquisition cohort × year | Each first-gift cohort through later years |
-| `pode_srv__sustainer_ltv` | start cohort × slice | Sustainers started, survival at month N, LTV at N months; CPA and LTV:CPA when cost is supplied |
-| `pode_srv__stage_transitions` | from month-end × horizon (3/12/24/36 months) × from stage × to stage | The donor journey: of donors in a stage then, where are they N months later; `is_latest` for an always-current view |
-| `pode_srv__reconciliation` | month × category × donor type × eligibility × gift type × refund | Sign-off totals; every gift once, additive (§6.4) |
-| `pode_srv__project_health` | check (finance: per year) | Is this project healthy? Freshness, gaps, recurring linking, empty groups, finance match (§6.4) |
+| table | grain |
+|---|---|
+| `pocore_foundation__person` | person |
+| `pocore_foundation__person__acquisition` | new donor (cost per new donor, from spend) |
+| `pocore_foundation__gift` | gift |
+| `pocore_foundation__date` | day (time spine, fiscal periods, `is_complete_month`) |
+| `pocore_foundation__spend` | month × channel × vendor (no rows without `spend_model`) |
+| `pocore_foundation__person__month_end` | person × month-end |
+| `pocore_foundation__person__fiscal_year` | person × fiscal year (movement status, own last year, same period) |
+| `pocore_foundation__person__sustainer_month` | monthly donor × month since start |
+| `pocore_foundation__person__donor_age` | new donor × age checkpoint (value to date, capped value) |
+| `pocore_foundation__channel__payback` | channel × recruiting year (no rows without cost) |
+| `pocore_foundation__person__group__month_end` | person × group × month-end |
+| `pocore_foundation__group` | group (size, baseline, detectable lift, is testable) |
+| `pocore_foundation__group__test_option` | group × outcome window × holdout % |
+| `pocore_foundation__person__experiment` | person × test (experiment module) |
+| `pocore_foundation__experiment` | test: the readout (experiment module) |
 
-### 3.1 Baselines and power (internal: `pode_mtr__group_baselines`, `pode_mtr__group_power`)
+**Saved queries** (`models/6__semantic/_pocore_saved_queries.yml`): `giving_by_month(_and_channel)`,
+`donor_file_by_year(_and_channel)`, `donor_movement_by_year`, `monthly_donor_retention(_by_year,
+_by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `one_time_donors_by_cohort_year`,
+`lifecycle_by_month_end`, `people_by_signup_month`, `acquisition_spend_by_month`, `channel_payback`,
+`experiment_results`. Values worked out per group, test or channel (is testable, the readout, the payback month) are
+dimensions of that entity, never metrics: shown or grouped by, not added up.
+
+**Certified** (schema `pocore`): `pocore__person__group` (the roster: who is in each group now, to act on) and
+`pocore__person__group__term` (who joined and left each group when).
+
+**Admin** (schema `pocore`): `pocore_admin__reconciliation` (sign-off totals, every gift once) and
+`pocore_admin__health` (§6.4).
+
+**Report exports** (insights module, until the report reads the semantic layer's own metadata):
+`pocore_export__insights_settings`, `_dimensions`, `_measures`, `_group_boxes`, `_cube`.
+
+Tests: engine logic is checked by dbt tests on the fixture; the saved queries' results by
+`integration_tests/scripts/check_saved_queries.py` against hand-worked values
+(`integration_tests/saved_query_expectations.yml`), run after `dbt build`.
+
+### 3.1 Baselines and power (internal: `pocore_group__baselines__month`, `pocore_group__power` → `pocore_foundation__group`, `pocore_foundation__group__test_option`)
 
 **Baselines:** one row per group × breakdown × KPI × window × anchor date: `n` (members on the anchor, always the denominator), `value`, `variance` (`p(1−p)` for rates, sample variance for means), `is_window_complete` (incomplete rows are kept, flagged, never pooled). Rate KPIs also carry `revenue_gap_per_success`: capped window revenue among donors who succeeded minus among those who didn't.
 
@@ -115,7 +144,7 @@ Everything a client exposes lives in one schema, `pode_srv` (D13). Each table is
 | `baseline_recent` | last 3 | context: has something changed lately? |
 | `baseline_same_season` | 11–13 months before `as_of` | **planning**: a test launched now runs through the same season. Year-end giving makes "recent" wrong every autumn. |
 
-`baseline_planning` = same-season, else recent (`planning_basis` says which). `mde_abs_planning`, `is_testable` and the srv planning numbers use it. Known limit: after an unusual year (e.g. a surge), last year's season overstates this one. A first version, expected to be tuned with fundraisers.
+`baseline_planning` = same-season, else recent (`planning_basis` says which). `mde_abs_planning`, `is_testable` and the test options use it. Known limit: after an unusual year (e.g. a surge), last year's season overstates this one. A first version, expected to be tuned with fundraisers.
 
 MDE = (z₁₋α/₂ + z_power) · √(variance · (1/n_treatment + 1/n_holdout)). `is_testable` = relative MDE ≤ `max_plausible_relative_lift` (0.5). `readout_date_if_launched_now` = `as_of + outcome_window_days`.
 
@@ -135,11 +164,11 @@ MDE = (z₁₋α/₂ + z_power) · √(variance · (1/n_treatment + 1/n_holdout)
 
 Day-one deliverable phrased for the client: *"A 15% holdout on lapsed donors detects a 3-point reactivation lift, readable by May."*
 
-### 3.2 Sustainer LTV (`pode_mtr__sustainer_month` → `pode_srv__sustainer_ltv`)
+### 3.2 Sustainer LTV (`pocore_foundation__person__sustainer_month` → saved query `monthly_donor_retention_by_year`)
 
 - Month 1 = month of the donor's first recurring payment (donor-level: restarts keep the original start). Revenue = recurring payments only.
 - Survival at month N and LTV through month N divide by sustainers who have **reached** month N; null until someone has. Never extrapolated. (The demo's spreadsheet method divides by all starters; the two agree exactly for cohorts that have all reached N.)
-- Cost is optional: the client adds `acquisition_cost` to `donors_extra_columns`. Paid = cost > 0. CPA = cost ÷ paid sustainers; LTV:CPA = paid sustainers' LTV ÷ CPA.
+- Cost: cost per new donor and payback by channel are `pocore_foundation__person__acquisition` and `pocore_foundation__channel__payback`. The sustainer CPA and LTV:CPA columns went with the cohort summary tables in step 4 (no report used them); a metric on the foundation when someone asks.
 - Vars: `sustainer_survival_months` [2, 6, 12, 24], `sustainer_ltv_horizons_months` [12, 24, 60].
 - Attribution modelling (how cost is allocated) stays in the client's conform, not the engine.
 

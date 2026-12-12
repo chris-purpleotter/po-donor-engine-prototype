@@ -23,15 +23,6 @@ models:
       - name: anchor_date
         data_tests: [not_null]
 
-  - name: pocore_group__flows__month
-    description: >
-      One row per group x snapshot date: donors_entering (in the group now, not at the previous
-      month-end) and donors_leaving (the reverse). Null for the first snapshot in the window.
-    data_tests:
-      - pocore_unique_combination:
-          arguments:
-            columns: ['group_id', 'snapshot_date']
-
   - name: pocore_group__power
     description: >
       One row per group x KPI x window x baseline lookback x holdout %: pooled, recent,

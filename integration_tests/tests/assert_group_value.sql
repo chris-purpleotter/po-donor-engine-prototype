@@ -7,7 +7,7 @@
 -- it now shows 0 donors, not a stale count (std_new_v1 is empty at 2026-09-30; it last had
 -- a member at 2025-11-30).
 
-{%- for m in ['pocore__group'] %}
+{%- for m in ['pocore_foundation__group'] %}
 select '{{ m }}' as model, group_id
 from {{ ref(m) }}
 where abs(value_per_point - people_in_group * 0.01 * revenue_per_extra_donor) > 0.001

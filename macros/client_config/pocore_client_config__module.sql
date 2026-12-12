@@ -6,14 +6,13 @@
         po_core:
           module__group:
             groups: [...]
-          module__cohort:
-            enabled: false            # optional modules only: switch off without deleting the block
           module__insights:
+            enabled: false            # insights and experiment only: switch off without deleting the block
             client_name: "Acme"
 
-  Optional modules (movement, cohort, insights, experiment) have `enabled` (default true). The required module
-  (group) has no `enabled`: the certified group tables, insights and admin depend on it. A setting
-  a module doesn't have (a typo, or `enabled` on group) stops the build and lists the real ones.
+  insights and experiment have `enabled` (default true). group and cohort have no switch: their tables are
+  always built (cohort's foundation tables are built even with no monthly donors). A setting a module doesn't
+  have (a typo, or `enabled` on cohort) stops the build and lists the real ones.
 
       pocore_client_config__module('group').groups      -> the client's groups, or []
 
@@ -27,11 +26,10 @@
               summary_holdout_pct 15 (must be in holdout_grid), summary_default_window_days 180;
               tenure_bands_months [1, 2, 3, 4, 6, 12, 24] (how long people had been in a group:
               joined that month, 1, 2, 3, 4-5, 6-11 months, 1-2 years, 2+ years before)
-    movement  enabled
-    cohort    enabled; survival_months [2, 6, 12, 24] ("still giving in month N");
+    cohort    survival_months [2, 6, 12, 24] ("still giving in month N");
               ltv_horizons_months [12, 24, 60] (cumulative revenue per starter through month N);
               value_horizons_months [3, 6, 12, 24, 36] (first-gift cohorts: the ages, in months
-              since the first gift, that get a row: value, capped value, second gift, return per $1)
+              since the first gift, that get a row: value, capped value, second gift)
     experiment enabled (and only when experiment_assignments_model is set); tests [] (one per test the
               client ran: id, label, measure (default gave), window_days (default 90; one of the
               measure's windows), control_pct (the share they meant to hold back), group_id
@@ -57,11 +55,7 @@
             'summary_default_window_days': 180,
             'tenure_bands_months': [1, 2, 3, 4, 6, 12, 24],
         },
-        'movement': {
-            'enabled': true,
-        },
         'cohort': {
-            'enabled': true,
             'survival_months': [2, 6, 12, 24],
             'ltv_horizons_months': [12, 24, 60],
             'value_horizons_months': [3, 6, 12, 24, 36],
@@ -95,6 +89,9 @@
         {#- Migration guard: settings removed in v0.14.0 get a specific message, not just "no setting". -#}
         {%- if name == 'group' and key in ['standard_splits', 'group_sets'] -%}
             {{ exceptions.raise_compiler_error("po_core: module__group." ~ key ~ " was removed in v0.14.0. A group is one rule: write each population you want as its own custom group (e.g. cust_lapsed_f2f_v1 with rule \"lifecycle_stage = 'lapsed' and acquisition_channel = 'Face to Face'\").") }}
+        {%- endif -%}
+        {%- if name == 'cohort' and key == 'enabled' -%}
+            {{ exceptions.raise_compiler_error("po_core: module__cohort.enabled was removed in step 4 of DESIGN_foundation_semantic.md: the cohort tables are foundation tables, always built (the old summary tables it switched are gone). Delete the setting.") }}
         {%- endif -%}
         {%- if key not in defaults[name] -%}
             {{ exceptions.raise_compiler_error("po_core: module__" ~ name ~ " has no setting '" ~ key ~ "'. Settings: " ~ defaults[name].keys() | join(', ')) }}
