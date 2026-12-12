@@ -116,7 +116,7 @@ CHECKS = [
         saved_query="monthly_donor_retention_by_year",
         table_sql="""select *, case when age_months = 1 then people_started else 0 end as month_1_started
                      from {pocore__cohort__age}
-                     where cohort_type = 'first_recurring' and people_observed > 0""",
+                     where cohort_type = 'first_recurring'""",
         keys={"person_sustainer_month__start_month__fiscal_year": "cohort_year",
               "person_sustainer_month__month_number": "age_months"},
         columns={"sustainers_started": "month_1_started", "sustainer_months_observed": "people_observed",
@@ -129,8 +129,7 @@ CHECKS = [
         table_sql="""select *, case when age_months = 1 then people_started else 0 end as month_1_started,
                             nullif(breakdown_value, 'unknown') as channel
                      from {pocore__cohort__age__breakdown}
-                     where cohort_type = 'first_recurring' and breakdown_by = 'acquisition_channel'
-                       and people_observed > 0""",
+                     where cohort_type = 'first_recurring' and breakdown_by = 'acquisition_channel'""",
         keys={"person_sustainer_month__start_month__fiscal_year": "cohort_year",
               "person_sustainer_month__month_number": "age_months",
               "person__acquisition_channel": "channel"},

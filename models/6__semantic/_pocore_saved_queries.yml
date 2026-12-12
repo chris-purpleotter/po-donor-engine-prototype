@@ -87,14 +87,12 @@ saved_queries:
 
   - name: monthly_donor_retention_by_year
     label: Monthly donors, still giving, by start year
-    description: "monthly_donor_retention by the fiscal year of the start instead of the month. Monthly donors started = the month 1 row's count (blank on later months). Finished months only."
+    description: "monthly_donor_retention by the fiscal year of the start instead of the month. Monthly donors started = the month 1 row's count (0 on later months). Every month that has started; observed, still giving and revenue count finished months only (0 observed = not finished yet)."
     query_params:
       metrics: [sustainers_started, sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate]
       group_by:
         - "TimeDimension('person_sustainer_month__start_month', 'fiscal_year')"
         - "Dimension('person_sustainer_month__month_number')"
-      where:
-        - "{{ Dimension('person_sustainer_month__is_observed') }} = true"
 
   - name: monthly_donor_retention_by_year_and_channel
     label: Monthly donors, still giving, by start year and recruitment channel
@@ -105,8 +103,6 @@ saved_queries:
         - "TimeDimension('person_sustainer_month__start_month', 'fiscal_year')"
         - "Dimension('person_sustainer_month__month_number')"
         - "Dimension('person__acquisition_channel')"
-      where:
-        - "{{ Dimension('person_sustainer_month__is_observed') }} = true"
 
   - name: new_donor_value_by_age
     label: What new donors were worth, by months since their first gift
