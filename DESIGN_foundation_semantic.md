@@ -33,8 +33,9 @@ semantic definitions live with whoever owns the table.**
   own name. A name clash with an engine column stops the build (that check exists:
   `pocore_client_config__client_columns`). One people table, one gifts table, one name per column everywhere.
 - **The semantic layer (semantic models, metrics, saved queries) leaves the package** and lives in a **reference
-  project** in the engine repo (today's `integration_tests`, to be renamed): a working client project with every
-  module on, built and checked on every engine build (DuckDB tests, `check_saved_queries.py`).
+  folder** in the engine repo, `integration_reference/` (only what a client copies), built by the test project
+  `integration_tests` as a client would build it, with every module on, on every engine build (DuckDB tests,
+  `check_saved_queries.py`).
 - **Every client copies the reference's scaffold views** (they are the client's foundation, see Names below) and owns
   the copy. The scaffold YAML is what adds MetricFlow and the report:
 
@@ -155,7 +156,10 @@ input), `pocore_build__` (clashes with `dbt build`).
 1. **Rename the entity `group`** (reserved in BigQuery) before `run.sh` validates with warehouse checks; the report asks
    for `person_group_month__group` today, so the report changes with it.
 2. ~~Scaffold names~~: decided, `foundation__<grain>` (above).
-3. **Rename `integration_tests`** to say what it is now (e.g. `reference_project/`), README pointing clients to it.
+3. ~~Rename `integration_tests`~~: decided 2026-12-14, it stays the engine's test project. The reference is its own
+   folder beside it, **`integration_reference/`**, holding only what a client copies; `integration_tests` builds it
+   with `model-paths: ["models", "../integration_reference"]` (tested on Fusion 2.0.19 and Core 1.12.8: models and
+   semantic YAML from a folder outside the project load, `mf query` works), so the reference is tested on every build.
 4. **Optional modules** lose their Jinja switches: a client without experiments doesn't copy the experiment pair. The
    experiment tables still build only with the module on.
 5. **Client gift columns** into `pocore_foundation__gift` (the test did people only).
