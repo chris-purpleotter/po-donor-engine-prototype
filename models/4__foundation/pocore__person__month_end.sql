@@ -1,5 +1,5 @@
 {#
-  pocore_foundation__person__month_end — ONE ROW PER PERSON x MONTH-END (the last
+  pocore__person__month_end — ONE ROW PER PERSON x MONTH-END (the last
   `snapshot_lookback_months` month-ends up to as_of, from the month the person existed).
   The SNAPSHOT FACT of the foundation star: a MOMENT, so never sum across month-ends.
 
@@ -21,8 +21,8 @@
 
   Not summable across month-ends: lifetime, 12-month, year-to-date and prior-year values are
   running totals as of each month-end, and outcome windows overlap. Sum across PEOPLE at one
-  month-end only. For giving per period use pocore_foundation__gift.
-  Who the person is (region, channel): join pocore_foundation__person on person_id.
+  month-end only. For giving per period use pocore__gift.
+  Who the person is (region, channel): join pocore__person on person_id.
 
   Built by joining the two rollups 1:1 on (person_id, month-end): the lookahead has exactly one
   row per lookback row (its anchors are the lookback's snapshot dates), so the inner join drops

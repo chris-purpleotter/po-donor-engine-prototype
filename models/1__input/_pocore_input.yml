@@ -51,7 +51,7 @@ models:
               config: {severity: warn}
       - name: acquisition_cost
         data_type: "{{ 'numeric' if target.type == 'bigquery' else 'numeric(18,2)' }}"   # must mirror macros/helpers/pocore_helpers__type_money.sql
-        description: "Optional: what it cost to recruit this person, when the client knows it per person. Null when the client's people model has no acquisition_cost column. Beats the spend allocation in pocore_foundation__person__acquisition."
+        description: "Optional: what it cost to recruit this person, when the client knows it per person. Null when the client's people model has no acquisition_cost column. Beats the spend allocation in pocore__person__acquisition."
 
   - name: pocore_input__gifts
     description: "Canonical gifts: every hard-credit revenue row, labelled, never dropped (D1). Soft credits excluded."

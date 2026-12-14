@@ -8,15 +8,15 @@ pocore__person__group__term as (select * from {{ ref('pocore__person__group__ter
 membership as (
     select person_id, group_id, month_end_date,
            cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'month_end_date')) }} as date) as previous_month_end
-    from {{ ref('pocore_foundation__person__group__month_end') }}
+    from {{ ref('pocore__person__group__month_end') }}
 ),
 
-pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
+pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
 month_ends as (
     select distinct month_end_date,
            cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'month_end_date')) }} as date) as previous_month_end
-    from pocore_foundation__person__month_end
+    from pocore__person__month_end
 ),
 
 first_month_end as (select min(month_end_date) as month_end_date from month_ends),
@@ -93,7 +93,7 @@ overlapping_terms as (
 next_gave as (
     select 'foundation' as group_id, cast(person_id as {{ dbt.type_string() }}) as detail,
            'gave_<N>d disagrees with next_gave_date' as problem
-    from pocore_foundation__person__month_end
+    from pocore__person__month_end
     where {% for w in po_core.pocore_engine_config__kpi_windows() %}
           gave_{{ w }}d <> case when next_gave_date <= cast({{ dbt.dateadd('day', w, 'month_end_date') }} as date) then 1 else 0 end
           {%- if not loop.last %} or {% endif %}

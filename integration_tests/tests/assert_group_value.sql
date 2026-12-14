@@ -7,7 +7,7 @@
 -- it now shows 0 donors, not a stale count (std_new_v1 is empty at 2026-09-30; it last had
 -- a member at 2025-11-30).
 
-{%- for m in ['pocore_foundation__group'] %}
+{%- for m in ['pocore__group'] %}
 select '{{ m }}' as model, group_id
 from {{ ref(m) }}
 where abs(value_per_point - people_in_group * 0.01 * revenue_per_extra_donor) > 0.001
@@ -19,9 +19,9 @@ where abs(value_per_point - people_in_group * 0.01 * revenue_per_extra_donor) > 
 
 union all
 select 'stale month_end_date' as model, group_id
-from {{ ref('pocore_foundation__group') }}
+from {{ ref('pocore__group') }}
 where month_end_date != cast('2026-09-30' as date)
 union all
 select 'std_new_v1 should be 0 now', group_id
-from {{ ref('pocore_foundation__group') }}
+from {{ ref('pocore__group') }}
 where group_id = 'std_new_v1' and people_in_group != 0

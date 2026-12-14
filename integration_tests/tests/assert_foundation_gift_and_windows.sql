@@ -20,7 +20,7 @@ expected_windows as (
 
 select e.gift_id as detail, 'gift flags' as problem
 from expected_gifts as e
-left join {{ ref('pocore_foundation__gift') }} as g on g.gift_id = e.gift_id
+left join {{ ref('pocore__gift') }} as g on g.gift_id = e.gift_id
 where g.gift_id is null
    or g.is_qualifying is distinct from e.is_qualifying
    or g.is_recurring_payment is distinct from e.is_recurring_payment
@@ -32,7 +32,7 @@ union all
 
 select cast(e.month_end_date as {{ dbt.type_string() }}), 'kpi windows'
 from expected_windows as e
-left join {{ ref('pocore_foundation__person__month_end') }} as p
+left join {{ ref('pocore__person__month_end') }} as p
     on p.person_id = 'D05' and p.month_end_date = e.month_end_date
 where p.person_id is null
    or p.gave_30d is distinct from e.gave_30d

@@ -1,7 +1,7 @@
 {{ config(enabled=pocore_client_config__module_enabled('experiment')) }}
 
 {#
-  pocore_foundation__person__experiment — ONE ROW PER TEST x PERSON (v0.18.0): each person on a test list, which
+  pocore__person__experiment — ONE ROW PER TEST x PERSON (v0.18.0): each person on a test list, which
   side they were on, and what they did after the list was drawn. Tests come from config
   (module__experiment.tests); who was on which side comes from the client (pocore_input__experiment_assignment).
   Assignments for a test id that isn't configured are left out.
@@ -32,7 +32,7 @@ with
 
 pocore_input__experiment_assignment as (select * from {{ ref('pocore_input__experiment_assignment') }}),
 
-pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
+pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
 -- One row per configured test. With no tests configured: an empty table with the same columns.
 tests as (
@@ -72,7 +72,7 @@ assigned as (
 eligible_gifts as (
 
     select person_id, gift_date, amount, is_qualifying, is_recurring_payment, is_first_recurring_payment
-    from pocore_foundation__gift
+    from pocore__gift
     where is_kpi_eligible
 
 ),

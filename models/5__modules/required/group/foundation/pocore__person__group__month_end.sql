@@ -1,5 +1,5 @@
 {#
-  pocore_foundation__person__group__month_end — who is in which group at each month-end (SPEC §5a).
+  pocore__person__group__month_end — who is in which group at each month-end (SPEC §5a).
   ONE ROW = one group x one person x one month-end. Groups may overlap: a person can be in
   several groups at the same month-end (e.g. a standard group and a custom one).
 
@@ -9,11 +9,11 @@
     custom    cust_*_vN  the client's `groups` setting (module__group.groups)
 
   What a rule can see:
-    - who the person is: the columns of pocore_foundation__person (pocore_columns__person()), and every
+    - who the person is: the columns of pocore__person (pocore_columns__person()), and every
       column of the client's own people model (pocore_client_config__client_columns: no attr_ prefix,
       nothing to configure)
     - what was true AS OF the month-end: the looking-back columns of
-      pocore_foundation__person__month_end (pocore_columns__person_month_end())
+      pocore__person__month_end (pocore_columns__person_month_end())
   The outcome columns (gave_90d, revenue_365d ...) describe the FUTURE after the month-end
   and are deliberately not selected, so a rule can't peek ahead: a rule that names one fails
   with "column not found".
@@ -53,9 +53,9 @@
 
 with
 
-pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
+pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
-pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
 -- the client's own person columns, as they are now (their people model)
 client_people as (
@@ -70,22 +70,22 @@ client_people as (
 -- One row per person x month-end: everything a group rule may use, and nothing from the future.
 person_state_at_month_end as (
     select
-        pocore_foundation__person.person_id,
-        pocore_foundation__person__month_end.month_end_date as snapshot_date,
+        pocore__person.person_id,
+        pocore__person__month_end.month_end_date as snapshot_date,
         {%- for c in pocore_columns__person() %}
-        pocore_foundation__person.{{ c }},
+        pocore__person.{{ c }},
         {%- endfor %}
         {%- for c in client_columns %}
         client_people.{{ c }},
         {%- endfor %}
         {%- for c in pocore_columns__person_month_end() %}
-        pocore_foundation__person__month_end.{{ c }}{{ ',' if not loop.last }}
+        pocore__person__month_end.{{ c }}{{ ',' if not loop.last }}
         {%- endfor %}
-    from pocore_foundation__person__month_end
-    inner join pocore_foundation__person
-        on pocore_foundation__person.person_id = pocore_foundation__person__month_end.person_id
+    from pocore__person__month_end
+    inner join pocore__person
+        on pocore__person.person_id = pocore__person__month_end.person_id
     left join client_people
-        on client_people.person_id = pocore_foundation__person.person_id
+        on client_people.person_id = pocore__person.person_id
 ),
 
 -- The default population every group starts from.

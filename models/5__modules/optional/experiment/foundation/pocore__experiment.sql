@@ -1,7 +1,7 @@
 {{ config(enabled=pocore_client_config__module_enabled('experiment')) }}
 
 {#
-  pocore_foundation__experiment — ONE ROW PER TEST (v0.18.0): did the test side do something different from
+  pocore__experiment — ONE ROW PER TEST (v0.18.0): did the test side do something different from
   the control side?
   Every test in module__experiment.tests gets a row, even before anyone is assigned to it.
 
@@ -12,7 +12,7 @@
     result_date                            last_assigned_date + window_days: results are final from this day
     is_finished                            result_date <= as_of, and both sides have people
   Finished numbers only (null until is_finished):
-    test_rate, control_rate         share of each side whose outcome is 1 (pocore_foundation__person__experiment)
+    test_rate, control_rate         share of each side whose outcome is 1 (pocore__person__experiment)
     rate_difference                        test_rate - control_rate
     difference_low, difference_high        rate_difference -/+ z * se, where z is the group module's
                                            z for alpha (two-sided) and se the two-proportion standard error
@@ -35,7 +35,7 @@
   A range entirely above 0 is a lift, entirely below 0 a drop. The same formula, on gave_before,
   checks that the two sides were alike before the test.
 
-  Input: pocore_foundation__person__experiment (one row per test x person). Settings: module__experiment.tests
+  Input: pocore__person__experiment (one row per test x person). Settings: module__experiment.tests
   (via pocore_client_config__experiment_tests), module__experiment.split_tolerance, and the group
   module's alpha.
 #}
@@ -49,7 +49,7 @@
 
 with
 
-pocore_foundation__person__experiment as (select * from {{ ref('pocore_foundation__person__experiment') }}),
+pocore__person__experiment as (select * from {{ ref('pocore__person__experiment') }}),
 
 -- One row per configured test (so a test shows up before anyone is assigned). With no tests
 -- configured: an empty table with the same columns.
@@ -88,7 +88,7 @@ sides as (
         min(assigned_date)                                                          as first_assigned_date,
         max(assigned_date)                                                          as last_assigned_date,
         max(result_date)                                                            as result_date
-    from pocore_foundation__person__experiment
+    from pocore__person__experiment
     group by experiment_id
 
 ),

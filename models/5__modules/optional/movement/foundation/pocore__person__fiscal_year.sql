@@ -1,6 +1,6 @@
 {#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
 {#
-  pocore_foundation__person__fiscal_year — ONE ROW PER PERSON x FISCAL YEAR (the donor JOURNEY), from the fiscal year the person
+  pocore__person__fiscal_year — ONE ROW PER PERSON x FISCAL YEAR (the donor JOURNEY), from the fiscal year the person
   first appears (created or first gift, whichever is earlier) to the current fiscal year.
   Individuals only (the same population as pocore__year and the groups); deceased people
   are kept, because they gave in those years.
@@ -33,25 +33,25 @@
   Clicking a flow gives the people behind it. Movement: counts by movement_status for one
   year match pocore__year (tested).
 
-  Inputs: pocore_movement__person__year (status in each year they gave), pocore_foundation__person,
-  pocore_foundation__person__month_end (lifecycle stage at each month-end).
+  Inputs: pocore_movement__person__year (status in each year they gave), pocore__person,
+  pocore__person__month_end (lifecycle stage at each month-end).
 #}
 
 with
 
-pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
 pocore_movement__person__year as (select * from {{ ref('pocore_movement__person__year') }}),
 
-pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
+pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
-pocore_foundation__date as (select * from {{ ref('pocore_foundation__date') }}),
+pocore__date as (select * from {{ ref('pocore__date') }}),
 
 -- Each fiscal year's last day, or as_of for the year in progress (the date table ends at as_of):
 -- the table's time in MetricFlow, so its metrics land in their own metric_time__fiscal_year.
 fiscal_year_ends as (
     select fiscal_year, max(date_day) as fiscal_year_end_date
-    from pocore_foundation__date
+    from pocore__date
     group by fiscal_year
 ),
 
@@ -59,7 +59,7 @@ fiscal_year_ends as (
 people as (
 
     select person_id, created_at, is_deceased, region, acquisition_channel, acquisition_theme
-    from pocore_foundation__person
+    from pocore__person
     where person_type = 'individual'
 
 ),
@@ -116,7 +116,7 @@ person_years as (
 year_dates as (
 
     select {{ pocore_helpers__fiscal_year('month_end_date') }} as fiscal_year, max(month_end_date) as stage_date
-    from (select distinct month_end_date from pocore_foundation__person__month_end) as month_ends
+    from (select distinct month_end_date from pocore__person__month_end) as month_ends
     group by {{ pocore_helpers__fiscal_year('month_end_date') }}
 
 ),
@@ -124,7 +124,7 @@ year_dates as (
 stages as (
 
     select person_id, month_end_date, lifecycle_stage
-    from pocore_foundation__person__month_end
+    from pocore__person__month_end
 
 ),
 

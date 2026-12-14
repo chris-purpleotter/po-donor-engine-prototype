@@ -1,7 +1,7 @@
 {#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
 
 {#
-  pocore_foundation__person__donor_age — ONE ROW PER DONOR x AGE (months since their first gift).
+  pocore__person__donor_age — ONE ROW PER DONOR x AGE (months since their first gift).
 
     first_gift_date   the donor's first KPI-eligible, non-refund gift (foundation__gift.is_first_gift)
     cohort_year       fiscal year of the first gift
@@ -21,8 +21,8 @@
   Every donor gets a row for every age, observed or not, so a cohort's size is the same at every age.
   Individuals only, KPI-eligible gifts only, gifts on or before as_of (as everywhere else).
 
-  Inputs: pocore_foundation__gift (gifts and their flags), pocore_foundation__person (channel, type),
-  pocore_foundation__person__acquisition (cost per new donor). The cohort roll-up is
+  Inputs: pocore__gift (gifts and their flags), pocore__person (channel, type),
+  pocore__person__acquisition (cost per new donor). The cohort roll-up is
   pocore_cohort__first_gift__age.
 #}
 
@@ -38,25 +38,25 @@
 
 with
 
-pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
+pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
-pocore_foundation__person__acquisition as (select * from {{ ref('pocore_foundation__person__acquisition') }}),
+pocore__person__acquisition as (select * from {{ ref('pocore__person__acquisition') }}),
 
 -- Individuals only, with their channel and acquisition cost. The cost comes from
--- pocore_foundation__person__acquisition: the client's per-person cost, or else the channel's
+-- pocore__person__acquisition: the client's per-person cost, or else the channel's
 -- spend that fiscal year / its new donors that year.
 people as (
 
     select
-        pocore_foundation__person.person_id,
-        coalesce(pocore_foundation__person.acquisition_channel, 'unknown')  as acquisition_channel,
-        pocore_foundation__person__acquisition.acquisition_cost            as acquisition_cost  -- null without cost data
-    from pocore_foundation__person
-    left join pocore_foundation__person__acquisition
-        on pocore_foundation__person__acquisition.person_id = pocore_foundation__person.person_id
-    where pocore_foundation__person.person_type = 'individual'
+        pocore__person.person_id,
+        coalesce(pocore__person.acquisition_channel, 'unknown')  as acquisition_channel,
+        pocore__person__acquisition.acquisition_cost            as acquisition_cost  -- null without cost data
+    from pocore__person
+    left join pocore__person__acquisition
+        on pocore__person__acquisition.person_id = pocore__person.person_id
+    where pocore__person.person_type = 'individual'
 
 ),
 
@@ -64,16 +64,16 @@ people as (
 eligible_gifts as (
 
     select
-        pocore_foundation__gift.person_id,
-        pocore_foundation__gift.gift_date,
-        pocore_foundation__gift.amount,
-        pocore_foundation__gift.is_qualifying,
-        pocore_foundation__gift.is_first_gift
-    from pocore_foundation__gift
+        pocore__gift.person_id,
+        pocore__gift.gift_date,
+        pocore__gift.amount,
+        pocore__gift.is_qualifying,
+        pocore__gift.is_first_gift
+    from pocore__gift
     inner join people
-        on people.person_id = pocore_foundation__gift.person_id
-    where pocore_foundation__gift.is_kpi_eligible
-      and pocore_foundation__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
+        on people.person_id = pocore__gift.person_id
+    where pocore__gift.is_kpi_eligible
+      and pocore__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
 
 ),
 

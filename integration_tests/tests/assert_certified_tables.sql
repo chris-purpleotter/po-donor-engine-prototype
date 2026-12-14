@@ -9,11 +9,11 @@
 with checks as (
 
     select 'summary people_in_group' as check_name,
-           (select people_in_group from {{ ref('pocore_foundation__group') }} where group_id = 'std_lapsed_v1') as actual,
+           (select people_in_group from {{ ref('pocore__group') }} where group_id = 'std_lapsed_v1') as actual,
            4 as expected
     union all
     select 'summary outcome_window_days',
-           (select outcome_window_days from {{ ref('pocore_foundation__group') }} where group_id = 'std_lapsed_v1'),
+           (select outcome_window_days from {{ ref('pocore__group') }} where group_id = 'std_lapsed_v1'),
            180
     union all
     select 'roster count',
@@ -39,7 +39,7 @@ with checks as (
            0
     union all
     select 'members at 2026-09-30',
-           (select count(*) from {{ ref('pocore_foundation__person__group__month_end') }}
+           (select count(*) from {{ ref('pocore__person__group__month_end') }}
              where group_id = 'std_lapsed_v1' and month_end_date = cast('2026-09-30' as date)),
            4
 

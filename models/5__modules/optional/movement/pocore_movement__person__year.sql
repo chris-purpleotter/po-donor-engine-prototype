@@ -22,30 +22,30 @@
   between giving years decides this year's status; when they also gave last year, the gap before
   LAST year decides whether this is a second year (after New or Reactivated) or Continuing.
 
-  Inputs: pocore_foundation__gift, pocore_foundation__person. Read by pocore__person__year,
+  Inputs: pocore__gift, pocore__person. Read by pocore__person__year,
   pocore__year and pocore__cohort__year.
 #}
 
 with
 
-pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
+pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
 -- KPI-eligible gifts and refunds of individuals, up to as_of.
 gifts as (
 
     select
-        pocore_foundation__gift.person_id,
-        pocore_foundation__gift.gift_date,
-        pocore_foundation__gift.amount,
-        pocore_foundation__gift.is_refund
-    from pocore_foundation__gift
-    inner join pocore_foundation__person
-        on pocore_foundation__person.person_id = pocore_foundation__gift.person_id
-    where pocore_foundation__gift.is_kpi_eligible
-      and pocore_foundation__person.person_type = 'individual'
-      and pocore_foundation__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
+        pocore__gift.person_id,
+        pocore__gift.gift_date,
+        pocore__gift.amount,
+        pocore__gift.is_refund
+    from pocore__gift
+    inner join pocore__person
+        on pocore__person.person_id = pocore__gift.person_id
+    where pocore__gift.is_kpi_eligible
+      and pocore__person.person_type = 'individual'
+      and pocore__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
 
 ),
 

@@ -1,9 +1,9 @@
 {#
-  pocore_foundation__spend — ONE ROW PER MONTH x CHANNEL x VENDOR (v0.13.0, optional): acquisition
+  pocore__spend — ONE ROW PER MONTH x CHANNEL x VENDOR (v0.13.0, optional): acquisition
   spend as the client reported it, summed. vendor = 'unspecified' where the client gave none.
   Always built: without spend_model it has no rows (dbt v2 can't build a project whose metrics sit on a
   switched-off semantic model). A fact, not an answer: cost per new donor is worked out in the cohort module
-  (pocore_foundation__person__acquisition), by fiscal year, so a sign-up in March paid for in
+  (pocore__person__acquisition), by fiscal year, so a sign-up in March paid for in
   February still lines up.
 #}
 

@@ -1,5 +1,5 @@
 {#
-  pocore_foundation__gift — ONE ROW PER GIFT: every gift and refund in the `gifts` contract,
+  pocore__gift — ONE ROW PER GIFT: every gift and refund in the `gifts` contract,
   eligible or not, so totals tie exactly to the input (nothing is filtered; the sign-off totals
   per category and eligibility are in pocore_admin__reconciliation).
 
@@ -9,7 +9,7 @@
 
   A TRANSACTION FACT of the foundation star: events roll up to any period (revenue by month,
   first gifts by quarter, win-backs by fiscal year) and every amount adds up freely. Person
-  attributes are NOT copied here: join pocore_foundation__person on person_id to group by them.
+  attributes are NOT copied here: join pocore__person on person_id to group by them.
   source_system / source_record_id trace the gift back to its source record.
 
     stage_at_gift   the person's lifecycle stage at the last month-end BEFORE the gift's month,

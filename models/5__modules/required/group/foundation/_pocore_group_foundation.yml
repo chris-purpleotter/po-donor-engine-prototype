@@ -3,7 +3,7 @@ version: 2
 # MODULE group: foundation tables. Keys tested, relationships declared (entities) and tested.
 
 models:
-  - name: pocore_foundation__person__group__month_end
+  - name: pocore__person__group__month_end
     description: >
       Who is in which group at each month-end. One row per group_id x person_id x month_end_date. A group is a named, versioned filter on the person's attributes and looking-back state (foundation person
       + month_end, outcomes deliberately not visible), plus the default filter (individuals, not deceased). Groups may overlap.
@@ -33,7 +33,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore_foundation__group')
+                to: ref('pocore__group')
                 field: group_id
         entity:
           type: foreign
@@ -54,7 +54,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore_foundation__person')
+                to: ref('pocore__person')
                 field: person_id
         entity:
           type: foreign
@@ -66,7 +66,7 @@ models:
         dimension:
           type: time
 
-  - name: pocore_foundation__group
+  - name: pocore__group
     description: >
       One row per group, as of the latest month-end. People in the group now; how they normally do on the group's primary KPI over its primary window (rate_recent = today's normal, rate_typical = pooled
       over the last 12 months, rate_same_season = the same months last year); whether a test is worth running (detectable_lift, is_testable, readable_by at the default holdout); and what improvement is
@@ -180,7 +180,7 @@ models:
         dimension:
           type: time
 
-  - name: pocore_foundation__group__test_option
+  - name: pocore__group__test_option
     description: >
       One row per group x test option (outcome window x holdout %), whole groups, on each group's primary KPI. Compare options: a bigger holdout detects smaller lifts but withholds the treatment from more
       people. Nothing here should be added up. Statistics are DIMENSIONS of the group (shown or grouped by, never summed or recalculated under a filter).
@@ -208,7 +208,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore_foundation__group')
+                to: ref('pocore__group')
                 field: group_id
       - name: outcome_window_days
         dimension:

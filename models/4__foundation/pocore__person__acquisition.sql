@@ -1,12 +1,12 @@
 {#
-  pocore_foundation__person__acquisition — ONE ROW PER NEW DONOR (v0.13.0): what it cost to recruit
+  pocore__person__acquisition — ONE ROW PER NEW DONOR (v0.13.0): what it cost to recruit
   them. Every cost number in the cohort tables comes from here. Always built (no module): without
   spend or a client cost, the cost columns are null.
 
     first_gift_date          date of the donor's first gift (the semantic model's time)
     acquisition_year         fiscal year of the donor's first gift
     first_gift_band          the engine's first-gift band of that gift (as on the month-end table; never changes)
-    first_monthly_month      month of the first recurring payment (= month 1 of pocore_foundation__person__sustainer_month);
+    first_monthly_month      month of the first recurring payment (= month 1 of pocore__person__sustainer_month);
     first_monthly_year       and its fiscal year. Null for donors who never gave monthly. Converted donors
                              (started_monthly false) have them too.
     is_paid_acquisition      acquisition_cost above $0
@@ -29,41 +29,41 @@
 
 with
 
-pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
+pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
-pocore_foundation__person__sustainer_month as (select * from {{ ref('pocore_foundation__person__sustainer_month') }}),
+pocore__person__sustainer_month as (select * from {{ ref('pocore__person__sustainer_month') }}),
 
 -- One row per sustainer: their month 1.
 sustainer_starts as (
 
     select person_id, start_month as first_monthly_month, start_year as first_monthly_year
-    from pocore_foundation__person__sustainer_month
+    from pocore__person__sustainer_month
     where month_number = 1
 
 ),
 
 {%- if has_spend %}
 
-pocore_foundation__spend as (select * from {{ ref('pocore_foundation__spend') }}),
+pocore__spend as (select * from {{ ref('pocore__spend') }}),
 {%- endif %}
 
 new_donors as (
 
     select
-        pocore_foundation__gift.person_id,
-        pocore_foundation__gift.gift_date                                         as first_gift_date,
-        pocore_foundation__gift.amount                                            as first_gift_amount,
-        {{ pocore_helpers__fiscal_year('pocore_foundation__gift.gift_date') }}    as acquisition_year,
-        coalesce(pocore_foundation__person.acquisition_channel, 'unknown')       as acquisition_channel,
-        (pocore_foundation__gift.gift_type = 'recurring')                         as started_monthly,
-        cast(pocore_foundation__person.acquisition_cost as {{ float }})         as given_cost
-    from pocore_foundation__gift
-    inner join pocore_foundation__person
-        on pocore_foundation__person.person_id = pocore_foundation__gift.person_id
-    where pocore_foundation__gift.is_first_gift
-      and pocore_foundation__person.person_type = 'individual'
+        pocore__gift.person_id,
+        pocore__gift.gift_date                                         as first_gift_date,
+        pocore__gift.amount                                            as first_gift_amount,
+        {{ pocore_helpers__fiscal_year('pocore__gift.gift_date') }}    as acquisition_year,
+        coalesce(pocore__person.acquisition_channel, 'unknown')       as acquisition_channel,
+        (pocore__gift.gift_type = 'recurring')                         as started_monthly,
+        cast(pocore__person.acquisition_cost as {{ float }})         as given_cost
+    from pocore__gift
+    inner join pocore__person
+        on pocore__person.person_id = pocore__gift.person_id
+    where pocore__gift.is_first_gift
+      and pocore__person.person_type = 'individual'
 
 ),
 
@@ -83,7 +83,7 @@ channel_years as (
 spend_years as (
 
     select fiscal_year as acquisition_year, channel as acquisition_channel, sum(amount) as spend
-    from pocore_foundation__spend
+    from pocore__spend
     group by fiscal_year, channel
 
 ),

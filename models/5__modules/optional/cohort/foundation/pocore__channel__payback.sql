@@ -2,7 +2,7 @@
     has no rows. -#}
 
 {#
-  pocore_foundation__channel__payback — ONE ROW PER ACQUISITION CHANNEL x RECRUITING YEAR (v0.17.0).
+  pocore__channel__payback — ONE ROW PER ACQUISITION CHANNEL x RECRUITING YEAR (v0.17.0).
   "Did recruiting through this channel pay for itself, and how fast?" Dollars next to dollars, and only
   finished numbers: a number either covers every donor in the row, or it is null ("not yet").
 
@@ -29,8 +29,8 @@
   completed it, so every donor in the row contributes a whole window. Earlier donors' later gifts
   still go into their own month numbers; only the cut-off is set by the last donor.
 
-  Inputs: pocore_foundation__person__acquisition (who had a cost, and how much),
-  pocore_foundation__gift, pocore_foundation__person.
+  Inputs: pocore__person__acquisition (who had a cost, and how much),
+  pocore__gift, pocore__person.
 #}
 
 {%- set max_months = 60 -%}
@@ -39,24 +39,24 @@
 
 with
 
-pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
+pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
-pocore_foundation__person__acquisition as (select * from {{ ref('pocore_foundation__person__acquisition') }}),
+pocore__person__acquisition as (select * from {{ ref('pocore__person__acquisition') }}),
 
 -- Individuals with a recruitment cost above $0 (the only donors this table is about).
 paid_donors as (
 
     select
-        pocore_foundation__person__acquisition.person_id,
-        pocore_foundation__person__acquisition.acquisition_channel,
-        pocore_foundation__person__acquisition.acquisition_cost
-    from pocore_foundation__person__acquisition
-    inner join pocore_foundation__person
-        on pocore_foundation__person.person_id = pocore_foundation__person__acquisition.person_id
-    where pocore_foundation__person.person_type = 'individual'
-      and pocore_foundation__person__acquisition.acquisition_cost > 0
+        pocore__person__acquisition.person_id,
+        pocore__person__acquisition.acquisition_channel,
+        pocore__person__acquisition.acquisition_cost
+    from pocore__person__acquisition
+    inner join pocore__person
+        on pocore__person.person_id = pocore__person__acquisition.person_id
+    where pocore__person.person_type = 'individual'
+      and pocore__person__acquisition.acquisition_cost > 0
 
 ),
 
@@ -64,15 +64,15 @@ paid_donors as (
 eligible_gifts as (
 
     select
-        pocore_foundation__gift.person_id,
-        pocore_foundation__gift.gift_date,
-        pocore_foundation__gift.amount,
-        pocore_foundation__gift.is_first_gift
-    from pocore_foundation__gift
+        pocore__gift.person_id,
+        pocore__gift.gift_date,
+        pocore__gift.amount,
+        pocore__gift.is_first_gift
+    from pocore__gift
     inner join paid_donors
-        on paid_donors.person_id = pocore_foundation__gift.person_id
-    where pocore_foundation__gift.is_kpi_eligible
-      and pocore_foundation__gift.gift_date <= {{ as_of }}
+        on paid_donors.person_id = pocore__gift.person_id
+    where pocore__gift.is_kpi_eligible
+      and pocore__gift.gift_date <= {{ as_of }}
 
 ),
 

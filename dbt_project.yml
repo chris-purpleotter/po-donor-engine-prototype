@@ -36,16 +36,16 @@ models:
     3__rollup:
       +tags: ['pocore_rollup']    # one person per period, from fact models only
     4__foundation:
-      +schema: pocore_foundation  # FOUNDATION: tested facts + definitions for advanced analysts (DESIGN §6.1)
-      +tags: ['pocore_foundation']
+      +schema: pocore             # FINISHED engine tables (pocore__*): what the client's foundation__* views read
+      +tags: ['pocore_finished']
     # --- modules: use cases built on top of the foundation
     5__modules:
       required:                       # always built: insights and admin depend on it (no switch)
         group:
           +tags: ['pocore_group']       # groups: who was in a situation at each month-end, and how they did
           foundation:
-            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
-            +tags: ['pocore_foundation']
+            +schema: pocore             # FINISHED engine tables of this module
+            +tags: ['pocore_finished']
           certified:
             +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
             +tags: ['pocore_certified']
@@ -53,18 +53,18 @@ models:
         movement:
           +tags: ['pocore_movement']    # yearly donor status
           foundation:
-            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
-            +tags: ['pocore_foundation']
+            +schema: pocore             # FINISHED engine tables of this module
+            +tags: ['pocore_finished']
         cohort:
           +tags: ['pocore_cohort']      # people who started together, and how they aged
           foundation:
-            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
-            +tags: ['pocore_foundation']
+            +schema: pocore             # FINISHED engine tables of this module
+            +tags: ['pocore_finished']
         experiment:
           +tags: ['pocore_experiment']  # test results: test vs control (the client's own split)
           foundation:
-            +schema: pocore_foundation  # FOUNDATION: this module's tables (keys, relationships, semantic models)
-            +tags: ['pocore_foundation']
+            +schema: pocore             # FINISHED engine tables of this module
+            +tags: ['pocore_finished']
     9__admin:
       +schema: pocore             # ADMIN: sign-off and health tables, next to certified
       +tags: ['pocore_admin']

@@ -1,4 +1,4 @@
--- Hand-calculated pocore_foundation__experiment (as_of 2026-09-30, alpha 0.05 -> z 1.959964). Zero rows = pass.
+-- Hand-calculated pocore__experiment (as_of 2026-09-30, alpha 0.05 -> z 1.959964). Zero rows = pass.
 -- ye_2024 (gave, 90 days from 2024-11-01 to 2025-01-30): test D01 (gave $75 on 2024-12-10), D03 (next gift
 --   2025-11-20: no); control D02, D05 (no gifts in the window). Rates 0.5 vs 0. Pooled p 0.25,
 --   se sqrt(.25 * .75 * (1/2 + 1/2)) = 0.433013, margin 0.848686 -> range -0.348686 to 1.348686: no_difference.
@@ -27,7 +27,7 @@ with expected as (
            null, null, null, null, null, null, null, null
 ),
 
-actual as (select * from {{ ref('pocore_foundation__experiment') }})
+actual as (select * from {{ ref('pocore__experiment') }})
 
 select coalesce(expected.experiment_id, actual.experiment_id) as experiment_id
 from expected

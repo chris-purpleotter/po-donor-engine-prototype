@@ -10,7 +10,7 @@
     3. when          the calendar month of their first qualifying gift after their start
 
   Built only from certified/foundation tables: pocore__person__group__term,
-  pocore_foundation__person__month_end. Run it with
+  pocore__person__month_end. Run it with
       dbt compile -s pocore_group_at_a_time      (then run target/compiled/.../pocore_group_at_a_time.sql)
 
   Unlike the report, a range mixes starts: a window that hasn't finished for every person yet
@@ -27,7 +27,7 @@ with
 
 pocore__person__group__term as (select * from {{ ref('pocore__person__group__term') }}),
 
-pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
+pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
 -- each person in the group at some month-end in the range, at their FIRST such month-end
 starts as (
@@ -36,15 +36,15 @@ starts as (
         pocore__person__group__term.person_id,
         pocore__person__group__term.joined_month_end,
         pocore__person__group__term.is_joined_before_data,
-        min(pocore_foundation__person__month_end.month_end_date)                       as start_month_end
+        min(pocore__person__month_end.month_end_date)                       as start_month_end
     from pocore__person__group__term
-    inner join pocore_foundation__person__month_end
-        on  pocore_foundation__person__month_end.person_id = pocore__person__group__term.person_id
-        and pocore_foundation__person__month_end.month_end_date >= pocore__person__group__term.joined_month_end
+    inner join pocore__person__month_end
+        on  pocore__person__month_end.person_id = pocore__person__group__term.person_id
+        and pocore__person__month_end.month_end_date >= pocore__person__group__term.joined_month_end
         and (pocore__person__group__term.left_month_end is null
-             or pocore_foundation__person__month_end.month_end_date < pocore__person__group__term.left_month_end)
+             or pocore__person__month_end.month_end_date < pocore__person__group__term.left_month_end)
     where pocore__person__group__term.group_id = '{{ group_id }}'
-      and pocore_foundation__person__month_end.month_end_date between cast('{{ first_month_end }}' as date) and cast('{{ last_month_end }}' as date)
+      and pocore__person__month_end.month_end_date between cast('{{ first_month_end }}' as date) and cast('{{ last_month_end }}' as date)
     group by pocore__person__group__term.person_id, pocore__person__group__term.joined_month_end,
              pocore__person__group__term.is_joined_before_data
 
@@ -70,15 +70,15 @@ outcomes as (
         people.person_id,
         people.months_in_group,
         people.is_joined_before_data,
-        pocore_foundation__person__month_end.next_gave_date,
+        pocore__person__month_end.next_gave_date,
         {%- for w in pocore_engine_config__kpi_windows() %}
-        pocore_foundation__person__month_end.gave_{{ w }}d,
-        pocore_foundation__person__month_end.is_complete_{{ w }}d{{ ',' if not loop.last }}
+        pocore__person__month_end.gave_{{ w }}d,
+        pocore__person__month_end.is_complete_{{ w }}d{{ ',' if not loop.last }}
         {%- endfor %}
     from people
-    inner join pocore_foundation__person__month_end
-        on  pocore_foundation__person__month_end.person_id      = people.person_id
-        and pocore_foundation__person__month_end.month_end_date = people.start_month_end
+    inner join pocore__person__month_end
+        on  pocore__person__month_end.person_id      = people.person_id
+        and pocore__person__month_end.month_end_date = people.start_month_end
     where people.start_rank = 1
 
 )

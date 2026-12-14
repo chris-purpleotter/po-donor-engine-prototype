@@ -30,7 +30,7 @@ wrong_outcomes as (
 
 wrong_summary_kpi as (
     select group_id as person_id, primary_kpi as detail
-    from {{ ref('pocore_foundation__group') }}
+    from {{ ref('pocore__group') }}
     where (group_id = 'std_sustainer_v1') != (primary_kpi = 'retained')
 )
 

@@ -1,5 +1,5 @@
 {#
-  pocore_foundation__group__test_option — ONE ROW PER GROUP x TEST OPTION (outcome window x holdout %),
+  pocore__group__test_option — ONE ROW PER GROUP x TEST OPTION (outcome window x holdout %),
   whole groups.
   "If we tested something on this group now, measured over this window, holding out
   this share: what could we detect, and when would we know?" Each row is one option to

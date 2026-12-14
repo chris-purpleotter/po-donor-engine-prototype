@@ -8,7 +8,7 @@
 
 with
 
-month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
+month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
 not_growing as (
     select person_id as detail, 'gave_Nd shrinks as N grows' as problem

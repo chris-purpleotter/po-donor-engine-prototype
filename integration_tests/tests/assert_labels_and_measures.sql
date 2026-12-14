@@ -9,13 +9,13 @@
 
 -- every stage the snapshot produces has a label
 select distinct lifecycle_stage as item, 'stage has no label in pocore_engine_config__lifecycle_stages' as problem
-from {{ ref('pocore_foundation__person__month_end') }}
+from {{ ref('pocore__person__month_end') }}
 where lifecycle_stage not in ({% for id in stage_ids %}'{{ id }}'{% if not loop.last %}, {% endif %}{% endfor %})
 
 union all
 -- every group's measure is in the measures list
 select distinct primary_kpi, 'primary_kpi missing from pocore_engine_config__measures'
-from {{ ref('pocore_foundation__group') }}
+from {{ ref('pocore__group') }}
 where primary_kpi not in ({% for m in measures %}'{{ m.id }}'{% if not loop.last %}, {% endif %}{% endfor %})
 
 -- each measure is worded, and adds_up is right for the ones we know

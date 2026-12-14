@@ -1,7 +1,7 @@
 {#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
 
 {#
-  pocore_foundation__person__sustainer_month — ONE ROW PER SUSTAINER x MONTH SINCE THEY STARTED.
+  pocore__person__sustainer_month — ONE ROW PER SUSTAINER x MONTH SINCE THEY STARTED.
 
     start_month    calendar month of the donor's first recurring payment (= month 1)
     month_number   1, 2, 3 ... up to the longest of module__cohort.survival_months and
@@ -19,7 +19,7 @@
   Individuals only, KPI-eligible gifts only (consistent with the other metrics).
 
   Months are counted on the calendar, not from the payment day: a first payment on 28 March makes
-  March month 1 and April month 2. Inputs: pocore_foundation__gift, pocore_foundation__person.
+  March month 1 and April month 2. Inputs: pocore__gift, pocore__person.
 #}
 
 {#- the longest horizon anyone asks for: survival_months and ltv_horizons_months are both lists -#}
@@ -27,26 +27,26 @@
 
 with
 
-pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
+pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
 -- Recurring gifts and recurring refunds of individuals, up to as_of, tagged with their calendar
 -- month. is_payment = a real payment (not a refund, more than $0).
 recurring_gifts as (
 
     select
-        pocore_foundation__gift.person_id,
-        cast({{ dbt.date_trunc('month', 'pocore_foundation__gift.gift_date') }} as date)   as month_start,
-        pocore_foundation__gift.amount,
-        (not pocore_foundation__gift.is_refund and pocore_foundation__gift.amount > 0)   as is_payment
-    from pocore_foundation__gift
-    inner join pocore_foundation__person
-        on pocore_foundation__person.person_id = pocore_foundation__gift.person_id
-    where pocore_foundation__gift.gift_type = 'recurring'
-      and pocore_foundation__gift.is_kpi_eligible
-      and pocore_foundation__person.person_type = 'individual'
-      and pocore_foundation__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
+        pocore__gift.person_id,
+        cast({{ dbt.date_trunc('month', 'pocore__gift.gift_date') }} as date)   as month_start,
+        pocore__gift.amount,
+        (not pocore__gift.is_refund and pocore__gift.amount > 0)   as is_payment
+    from pocore__gift
+    inner join pocore__person
+        on pocore__person.person_id = pocore__gift.person_id
+    where pocore__gift.gift_type = 'recurring'
+      and pocore__gift.is_kpi_eligible
+      and pocore__person.person_type = 'individual'
+      and pocore__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
 
 ),
 

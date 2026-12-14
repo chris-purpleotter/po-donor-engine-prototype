@@ -1,5 +1,5 @@
 {#
-  The columns of pocore_foundation__person: who each person is.
+  The columns of pocore__person: who each person is.
 
   The contract's person columns, the same for every client. The client's own columns are never copied
   into the engine (step 4): group rules and the cube join them from the client's people model

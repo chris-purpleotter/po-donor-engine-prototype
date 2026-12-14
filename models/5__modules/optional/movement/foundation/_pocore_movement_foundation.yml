@@ -3,7 +3,7 @@ version: 2
 # MODULE movement: foundation tables, always built (the module switch turns off only its summary tables). Keys tested, relationships declared (entities) and tested.
 
 models:
-  - name: pocore_foundation__person__fiscal_year
+  - name: pocore__person__fiscal_year
     description: >
       The donor journey: one row per person x fiscal year (individuals; from the year they first appear to now). That year's giving (gave, gifts, amount_given), movement_status (New / Second year / Continuing
       / Reactivated / Reactivated - second year / Lost / Not giving / Never given), and the stage at the year's last month-end and 1, 2, 3 years before. For a Sankey, filter ONE fiscal_year and count people
@@ -32,7 +32,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore_foundation__person')
+                to: ref('pocore__person')
                 field: person_id
       - name: fiscal_year
         description: >

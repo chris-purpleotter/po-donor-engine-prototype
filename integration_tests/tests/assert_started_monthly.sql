@@ -15,7 +15,7 @@ with expected as (
 
 select e.person_id, cast(e.month_end_date as {{ dbt.type_string() }}) as detail, 'outcome' as problem
 from expected as e
-left join {{ ref('pocore_foundation__person__month_end') }} as p
+left join {{ ref('pocore__person__month_end') }} as p
     on p.person_id = e.person_id and p.month_end_date = e.month_end_date
 where p.person_id is null
    or p.started_monthly_30d is distinct from e.sm30
@@ -31,11 +31,11 @@ where gift_id in ('G007', 'G008', 'G009')
 union all
 
 select group_id, primary_kpi, 'group measure'
-from {{ ref('pocore_foundation__group') }}
+from {{ ref('pocore__group') }}
 where group_id = 'cust_could_go_monthly_v1'
   and (primary_kpi is distinct from 'started_monthly' or outcome_window_days is distinct from 90)
 
 union all
 
 select 'cust_could_go_monthly_v1', 'missing', 'group measure'
-where not exists (select 1 from {{ ref('pocore_foundation__group') }} where group_id = 'cust_could_go_monthly_v1')
+where not exists (select 1 from {{ ref('pocore__group') }} where group_id = 'cust_could_go_monthly_v1')

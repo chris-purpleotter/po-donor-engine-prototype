@@ -1,4 +1,4 @@
--- v0.13.0 spend -> cost per new donor (pocore_foundation__person__acquisition). Zero rows = pass.
+-- v0.13.0 spend -> cost per new donor (pocore__person__acquisition). Zero rows = pass.
 -- seeds/raw_spend.csv: Web 2025 $200 + $100 (no vendor), Direct Mail 2023 $80, Face to Face 2026 $500,
 -- Event 2022 $100 (no new Event donors that year -> not allocated).
 --   D02 DM 2023: 80 / 1 = 80          D04, D06 Web 2025: 300 / 2 = 150 each
@@ -18,7 +18,7 @@ with expected as (
     select 'D10', null,  null
 ),
 
-actual as (select * from {{ ref('pocore_foundation__person__acquisition') }}),
+actual as (select * from {{ ref('pocore__person__acquisition') }}),
 
 differs as (
     select coalesce(expected.person_id, actual.person_id) as detail, 'wrong cost' as problem
@@ -39,7 +39,7 @@ allocated as (
 
 spend as (
     select fiscal_year, channel, sum(amount) as spend
-    from {{ ref('pocore_foundation__spend') }} group by fiscal_year, channel
+    from {{ ref('pocore__spend') }} group by fiscal_year, channel
 ),
 
 unbalanced as (
@@ -52,7 +52,7 @@ unbalanced as (
 
 foundation_rows as (
     select cast(count(*) as {{ dbt.type_string() }}) as detail, 'expected 5 spend rows, one with vendor unspecified' as problem
-    from {{ ref('pocore_foundation__spend') }}
+    from {{ ref('pocore__spend') }}
     having count(*) != 5 or count(case when vendor = 'unspecified' then 1 end) != 2
 )
 

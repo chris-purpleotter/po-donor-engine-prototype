@@ -1,5 +1,5 @@
 {#
-  pocore_foundation__group — ONE ROW PER GROUP, as of the latest month-end.
+  pocore__group — ONE ROW PER GROUP, as of the latest month-end.
   Our opinion on where to focus: how many people are in each group now, how they normally
   do on the group's primary KPI, whether a test is worth running, and what a lift is worth.
 

@@ -8,8 +8,8 @@
   "Of the people in this group at this month-end, what share did X in the next N days?"
 
   Inputs (all FOUNDATION or this module, so every number traces back to rows an analyst can query):
-    pocore_foundation__person__group__month_end       who was in each group at each month-end
-    pocore_foundation__person__month_end  what each person did in the N days after that
+    pocore__person__group__month_end       who was in each group at each month-end
+    pocore__person__month_end  what each person did in the N days after that
                                           month-end (gave_90d, retained_365d, revenue_90d ...)
 
   The KPIs, in plain words:
@@ -44,9 +44,9 @@
 
 with
 
-pocore_foundation__person__group__month_end as (select * from {{ ref('pocore_foundation__person__group__month_end') }}),
+pocore__person__group__month_end as (select * from {{ ref('pocore__person__group__month_end') }}),
 
-pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation__person__month_end') }}),
+pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
 -- One row per group x person x month-end (the anchor date), with that person's outcomes
 -- over every window: did they succeed on each KPI (0/1), what they gave (capped and
@@ -54,24 +54,24 @@ pocore_foundation__person__month_end as (select * from {{ ref('pocore_foundation
 members_with_outcomes as (
 
     select
-        pocore_foundation__person__group__month_end.group_id,
+        pocore__person__group__month_end.group_id,
         {%- for c in desc_cols %}
-        pocore_foundation__person__group__month_end.{{ c }},
+        pocore__person__group__month_end.{{ c }},
         {%- endfor %}
-        pocore_foundation__person__month_end.person_id,
-        pocore_foundation__person__month_end.month_end_date as anchor_date,
+        pocore__person__month_end.person_id,
+        pocore__person__month_end.month_end_date as anchor_date,
         {%- for w in windows %}
         {%- for k in measure_ids if w in pocore_engine_config__kpi_windows(k) %}
-        pocore_foundation__person__month_end.{{ k }}_{{ w }}d,
+        pocore__person__month_end.{{ k }}_{{ w }}d,
         {%- endfor %}
-        pocore_foundation__person__month_end.revenue_{{ w }}d,
-        pocore_foundation__person__month_end.revenue_uncapped_{{ w }}d,
-        pocore_foundation__person__month_end.is_complete_{{ w }}d{{ ',' if not loop.last }}
+        pocore__person__month_end.revenue_{{ w }}d,
+        pocore__person__month_end.revenue_uncapped_{{ w }}d,
+        pocore__person__month_end.is_complete_{{ w }}d{{ ',' if not loop.last }}
         {%- endfor %}
-    from pocore_foundation__person__group__month_end
-    inner join pocore_foundation__person__month_end
-        on  pocore_foundation__person__month_end.person_id      = pocore_foundation__person__group__month_end.person_id
-        and pocore_foundation__person__month_end.month_end_date = pocore_foundation__person__group__month_end.month_end_date
+    from pocore__person__group__month_end
+    inner join pocore__person__month_end
+        on  pocore__person__month_end.person_id      = pocore__person__group__month_end.person_id
+        and pocore__person__month_end.month_end_date = pocore__person__group__month_end.month_end_date
 
 ),
 
