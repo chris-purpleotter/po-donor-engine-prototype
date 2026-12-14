@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.21.0
+
+**Breaking.** The package now ships tables, not the semantic layer (DESIGN_foundation_semantic.md, "Revision
+2026-12-14"). Every dbt problem since 0.20 came from semantic YAML inside a package (dbt#16142 on Core, Fusion's
+`DependencyNotFound` for client metrics and saved queries, Jinja-switched saved queries, client columns on a second
+people model). The semantic YAML now lives in the client's project, copied from `integration_reference/`.
+
+**Renamed: the engine's tables are `pocore__*`, in schema `<yours>__pocore`**
+
+| 0.20 | 0.21 |
+|---|---|
+| `pocore_foundation__<grain>` (schema `pocore_foundation`) | `pocore__<grain>` (schema `pocore`) |
+| `pocore_foundation__group`, `__group__test_option`, `__person__group__month_end` | `pocore__segment`, `pocore__segment__test_option`, `pocore__person__segment__month_end` |
+| `pocore__person__group`, `pocore__person__group__term` | `pocore__person__segment`, `pocore__person__segment__term` |
+| `pocore_group__power`, `pocore_group__baselines__month` (internal) | `pocore_segment__power`, `pocore_segment__baselines__month` |
+
+Not the same tables as 0.19's `pocore__group`, `pocore__group__test_option` and `pocore__channel__payback` (summaries,
+removed in 0.20): the names are reused for the new tables.
+
+**Renamed: group is segment, all the way down.** Config `module__segment: segments:` (was `module__group: groups:`;
+the old keys stop the build), an experiment test's `segment_id` (was `group_id`), columns `segment_id`,
+`segment_label`, `segment_source` ..., semantic models and entities `segment`, `segment_test_option`,
+`person_segment_month_end` (MetricFlow names: `person_segment_month__segment` ...). `group` was also a reserved word in
+BigQuery, which broke `mf validate-configs` with warehouse checks. Unchanged: `min_group_size` (the report's
+small-cell threshold).
+
+**New: client columns are copied into the engine's tables.** Every non-contract column of your people model goes into
+`pocore__person`, every non-contract gift column into `pocore__gift`, with its own name. A clash with an engine
+column stops the build.
+
+**Reference YAML changes** (all of it is new: copy `integration_reference/` into your project, e.g. `models/foundation/`)
+
+- One `foundation__<grain>.sql` view (`select * from ref('pocore__<grain>')`, materialized as a view) and one
+  `foundation__<grain>.yml` (semantic model, entities, dimensions, metrics) per engine table, plus
+  `_foundation__metrics.yml` and `_foundation__saved_queries.yml`. Semantic model, metric and saved query names are
+  unchanged apart from segment above. Copy only the pairs for modules you use (no experiment lists: leave out
+  `foundation__experiment` and `foundation__person__experiment`).
+- Never change a copied `.sql`. Your own column lines go at the end of `columns:` in `foundation__person.yml` /
+  `foundation__gift.yml`; your own metrics, saved queries and models in your own files.
+
+**Client project changes**
+
+1. `module__group` -> `module__segment`, `groups` -> `segments`; any experiment test's `group_id` -> `segment_id`.
+2. Copy `integration_reference/` (above). Move each `dimension:` line from your conform model's semantic model into
+   your `foundation__person.yml` / `foundation__gift.yml`, and delete that semantic model.
+3. Your own saved queries and metrics on engine metrics now work (0.20.1's known limit is gone).
+4. `run.sh`: no dbt Core parse needed before `mf`; run `mf validate-configs` without `--skip-dw`.
+5. Drop the old tables (BigQuery: kept 7 days after a drop):
+   ```sql
+   drop schema if exists `<project>.<yours>__pocore_foundation` cascade;
+   drop table if exists `<project>.<yours>__pocore.pocore__person__group`;
+   drop table if exists `<project>.<yours>__pocore.pocore__person__group__term`;
+   drop table if exists `<project>.<yours>__pocore_internal.pocore_group__power`;
+   drop table if exists `<project>.<yours>__pocore_internal.pocore_group__baselines__month`;
+   ```
+
+**Compatibility promise from here:** patch releases only add. A rename adds the new column and deprecates the old one
+for a release. A table's grain never changes (a new table instead). Removals and changes of values or meaning come
+after a deprecation release, in a minor release, under "Breaking" here.
+
 ## 0.20.1
 
 Additive, no client changes.

@@ -1,8 +1,9 @@
 # po_core
 
 A dbt package that turns two standard tables, **people** and **gifts**, into tested donor analytics:
-a foundation of facts for analysts, and certified summaries of donor groups (size, giving rates,
-what an improvement is worth, whether a test could prove it) for everyone else.
+the engine's tested tables (`pocore__*`: people, gifts, month-end snapshots, segments, cohorts, test planning), and
+a reference semantic layer in `integration_reference/` that you copy to get your foundation (`foundation__*` views),
+MetricFlow metrics, saved queries and the Supporter Insights report.
 
 The engine is the same for every organisation. What differs is the **conform**: the client's own dbt
 models that reshape their sources into the two contract tables. Everything client-specific lives in
@@ -27,8 +28,11 @@ flowchart LR
     end
 
     subgraph engine["po_core"]
-        F["foundation<br/>person, gift, person x month ..."]
-        C["certified<br/>groups, trends, cohorts ..."]
+        F["pocore__*<br/>person, gift, person x month,<br/>segments, cohorts ..."]
+    end
+
+    subgraph client["Your foundation (copied from integration_reference/)"]
+        C["foundation__* views<br/>+ semantic layer (MetricFlow)"]
     end
 
     SF --> CP
@@ -55,15 +59,16 @@ the engine never needs them.
 | `person_id` | string | yes | unique; the unit you contact (an individual, or a household) |
 | `created_at` | date | yes | when the record was created |
 | `person_type` | string | yes | `individual` or `organization` |
-| `is_deceased` | boolean | yes | deceased people are left out of groups |
+| `is_deceased` | boolean | yes | deceased people are left out of segments |
 | `region` | string | no | |
 | `acquisition_channel` | string | no | how they were first recruited |
 | `acquisition_theme` | string | no | the cause or campaign theme that recruited them |
 | `source_system`, `source_record_id` | string | column yes, value may be empty (warned) | where the record came from, e.g. `salesforce` / `0035e00000AbC` |
 | `acquisition_cost` | number | no (the column can be left out) | what it cost to recruit them, when you know it per person |
 
-Your own extra columns (age band, giving capacity, volunteer status ...) stay in your conform model: group rules and
-the report name them directly, and a `dimension:` line makes them MetricFlow dimensions. Nothing to configure.
+Your own extra columns (age band, giving capacity, volunteer status ...) go in your conform model. The engine copies
+them into `pocore__person` (gift columns into `pocore__gift`) with their own names; segment rules and the report name
+them directly, and a `dimension:` line at the end of your `foundation__person.yml` makes them MetricFlow dimensions.
 
 | person_id | created_at | person_type | is_deceased | region | acquisition_channel | acquisition_theme |
 |---|---|---|---|---|---|---|
@@ -153,7 +158,7 @@ erDiagram
 # packages.yml
 packages:
   - git: "https://github.com/chris-purpleotter/po-donor-engine-prototype.git"
-    revision: v0.8.0-prototype
+    revision: v0.21.0-prototype
 
 # dbt_project.yml
 vars:
@@ -162,10 +167,11 @@ vars:
     gifts_model: conform_gifts
     rollups:                                 # optional: extra person columns from gifts
       - {source: gift, agg: count, label: 100_plus, where: "amount >= 100", window: lifetime}
-      # -> rollup_gift_count_100_plus_lifetime, usable in group rules
+      # -> rollup_gift_count_100_plus_lifetime, usable in segment rules
 ```
 
-Then `dbt deps` and `dbt build`, **with dbt v2 (Fusion)**: on dbt Core 1.12/1.13 the build fails on the
-engine's metrics ([dbt#16142](https://github.com/dbt-labs/dbt/issues/16142)). MetricFlow (`mf`) and
-scripts that only parse still run on dbt Core. Details: `SPEC.md` (the contract and decisions) and
-`DESIGN_v0.2.0.md` (foundation, certified, groups, Supporter Insights export).
+Then `dbt deps` and `dbt build` (dbt v2, Fusion). That builds the engine's tables. For your foundation, MetricFlow
+and the report, copy the files in `integration_reference/` (only the pairs for modules you use) into your project,
+e.g. `models/foundation/`, and build again. Never change a copied `.sql`; replace the files when an engine release
+lists "Reference YAML changes" in `CHANGELOG.md`. Details: `SPEC.md` (the contract) and
+`DESIGN_foundation_semantic.md` (the foundation and the semantic layer).
