@@ -91,6 +91,21 @@ models:
         type: ratio
         numerator: sustainer_months_giving
         denominator: sustainer_months_observed
+      - name: sustainer_average_gift
+        label: Average monthly gift
+        description: Revenue in month N / the monthly donors who paid that month. Group by month_number.
+        type: ratio
+        numerator: sustainer_month_revenue
+        denominator: sustainer_months_giving
+      - name: sustainer_revenue_per_observed
+        label: Revenue per monthly donor (survival-weighted)
+        description: >
+          Revenue in month N / the monthly donors observed at month N (= average gift x share still giving). Group by
+          month_number; the running sum over month_number is value to date per monthly donor (sustainer LTV to date).
+          Months not yet reached are left out, not counted as zero.
+        type: ratio
+        numerator: sustainer_month_revenue
+        denominator: sustainer_months_observed
 
   - name: pocore_foundation__person__donor_age
     description: >

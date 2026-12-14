@@ -3,7 +3,13 @@
   them. Every cost number in the cohort tables comes from here. Always built (no module): without
   spend or a client cost, the cost columns are null.
 
+    first_gift_date          date of the donor's first gift (the semantic model's time)
     acquisition_year         fiscal year of the donor's first gift
+    first_gift_band          the engine's first-gift band of that gift (as on the month-end table; never changes)
+    first_monthly_month      month of the first recurring payment (= month 1 of pocore_foundation__person__sustainer_month);
+    first_monthly_year       and its fiscal year. Null for donors who never gave monthly. Converted donors
+                             (started_monthly false) have them too.
+    is_paid_acquisition      acquisition_cost above $0
     acquisition_channel      people.acquisition_channel ('unknown' when empty)
     started_monthly          the first gift was a recurring payment
     allocated_cost           from spend (spend_model): the channel's spend in that fiscal year /
@@ -19,12 +25,24 @@
 
 {%- set has_spend = var('spend_model', none) is not none -%}
 {%- set float = dbt.type_float() -%}
+{%- set bands = pocore_engine_config__bands() -%}
 
 with
 
 pocore_foundation__gift as (select * from {{ ref('pocore_foundation__gift') }}),
 
 pocore_foundation__person as (select * from {{ ref('pocore_foundation__person') }}),
+
+pocore_foundation__person__sustainer_month as (select * from {{ ref('pocore_foundation__person__sustainer_month') }}),
+
+-- One row per sustainer: their month 1.
+sustainer_starts as (
+
+    select person_id, start_month as first_monthly_month, start_year as first_monthly_year
+    from pocore_foundation__person__sustainer_month
+    where month_number = 1
+
+),
 
 {%- if has_spend %}
 
@@ -35,6 +53,8 @@ new_donors as (
 
     select
         pocore_foundation__gift.person_id,
+        pocore_foundation__gift.gift_date                                         as first_gift_date,
+        pocore_foundation__gift.amount                                            as first_gift_amount,
         {{ pocore_helpers__fiscal_year('pocore_foundation__gift.gift_date') }}    as acquisition_year,
         coalesce(pocore_foundation__person.acquisition_channel, 'unknown')       as acquisition_channel,
         (pocore_foundation__gift.gift_type = 'recurring')                         as started_monthly,
@@ -91,10 +111,17 @@ costed as (
 )
 
 select
-    person_id,
-    acquisition_year,
-    acquisition_channel,
-    started_monthly,
-    allocated_cost,
-    coalesce(given_cost, allocated_cost)                                            as acquisition_cost
+    costed.person_id,
+    costed.first_gift_date,
+    costed.acquisition_year,
+    {{ pocore_helpers__band_case('costed.first_gift_amount', bands.first_gift_band.bands, bands.first_gift_band.missing) }} as first_gift_band,
+    costed.acquisition_channel,
+    costed.started_monthly,
+    sustainer_starts.first_monthly_month,
+    sustainer_starts.first_monthly_year,
+    costed.allocated_cost,
+    coalesce(costed.given_cost, costed.allocated_cost)                              as acquisition_cost,
+    coalesce(coalesce(costed.given_cost, costed.allocated_cost) > 0, false)          as is_paid_acquisition
 from costed
+left join sustainer_starts
+    on sustainer_starts.person_id = costed.person_id
