@@ -35,12 +35,14 @@ semantic definitions live with whoever owns the table.**
 - **The semantic layer (semantic models, metrics, saved queries) leaves the package** and lives in a **reference
   project** in the engine repo (today's `integration_tests`, to be renamed): a working client project with every
   module on, built and checked on every engine build (DuckDB tests, `check_saved_queries.py`).
-- **A client who wants the semantic layer or the report copies from the reference** and owns the copy. Two tiers:
+- **Every client copies the reference's scaffold views** (they are the client's foundation, see Names below) and owns
+  the copy. The scaffold YAML is what adds MetricFlow and the report:
 
-| tier | the client does | gets |
-|---|---|---|
-| tables | pin the package, set vars, build | the foundation tables |
-| tables + semantic layer + report | also copy the reference files | MetricFlow, saved-query tables, the report |
+| the client copies | gets |
+|---|---|
+| nothing | the engine's tables (`pocore__*`) only; works, but there is no client foundation |
+| the scaffold `.sql` files | their foundation (`foundation__*`) for SQL and BI tools |
+| the scaffold `.sql` and `.yml` files, the metrics and saved queries | plus MetricFlow, saved-query tables, the report |
 
 ### What the reference ships
 
@@ -48,14 +50,13 @@ Per foundation table that has a semantic model (12 today, plus the date spine; o
 uses), a pair:
 
 ```
-<scaffold>.sql   {{ config(materialized='view') }}
-                 select * from {{ ref('pocore_foundation__person') }}
-<scaffold>.yml   the table's semantic model, columns, entities and metrics (today's engine YAML for that table)
+foundation__person.sql   {{ config(materialized='view') }}
+                         select * from {{ ref('pocore__person') }}
+foundation__person.yml   the table's semantic model, columns, entities and metrics (today's engine YAML for that table)
 ```
 
 plus the top-level metrics and the saved queries, the report's among them. Semantic model names stay as they are
-(`person`, `gift` ...), so every MetricFlow name (`person__region`) and the report are unchanged. The scaffold needs
-its own model name (dbt allows one model per name across a project and its packages).
+(`person`, `gift` ...), so every MetricFlow name (`person__region`) and the report are unchanged.
 
 The scaffold sets `materialized='view'`: tested, a scaffold without it takes the client's project default (table in
 demo-client). A client may change config (materialization, schema, tags); never the SQL.
@@ -123,11 +124,37 @@ moved from `conform_people` to the `person` scaffold; data through 2026-11-30:
   `mf query --saved-query`: the `DependencyNotFound` limit is gone.
 - pocore-insights unchanged (its own Core parse works with the semantic YAML in the root project).
 
+### Names (decided 2026-12-14)
+
+**The client's scaffold views are the foundation**: `foundation__<grain>` (`foundation__person`, `foundation__gift`,
+`foundation__group` ...), in the client's own schema. Analysts' SQL, BI tools, MetricFlow and the client's extensions
+all use them; a client's own models sit beside them with the same naming (`foundation__board_member_giving`). A
+filtered extension is fine for SQL and BI, but gets no semantic model repeating the person columns (MetricFlow would
+see `person__region` twice): for MetricFlow a filter is a metric, or a true/false column in conform.
+
+**The engine's finished tables are `pocore__<grain>`** in schema `<client>__pocore`, beside the existing
+`pocore__person__group` and `pocore__person__group__term`: `pocore_foundation__person` becomes `pocore__person`, and
+so on; the `pocore_foundation` schema goes. They keep their tests, so the views inherit tested data. In short:
+**po_core builds `pocore__*`; your foundation is `foundation__*`.**
+
+```
+conform_people (client)  ->  engine internals  ->  pocore__person (engine)  ->  foundation__person (client)
+```
+
+Every client copies the scaffold views (they are the foundation); the scaffold YAML is what turns on MetricFlow and
+the report. Breaking (0.21.0): a drop script for the old `pocore_foundation__*` tables, and the CHANGELOG says that
+0.19's `pocore__group`, `pocore__group__test_option` and `pocore__channel__payback` were different tables (summaries)
+with the names the new ones take.
+
+Rejected names for the engine tables: `pocore_core__` (stutters), `pocore_model__` ("model" already means a dbt model,
+a semantic model and the data model), `pocore_output__` (reads backwards from the client's side, where it is an
+input), `pocore_build__` (clashes with `dbt build`).
+
 ### Open
 
 1. **Rename the entity `group`** (reserved in BigQuery) before `run.sh` validates with warehouse checks; the report asks
    for `person_group_month__group` today, so the report changes with it.
-2. **Scaffold names** (the test used `sl_<semantic model>`): short names read best, but `group` is reserved.
+2. ~~Scaffold names~~: decided, `foundation__<grain>` (above).
 3. **Rename `integration_tests`** to say what it is now (e.g. `reference_project/`), README pointing clients to it.
 4. **Optional modules** lose their Jinja switches: a client without experiments doesn't copy the experiment pair. The
    experiment tables still build only with the module on.

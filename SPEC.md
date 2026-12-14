@@ -449,9 +449,10 @@ configure, no `attr_` prefix:
   works out per month-end from gifts (`first_gift_band`, `lifetime_giving_band`). The report lists a client column's
   values alphabetically.
 - **Copied into the foundation (revision 2026-12-14, to be built):** the engine copies every client column into
-  `pocore_foundation__person` / `pocore_foundation__gift` with its own name, so analysts' SQL and MetricFlow see one
-  table. A name clash with an engine column stops the build.
-- **MetricFlow:** a `dimension:` line in the client's copy of the reference `person` or `gift` scaffold YAML makes the
+  the engine's `pocore__person` / `pocore__gift` (today `pocore_foundation__*`) with its own name, so the client's
+  `foundation__person` / `foundation__gift` views carry it for SQL and MetricFlow alike. A name clash with an engine
+  column stops the build.
+- **MetricFlow:** a `dimension:` line in the client's copy of the reference `foundation__person` or `foundation__gift` YAML makes the
   column a dimension (`person__<column>`, `gift__<column>`). The semantic layer is the client's copy of the
   reference project's files, not part of the package; see `DESIGN_foundation_semantic.md`, "Revision 2026-12-14".
 - **`acquisition_cost`** is an optional contract column on people (the client's own per-person recruitment cost); null
