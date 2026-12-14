@@ -8,19 +8,22 @@
             measure: gave               # optional, default gave (one of the engine's measures)
             window_days: 90             # optional, default 90 (one of the measure's windows)
             control_pct: 10             # required: the percent they meant to put in the control (0 < pct < 100)
-            group_id: std_lapsed        # optional: the group the list was drawn from
+            segment_id: std_lapsed        # optional: the segment the list was drawn from
 
-  Returns a list of dicts with every key present (group_id may be none). Anything wrong stops the
+  Returns a list of dicts with every key present (segment_id may be none). Anything wrong stops the
   build and says what: an unknown setting, a missing id or label, a repeated id, a measure the engine
   doesn't know, a window that measure doesn't have, or control_pct outside (0, 100).
 #}
 {% macro pocore_client_config__experiment_tests() %}
     {%- set tests = pocore_client_config__module('experiment').tests or [] -%}
-    {%- set allowed = ['id', 'label', 'measure', 'window_days', 'control_pct', 'group_id'] -%}
+    {%- set allowed = ['id', 'label', 'measure', 'window_days', 'control_pct', 'segment_id'] -%}
     {%- set out = [] -%}
     {%- set seen = [] -%}
     {%- for t in tests -%}
         {%- for key in t -%}
+            {%- if key == 'group_id' -%}
+                {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.get('id') ~ "': group_id was renamed segment_id in 0.21.0 (groups are segments now). Rename the setting.") }}
+            {%- endif -%}
             {%- if key not in allowed -%}
                 {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.get('id') ~ "' has no setting '" ~ key ~ "'. Settings: " ~ allowed | join(', ')) }}
             {%- endif -%}
@@ -45,7 +48,7 @@
             {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.id ~ "': control_pct must be a number between 0 and 100") }}
         {%- endif -%}
         {%- do out.append({'id': t.id, 'label': t.label, 'measure': measure, 'window_days': window,
-                           'control_pct': pct | float, 'group_id': t.get('group_id')}) -%}
+                           'control_pct': pct | float, 'segment_id': t.get('segment_id')}) -%}
     {%- endfor -%}
     {{ return(out) }}
 {% endmacro %}

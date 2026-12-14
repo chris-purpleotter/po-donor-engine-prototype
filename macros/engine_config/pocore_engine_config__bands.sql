@@ -1,6 +1,6 @@
 {#
   Band columns (v0.19.0): every <column>_band the engine builds, with its bands in order. The ONE list,
-  so the report's checkboxes, group rules and the columns themselves agree.
+  so the report's checkboxes, segment rules and the columns themselves agree.
 
     first_gift_band        engine-owned, from first_gift_amount (person x month-end)
     lifetime_giving_band   engine-owned, from net_giving_lifetime (person x month-end)

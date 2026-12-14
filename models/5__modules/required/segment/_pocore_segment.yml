@@ -1,19 +1,19 @@
 version: 2
 
-# MODULE group: people in a situation at each month-end (groups), and how they did.
+# MODULE segment: people in a situation at each month-end (segments), and how they did.
 
 models:
-  - name: pocore_group__baselines__month
+  - name: pocore_segment__baselines__month
     description: >
-      One row per group x KPI x window x anchor date: group size (n) and the rate (gave,
+      One row per segment x KPI x window x anchor date: segment size (n) and the rate (gave,
       retained, started_monthly) or capped mean (revenue_per_donor) for that anchor.
       Rows with is_window_complete = false are partial.
     data_tests:
       - pocore_unique_combination:
           arguments:
-            columns: ['group_id', 'kpi_id', 'outcome_window_days', 'anchor_date']
+            columns: ['segment_id', 'kpi_id', 'outcome_window_days', 'anchor_date']
     columns:
-      - name: group_id
+      - name: segment_id
         data_tests: [not_null]
       - name: kpi_id
         data_tests:
@@ -23,15 +23,15 @@ models:
       - name: anchor_date
         data_tests: [not_null]
 
-  - name: pocore_group__power
+  - name: pocore_segment__power
     description: >
-      One row per group x KPI x window x baseline lookback x holdout %: pooled, recent,
+      One row per segment x KPI x window x baseline lookback x holdout %: pooled, recent,
       same-season and planning baselines, stability, detectable lift (vs each baseline),
       is_testable, readable-by date.
     data_tests:
       - pocore_unique_combination:
           arguments:
-            columns: ['group_id', 'kpi_id', 'outcome_window_days', 'baseline_lookback_months', 'holdout_pct']
+            columns: ['segment_id', 'kpi_id', 'outcome_window_days', 'baseline_lookback_months', 'holdout_pct']
     columns:
       - name: is_unstable
         data_tests: [not_null]

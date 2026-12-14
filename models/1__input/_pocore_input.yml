@@ -27,7 +27,7 @@ models:
         description: "Content theme at acquisition, if known."
       - name: person_type
         data_type: string
-        description: "individual | organization. Standard groups default to individuals."
+        description: "individual | organization. Standard segments default to individuals."
         data_tests:
           - not_null
           - accepted_values:
@@ -35,7 +35,7 @@ models:
                 values: ['individual', 'organization']
       - name: is_deceased
         data_type: boolean
-        description: "Deceased donors are excluded from groups by default (never in a treatment list)."
+        description: "Deceased donors are excluded from segments by default (never in a treatment list)."
         data_tests: [not_null]
       - name: source_system
         data_type: string

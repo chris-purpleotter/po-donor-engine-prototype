@@ -23,7 +23,7 @@
                 `revenue_cap`. revenue_uncapped_Nd kept for descriptive use.
     retained_Nd 1 if the donor is still an active sustainer on day anchor + N: a recurring
                 payment in the `recurring_active_days` (45) days up to and including that day.
-                The same rule that puts donors in the sustainer group (D6). The headline
+                The same rule that puts donors in the sustainer segment (D6). The headline
                 KPI for sustainers, where "gave a qualifying gift" is the wrong question.
                 Needs N > recurring_active_days (only gifts after the anchor are looked at),
                 so there is no retained_30d.
@@ -32,7 +32,7 @@
     next_gave_date  the date of the first QUALIFYING gift in the longest KPI window (365 days) after
                     the month-end; null if none. The same gifts gave_Nd counts, so
                     gave_Nd = 1 exactly when next_gave_date <= anchor + N days. It says WHEN the
-                    group's people gave (the report's "when they gave" bars, by calendar month).
+                    segment's people gave (the report's "when they gave" bars, by calendar month).
 
   LONG-RUN windows (pocore_engine_config__long_windows(): 730, 1095 days; v0.11.0): gave_Nd,
   revenue_uncapped_Nd and is_complete_Nd only, with the same definitions. Not KPI windows: no

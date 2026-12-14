@@ -1,36 +1,36 @@
 {#
-  pocore__person__group — ONE ROW PER PERSON x GROUP, as of the latest month-end.
-  The roster: "who is in this group right now?", the list someone acts on (mailing, calls,
-  CRM tag). Counting rows for one group = counting its people. A person can be in several
-  groups (custom groups may overlap), so filter to one group before counting.
+  pocore__person__segment — ONE ROW PER PERSON x SEGMENT, as of the latest month-end.
+  The roster: "who is in this segment right now?", the list someone acts on (mailing, calls,
+  CRM tag). Counting rows for one segment = counting its people. A person can be in several
+  segments (custom segments may overlap), so filter to one segment before counting.
 
   Certified (a convenience table): who the person is (pocore__person) and their state
   at that month-end (pocore__person__month_end) are repeated for display and filtering.
   The client's own person columns aren't copied: join their people model on person_id.
-  Built from pocore__person__group__month_end, keeping only the latest month-end.
+  Built from pocore__person__segment__month_end, keeping only the latest month-end.
 #}
 
 with
 
-pocore__person__group__month_end as (select * from {{ ref('pocore__person__group__month_end') }}),
+pocore__person__segment__month_end as (select * from {{ ref('pocore__person__segment__month_end') }}),
 
 pocore__person as (select * from {{ ref('pocore__person') }}),
 
 pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
--- The latest month-end any group has members at (the as_of month-end in practice).
+-- The latest month-end any segment has members at (the as_of month-end in practice).
 latest as (
 
     select max(month_end_date) as month_end_date
-    from pocore__person__group__month_end
+    from pocore__person__segment__month_end
 
 )
 
 select
     membership.person_id,
-    membership.group_id,
-    membership.group_label,
-    membership.group_source,
+    membership.segment_id,
+    membership.segment_label,
+    membership.segment_source,
     membership.month_end_date,
     month_end.lifecycle_stage,
     person.acquisition_channel,
@@ -45,7 +45,7 @@ select
     month_end.net_giving_12m,
     month_end.is_recurring_active,
     month_end.is_reactivated
-from pocore__person__group__month_end as membership
+from pocore__person__segment__month_end as membership
 inner join latest
     on membership.month_end_date = latest.month_end_date
 inner join pocore__person as person

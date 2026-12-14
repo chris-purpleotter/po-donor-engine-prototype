@@ -10,8 +10,8 @@
           client_name: "Acme Foundation"
           window_days: 180          # 30, 90, 180 or 365: the cube's outcome window
           holdout_pct: 15           # for the detectable-lift estimate
-          min_group_size: 5         # the report hides groups smaller than this
-          dimensions:               # the "Try a different group" checkboxes (v0.19.0: name, label, section)
+          min_group_size: 5         # the report hides segments smaller than this
+          dimensions:               # the "Try a different segment" checkboxes (v0.19.0: name, label, section)
             - {name: lifecycle_stage, label: "Lifecycle stage"}
             - {name: lifetime_giving_band, label: "Lifetime giving"}
             - {name: age_group, label: "Age", section: who}      # a column of the client's people model

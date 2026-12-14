@@ -312,7 +312,7 @@ models:
         non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_revenue_30d
         label: Revenue within 30 days (capped)
-        description: "Revenue in the 30 days after the month-end, each person capped (revenue_30d), so one very large gift can't swing a group. Split by gave_30d for givers / non-givers."
+        description: "Revenue in the 30 days after the month-end, each person capped (revenue_30d), so one very large gift can't swing a segment. Split by gave_30d for givers / non-givers."
         type: simple
         agg: sum
         expr: "revenue_30d"
@@ -338,7 +338,7 @@ models:
         non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_revenue_90d
         label: Revenue within 90 days (capped)
-        description: "Revenue in the 90 days after the month-end, each person capped (revenue_90d), so one very large gift can't swing a group. Split by gave_90d for givers / non-givers."
+        description: "Revenue in the 90 days after the month-end, each person capped (revenue_90d), so one very large gift can't swing a segment. Split by gave_90d for givers / non-givers."
         type: simple
         agg: sum
         expr: "revenue_90d"
@@ -364,7 +364,7 @@ models:
         non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_revenue_180d
         label: Revenue within 180 days (capped)
-        description: "Revenue in the 180 days after the month-end, each person capped (revenue_180d), so one very large gift can't swing a group. Split by gave_180d for givers / non-givers."
+        description: "Revenue in the 180 days after the month-end, each person capped (revenue_180d), so one very large gift can't swing a segment. Split by gave_180d for givers / non-givers."
         type: simple
         agg: sum
         expr: "revenue_180d"
@@ -390,7 +390,7 @@ models:
         non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_revenue_365d
         label: Revenue within 365 days (capped)
-        description: "Revenue in the 365 days after the month-end, each person capped (revenue_365d), so one very large gift can't swing a group. Split by gave_365d for givers / non-givers."
+        description: "Revenue in the 365 days after the month-end, each person capped (revenue_365d), so one very large gift can't swing a segment. Split by gave_365d for givers / non-givers."
         type: simple
         agg: sum
         expr: "revenue_365d"

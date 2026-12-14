@@ -2,7 +2,7 @@
   pocore_rollup__person__month_end_lookback — ONE ROW PER PERSON x MONTH-END (snapshot_date), from
   the first month-end on or after the person's created_at. Every value is computed AS OF that
   date, from KPI-eligible gifts dated on or before it only (SPEC §5, D6): no peeking ahead.
-  This column list is the menu for group rules (published as pocore_columns__person_month_end).
+  This column list is the menu for segment rules (published as pocore_columns__person_month_end).
 
   Design (simple on purpose):
     1. snapshot_dates   : the last snapshot_lookback_months month-ends up to as_of (dbt.date_spine, portable)

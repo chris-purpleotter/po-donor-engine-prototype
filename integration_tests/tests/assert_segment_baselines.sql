@@ -11,19 +11,19 @@
 --   D06 (n=3). None gives an eligible gift in the next 365 days -> rate 0.0.
 
 with expected as (
-    select 'std_lapsed_v1' as group_id, 'gave' as kpi_id, 180 as outcome_window_days, 1 as n, 1.0 as value, true as is_window_complete union all
+    select 'std_lapsed_v1' as segment_id, 'gave' as kpi_id, 180 as outcome_window_days, 1 as n, 1.0 as value, true as is_window_complete union all
     select 'std_active_v1',               'gave', 365, 3, 0.0, true union all
     select 'cust_givers_web_v1',          'gave', 365, 3, 0.0, true
 )
 
 select e.*, a.n as actual_n, a.value as actual_value, a.is_window_complete as actual_complete
 from expected as e
-left join {{ ref('pocore_group__baselines__month') }} as a
-    on  a.group_id      = e.group_id
+left join {{ ref('pocore_segment__baselines__month') }} as a
+    on  a.segment_id      = e.segment_id
     and a.kpi_id          = e.kpi_id
     and a.outcome_window_days     = e.outcome_window_days
     and a.anchor_date     = cast('2025-09-30' as date)
-where a.group_id is null
+where a.segment_id is null
    or a.n != e.n
    or abs(a.value - e.value) > 0.0001
    or a.is_window_complete != e.is_window_complete

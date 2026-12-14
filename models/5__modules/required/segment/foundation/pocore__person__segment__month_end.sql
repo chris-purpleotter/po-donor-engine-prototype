@@ -1,12 +1,12 @@
 {#
-  pocore__person__group__month_end — who is in which group at each month-end (SPEC §5a).
-  ONE ROW = one group x one person x one month-end. Groups may overlap: a person can be in
-  several groups at the same month-end (e.g. a standard group and a custom one).
+  pocore__person__segment__month_end — who is in which segment at each month-end (SPEC §5a).
+  ONE ROW = one segment x one person x one month-end. Segments may overlap: a person can be in
+  several segments at the same month-end (e.g. a standard segment and a custom one).
 
-  What a group is: a named, versioned filter (one `rule`, a SQL WHERE condition) on the
-  person. Two kinds, both from pocore_client_config__all_groups():
-    standard  std_*_vN   engine-defined, the same for every client (pocore_engine_config__standard_groups)
-    custom    cust_*_vN  the client's `groups` setting (module__group.groups)
+  What a segment is: a named, versioned filter (one `rule`, a SQL WHERE condition) on the
+  person. Two kinds, both from pocore_client_config__all_segments():
+    standard  std_*_vN   engine-defined, the same for every client (pocore_engine_config__standard_segments)
+    custom    cust_*_vN  the client's `segments` setting (module__segment.segments)
 
   What a rule can see:
     - who the person is: the columns of pocore__person (pocore_columns__person()), and every
@@ -18,33 +18,33 @@
   and are deliberately not selected, so a rule can't peek ahead: a rule that names one fails
   with "column not found".
 
-  Every group also gets the default population filter (individuals who aren't deceased),
+  Every segment also gets the default population filter (individuals who aren't deceased),
   and every rule is wrapped in brackets so an `or` inside it can't escape that filter.
 #}
 
-{%- set custom_groups = pocore_client_config__module('group').groups -%}
-{%- set groups = pocore_client_config__all_groups() -%}
+{%- set custom_segments = pocore_client_config__module('segment').segments -%}
+{%- set segments = pocore_client_config__all_segments() -%}
 
-{#- Validate group ids at compile time: fail loudly instead of producing odd groups. -#}
+{#- Validate segment ids at compile time: fail loudly instead of producing odd segments. -#}
 {%- set seen_ids = [] -%}
-{%- for group in groups -%}
-    {%- if group.id in seen_ids -%}
-        {{ exceptions.raise_compiler_error("po_core: duplicate group id '" ~ group.id ~ "'") }}
+{%- for segment in segments -%}
+    {%- if segment.id in seen_ids -%}
+        {{ exceptions.raise_compiler_error("po_core: duplicate segment id '" ~ segment.id ~ "'") }}
     {%- endif -%}
-    {%- do seen_ids.append(group.id) -%}
-    {%- if not modules.re.match('^[a-z0-9_]+_v[0-9]+$', group.id) -%}
-        {{ exceptions.raise_compiler_error("po_core: group id '" ~ group.id ~ "' must be lowercase snake_case ending in _v<N>") }}
+    {%- do seen_ids.append(segment.id) -%}
+    {%- if not modules.re.match('^[a-z0-9_]+_v[0-9]+$', segment.id) -%}
+        {{ exceptions.raise_compiler_error("po_core: segment id '" ~ segment.id ~ "' must be lowercase snake_case ending in _v<N>") }}
     {%- endif -%}
 {%- endfor -%}
-{%- for group in custom_groups -%}
-    {%- if not group.id.startswith('cust_') -%}
-        {{ exceptions.raise_compiler_error("po_core: custom group id '" ~ group.id ~ "' must start with cust_") }}
+{%- for segment in custom_segments -%}
+    {%- if not segment.id.startswith('cust_') -%}
+        {{ exceptions.raise_compiler_error("po_core: custom segment id '" ~ segment.id ~ "' must start with cust_") }}
     {%- endif -%}
 {%- endfor -%}
 
 {#- Migration guard: an old client setting that no longer does anything. Fail rather than ignore it. -#}
 {%- if var('baseline_breakdowns', none) is not none -%}
-    {{ exceptions.raise_compiler_error("po_core: var 'baseline_breakdowns' was removed in v0.3.0. Write each population as its own group.") }}
+    {{ exceptions.raise_compiler_error("po_core: var 'baseline_breakdowns' was removed in v0.3.0. Write each population as its own segment.") }}
 {%- endif -%}
 
 {%- set default_population_filter = "person_type = 'individual' and not is_deceased" -%}
@@ -67,7 +67,7 @@ client_people as (
     from {{ pocore_client_config__input_model('people') }}
 ),
 
--- One row per person x month-end: everything a group rule may use, and nothing from the future.
+-- One row per person x month-end: everything a segment rule may use, and nothing from the future.
 person_state_at_month_end as (
     select
         pocore__person.person_id,
@@ -88,21 +88,21 @@ person_state_at_month_end as (
         on client_people.person_id = pocore__person.person_id
 ),
 
--- The default population every group starts from.
+-- The default population every segment starts from.
 default_population as (
     select * from person_state_at_month_end
     where {{ default_population_filter }}
 )
 
-{#- One SELECT per group, glued with UNION ALL: the people in the default population who match its rule. -#}
-{% for group in groups %}
+{#- One SELECT per segment, glued with UNION ALL: the people in the default population who match its rule. -#}
+{% for segment in segments %}
 {% if not loop.first %}union all{% endif %}
 select
-    '{{ group.id }}'                                                as group_id,
-    {{ pocore_helpers__string_literal(group.label) }}               as group_label,
-    '{{ "standard" if group.id.startswith("std_") else "custom" }}' as group_source,
+    '{{ segment.id }}'                                                as segment_id,
+    {{ pocore_helpers__string_literal(segment.label) }}               as segment_label,
+    '{{ "standard" if segment.id.startswith("std_") else "custom" }}' as segment_source,
     person_id,
     snapshot_date as month_end_date
 from default_population
-where ({{ group.rule }})
+where ({{ segment.rule }})
 {% endfor %}

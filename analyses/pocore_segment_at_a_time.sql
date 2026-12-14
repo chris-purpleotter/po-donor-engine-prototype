@@ -1,52 +1,52 @@
 {#
-  pocore_group_at_a_time — ONE GROUP OVER A RANGE OF MONTH-ENDS, each person counted once
+  pocore_segment_at_a_time — ONE SEGMENT OVER A RANGE OF MONTH-ENDS, each person counted once
   (an example to copy, not a table). The reference for doing the report's "What happened"
   views in SQL or a BI tool, for ANY range (the report itself only offers fixed choices).
 
-  Everyone who was in the group at any month-end from first_month_end to last_month_end, each
+  Everyone who was in the segment at any month-end from first_month_end to last_month_end, each
   counted ONCE, from their first month-end in that range (their "start"):
-    1. tenure        how long they had been in the group at their start (current term)
+    1. tenure        how long they had been in the segment at their start (current term)
     2. funnel        how many gave within 30 / 90 / 180 / 365 days of their start
     3. when          the calendar month of their first qualifying gift after their start
 
-  Built only from certified/foundation tables: pocore__person__group__term,
+  Built only from certified/foundation tables: pocore__person__segment__term,
   pocore__person__month_end. Run it with
-      dbt compile -s pocore_group_at_a_time      (then run target/compiled/.../pocore_group_at_a_time.sql)
+      dbt compile -s pocore_segment_at_a_time      (then run target/compiled/.../pocore_segment_at_a_time.sql)
 
   Unlike the report, a range mixes starts: a window that hasn't finished for every person yet
   is partial (is_complete_<N>d false), so its count is a floor, not a final number.
 #}
 
 {#- ===== edit here ===== -#}
-{%- set group_id = 'std_prospect_v1' -%}
+{%- set segment_id = 'std_prospect_v1' -%}
 {%- set first_month_end = '2025-01-31' -%}
 {%- set last_month_end = '2025-12-31' -%}
 {#- ===================== -#}
 
 with
 
-pocore__person__group__term as (select * from {{ ref('pocore__person__group__term') }}),
+pocore__person__segment__term as (select * from {{ ref('pocore__person__segment__term') }}),
 
 pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
--- each person in the group at some month-end in the range, at their FIRST such month-end
+-- each person in the segment at some month-end in the range, at their FIRST such month-end
 starts as (
 
     select
-        pocore__person__group__term.person_id,
-        pocore__person__group__term.joined_month_end,
-        pocore__person__group__term.is_joined_before_data,
+        pocore__person__segment__term.person_id,
+        pocore__person__segment__term.joined_month_end,
+        pocore__person__segment__term.is_joined_before_data,
         min(pocore__person__month_end.month_end_date)                       as start_month_end
-    from pocore__person__group__term
+    from pocore__person__segment__term
     inner join pocore__person__month_end
-        on  pocore__person__month_end.person_id = pocore__person__group__term.person_id
-        and pocore__person__month_end.month_end_date >= pocore__person__group__term.joined_month_end
-        and (pocore__person__group__term.left_month_end is null
-             or pocore__person__month_end.month_end_date < pocore__person__group__term.left_month_end)
-    where pocore__person__group__term.group_id = '{{ group_id }}'
+        on  pocore__person__month_end.person_id = pocore__person__segment__term.person_id
+        and pocore__person__month_end.month_end_date >= pocore__person__segment__term.joined_month_end
+        and (pocore__person__segment__term.left_month_end is null
+             or pocore__person__month_end.month_end_date < pocore__person__segment__term.left_month_end)
+    where pocore__person__segment__term.segment_id = '{{ segment_id }}'
       and pocore__person__month_end.month_end_date between cast('{{ first_month_end }}' as date) and cast('{{ last_month_end }}' as date)
-    group by pocore__person__group__term.person_id, pocore__person__group__term.joined_month_end,
-             pocore__person__group__term.is_joined_before_data
+    group by pocore__person__segment__term.person_id, pocore__person__segment__term.joined_month_end,
+             pocore__person__segment__term.is_joined_before_data
 
 ),
 
@@ -58,7 +58,7 @@ people as (
         starts.start_month_end,
         starts.is_joined_before_data,
         (extract(year from starts.start_month_end) * 12 + extract(month from starts.start_month_end))
-          - (extract(year from starts.joined_month_end) * 12 + extract(month from starts.joined_month_end))  as months_in_group,
+          - (extract(year from starts.joined_month_end) * 12 + extract(month from starts.joined_month_end))  as months_in_segment,
         row_number() over (partition by starts.person_id order by starts.start_month_end)                   as start_rank
     from starts
 
@@ -68,7 +68,7 @@ outcomes as (
 
     select
         people.person_id,
-        people.months_in_group,
+        people.months_in_segment,
         people.is_joined_before_data,
         pocore__person__month_end.next_gave_date,
         {%- for w in pocore_engine_config__kpi_windows() %}
@@ -83,10 +83,10 @@ outcomes as (
 
 )
 
--- 1. tenure (months in the group at their start; before-data people have been in at least this long)
-select 'tenure' as part, cast(months_in_group as {{ dbt.type_string() }}) as bucket, count(*) as people
+-- 1. tenure (months in the segment at their start; before-data people have been in at least this long)
+select 'tenure' as part, cast(months_in_segment as {{ dbt.type_string() }}) as bucket, count(*) as people
 from outcomes
-group by months_in_group
+group by months_in_segment
 
 union all
 

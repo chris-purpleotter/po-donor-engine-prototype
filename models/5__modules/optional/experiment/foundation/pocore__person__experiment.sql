@@ -6,7 +6,7 @@
   (module__experiment.tests); who was on which side comes from the client (pocore_input__experiment_assignment).
   Assignments for a test id that isn't configured are left out.
 
-  The outcome uses the SAME definitions as the group outcomes (pocore_rollup__person__month_end_lookahead),
+  The outcome uses the SAME definitions as the segment outcomes (pocore_rollup__person__month_end_lookahead),
   anchored on assigned_date instead of a month-end: gifts in (assigned_date, assigned_date + window_days].
     outcome            1/0 for the test's measure:
                          gave             a qualifying gift (one-time, or the first payment of a new monthly plan)

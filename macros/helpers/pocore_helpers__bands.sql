@@ -1,6 +1,6 @@
 {#
   Bands (v0.19.0): a column's values grouped into a few labelled buckets, defined once in config and
-  turned into a <column>_band column wherever the column goes (group rules, foundation, the report).
+  turned into a <column>_band column wherever the column goes (segment rules, foundation, the report).
 
   A band list is either all values or all ranges:
       bands:

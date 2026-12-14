@@ -1,6 +1,6 @@
 {#
   The client's own columns (step 4 / 1c of DESIGN_foundation_semantic.md): every column of their people or gifts
-  model that isn't a contract column. Nothing to configure: a client adds a column in their conform SQL and group
+  model that isn't a contract column. Nothing to configure: a client adds a column in their conform SQL and segment
   rules (people), custom rollups' `where` (gifts) and the report's dimensions can name it. The engine never copies
   these columns into its tables; MetricFlow reaches them through a `dimension:` line on the client's own model.
 
@@ -9,7 +9,7 @@
     pocore_client_config__input_columns('people')                    -> every column name, lowercase
     pocore_client_config__client_columns('people', engine_columns)   -> the client's own columns; stops the build
                                                                         when one reuses an engine column name
-                                                                        (a group rule would be ambiguous)
+                                                                        (a segment rule would be ambiguous)
 #}
 
 {% macro pocore_client_config__contract_columns(input) %}
@@ -37,7 +37,7 @@
     {%- set out = [] -%}
     {%- for name in pocore_client_config__input_columns(input) if name not in contract -%}
         {%- if name in engine -%}
-            {{ exceptions.raise_compiler_error("po_core: the client's " ~ input ~ " model has a column '" ~ name ~ "', which is also an engine column: rename it in the conform model (a group rule or rollup naming it would be ambiguous).") }}
+            {{ exceptions.raise_compiler_error("po_core: the client's " ~ input ~ " model has a column '" ~ name ~ "', which is also an engine column: rename it in the conform model (a segment rule or rollup naming it would be ambiguous).") }}
         {%- endif -%}
         {%- do out.append(name) -%}
     {%- endfor -%}

@@ -1,47 +1,47 @@
 version: 2
 
-# MODULE group: foundation tables. Keys tested, relationships declared (entities) and tested.
+# MODULE segment: foundation tables. Keys tested, relationships declared (entities) and tested.
 
 models:
-  - name: pocore__person__group__month_end
+  - name: pocore__person__segment__month_end
     description: >
-      Who is in which group at each month-end. One row per group_id x person_id x month_end_date. A group is a named, versioned filter on the person's attributes and looking-back state (foundation person
-      + month_end, outcomes deliberately not visible), plus the default filter (individuals, not deceased). Groups may overlap.
+      Who is in which segment at each month-end. One row per segment_id x person_id x month_end_date. A segment is a named, versioned filter on the person's attributes and looking-back state (foundation person
+      + month_end, outcomes deliberately not visible), plus the default filter (individuals, not deceased). Segments may overlap.
     data_tests:
       - pocore_unique_combination:
           arguments:
             columns:
               - person_id
-              - group_id
+              - segment_id
               - month_end_date
     semantic_model:
       enabled: true
-      name: person_group_month_end
+      name: person_segment_month_end
     derived_semantics:
       entities:
-        - name: person_group_month
+        - name: person_segment_month
           type: primary
-          expr: concat(person_id, '|', group_id, '|', cast(month_end_date as string))
+          expr: concat(person_id, '|', segment_id, '|', cast(month_end_date as string))
         - name: person_month
           type: foreign
           expr: concat(person_id, '|', cast(month_end_date as string))
     columns:
-      - name: group_id
+      - name: segment_id
         description: >
           std_* (engine-defined, identical for every client) or cust_* (client-defined), ending in _vN.
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore__group')
-                field: group_id
+                to: ref('pocore__segment')
+                field: segment_id
         entity:
           type: foreign
-          name: group
-      - name: group_label
+          name: segment
+      - name: segment_label
         description: Human-readable name, shown in Lightdash.
-      - name: group_source
-        description: '''standard'' (std_* groups) or ''custom'' (cust_* groups).'
+      - name: segment_source
+        description: '''standard'' (std_* segments) or ''custom'' (cust_* segments).'
         data_tests:
           - accepted_values:
               arguments:
@@ -66,43 +66,43 @@ models:
         dimension:
           type: time
 
-  - name: pocore__group
+  - name: pocore__segment
     description: >
-      One row per group, as of the latest month-end. People in the group now; how they normally do on the group's primary KPI over its primary window (rate_recent = today's normal, rate_typical = pooled
+      One row per segment, as of the latest month-end. People in the segment now; how they normally do on the segment's primary KPI over its primary window (rate_recent = today's normal, rate_typical = pooled
       over the last 12 months, rate_same_season = the same months last year); whether a test is worth running (detectable_lift, is_testable, readable_by at the default holdout); and what improvement is
-      worth (value_per_point: each +1 point on the KPI; value_of_detectable_lift: the smallest provable lift). A group is one rule (a filter on the person at the month-end). Groups overlap (custom ones
-      overlap standard ones), so people_in_group never adds up across groups. Statistics are DIMENSIONS of the group (shown or grouped by, never summed or recalculated under a filter).
+      worth (value_per_point: each +1 point on the KPI; value_of_detectable_lift: the smallest provable lift). A segment is one rule (a filter on the person at the month-end). Segments overlap (custom ones
+      overlap standard ones), so people_in_segment never adds up across segments. Statistics are DIMENSIONS of the segment (shown or grouped by, never summed or recalculated under a filter).
     data_tests:
       - pocore_unique_combination:
           arguments:
             columns:
-              - group_id
+              - segment_id
     semantic_model:
       enabled: true
-      name: group
+      name: segment
     columns:
       - name: month_end_date
         description: The month-end these numbers describe (the latest snapshot).
         granularity: day
         dimension:
           type: time
-      - name: people_in_group
-        description: People in the group at month_end_date.
+      - name: people_in_segment
+        description: People in the segment at month_end_date.
         dimension:
           type: categorical
       - name: outcome_window_days
-        description: The group's primary window (new 90, lapsed 180, others 365).
+        description: The segment's primary window (new 90, lapsed 180, others 365).
         dimension:
           type: categorical
       - name: primary_kpi
         description: >
-          What success means for this group, one of the engine's measures (macro pocore_engine_config__measures): 'gave' (a qualifying gift within the window), 'started_monthly' (signed up to a new monthly
+          What success means for this segment, one of the engine's measures (macro pocore_engine_config__measures): 'gave' (a qualifying gift within the window), 'started_monthly' (signed up to a new monthly
           plan within it) or 'retained' (still an active sustainer at the end of it; used for sustainers).
         dimension:
           type: categorical
       - name: rate_recent
         description: >
-          Share of the group achieving the primary KPI within the window, over the most recent complete months: today's normal.
+          Share of the segment achieving the primary KPI within the window, over the most recent complete months: today's normal.
         dimension:
           type: categorical
       - name: rate_typical
@@ -125,7 +125,7 @@ models:
           type: categorical
       - name: revenue_per_person_recent
         description: >
-          Average capped revenue per person in the group over the window, recent months.
+          Average capped revenue per person in the segment over the window, recent months.
         dimension:
           type: categorical
       - name: detectable_lift
@@ -156,17 +156,17 @@ models:
           type: categorical
       - name: value_of_detectable_lift
         description: >
-          Value of the smallest provable lift (extra_donors_at_detectable_lift x revenue_per_extra_donor). A floor for test planning; shrinks with bigger holdouts, so don't rank groups by it.
+          Value of the smallest provable lift (extra_donors_at_detectable_lift x revenue_per_extra_donor). A floor for test planning; shrinks with bigger holdouts, so don't rank segments by it.
         dimension:
           type: categorical
-      - name: group_id
+      - name: segment_id
         entity:
           type: primary
-          name: group
-      - name: group_label
+          name: segment
+      - name: segment_label
         dimension:
           type: categorical
-      - name: group_source
+      - name: segment_source
         dimension:
           type: categorical
       - name: holdout_pct
@@ -180,36 +180,36 @@ models:
         dimension:
           type: time
 
-  - name: pocore__group__test_option
+  - name: pocore__segment__test_option
     description: >
-      One row per group x test option (outcome window x holdout %), whole groups, on each group's primary KPI. Compare options: a bigger holdout detects smaller lifts but withholds the treatment from more
-      people. Nothing here should be added up. Statistics are DIMENSIONS of the group (shown or grouped by, never summed or recalculated under a filter).
+      One row per segment x test option (outcome window x holdout %), whole segments, on each segment's primary KPI. Compare options: a bigger holdout detects smaller lifts but withholds the treatment from more
+      people. Nothing here should be added up. Statistics are DIMENSIONS of the segment (shown or grouped by, never summed or recalculated under a filter).
     data_tests:
       - pocore_unique_combination:
           arguments:
             columns:
-              - group_id
+              - segment_id
               - outcome_window_days
               - holdout_pct
     semantic_model:
       enabled: true
-      name: group_test_option
+      name: segment_test_option
     derived_semantics:
       entities:
-        - name: group_test_option
+        - name: segment_test_option
           type: primary
-          expr: concat(group_id, '|', cast(outcome_window_days as string), '|', cast(holdout_pct as string))
+          expr: concat(segment_id, '|', cast(outcome_window_days as string), '|', cast(holdout_pct as string))
     columns:
-      - name: group_id
+      - name: segment_id
         entity:
           type: foreign
-          name: group
+          name: segment
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore__group')
-                field: group_id
+                to: ref('pocore__segment')
+                field: segment_id
       - name: outcome_window_days
         dimension:
           type: categorical

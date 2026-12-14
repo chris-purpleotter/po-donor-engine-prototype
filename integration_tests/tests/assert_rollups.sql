@@ -11,7 +11,7 @@
 --      rollup_gift_max_amount_lifetime         = largest_gift_lifetime
 --      rollup_gift_days_since_recurring_lifetime = days_since_last_recurring
 --      rollup_gift_any_ytd                     = (gift_count_ytd > 0), checked via foundation
--- 4. The group using a rollup holds exactly the people with a $100+ gift.
+-- 4. The segment using a rollup holds exactly the people with a $100+ gift.
 -- 5. A `where` on a client gift column (campaign_code, conform_gifts only): rollup_gift_count_year_end_lifetime
 --      D01  G002 YE-2024 on 2024-12-10      -> 0 at 2024-11-30, 1 at 2026-09-30
 --      D03  G005 YE-2025 on 2025-11-20      -> 1 at 2026-09-30
@@ -48,7 +48,7 @@ mirrors as (
        or rollup_gift_days_since_recurring_lifetime is distinct from days_since_last_recurring
 ),
 
-custom_group_membership as (
+custom_segment_membership as (
     select person_id, cast(month_end_date as {{ dbt.type_string() }}) as detail,
            'cust_big_gift_v1 membership differs from the rollup' as problem
     from (
@@ -60,10 +60,10 @@ custom_group_membership as (
         from lookback
         inner join {{ ref('pocore_input__people') }} as people
             on people.person_id = lookback.person_id
-        left join {{ ref('pocore__person__group__month_end') }} as membership
+        left join {{ ref('pocore__person__segment__month_end') }} as membership
             on membership.person_id = lookback.person_id
             and membership.month_end_date = lookback.snapshot_date
-            and membership.group_id = 'cust_big_gift_v1'
+            and membership.segment_id = 'cust_big_gift_v1'
         where people.person_type = 'individual' and not people.is_deceased
     ) as compared
     where should_be_in <> is_in
@@ -89,4 +89,4 @@ year_end_answers as (
 select * from known_answers
 union all select * from year_end_answers
 union all select * from mirrors
-union all select * from custom_group_membership
+union all select * from custom_segment_membership

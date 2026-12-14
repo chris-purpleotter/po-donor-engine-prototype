@@ -14,7 +14,7 @@ require-dbt-version: [">=1.12.0", "<3.0.0"]
 
 model-paths: ["models"]
 macro-paths: ["macros"]
-analysis-paths: ["analyses"]   # examples to copy (compiled, never built): e.g. the group explorer
+analysis-paths: ["analyses"]   # examples to copy (compiled, never built): e.g. the segment explorer
 seed-paths: ["seeds"]
 test-paths: ["tests"]
 
@@ -41,8 +41,8 @@ models:
     # --- modules: use cases built on top of the foundation
     5__modules:
       required:                       # always built: insights and admin depend on it (no switch)
-        group:
-          +tags: ['pocore_group']       # groups: who was in a situation at each month-end, and how they did
+        segment:
+          +tags: ['pocore_segment']       # segments: who was in a situation at each month-end, and how they did
           foundation:
             +schema: pocore             # FINISHED engine tables of this module
             +tags: ['pocore_finished']
@@ -84,7 +84,7 @@ vars:
     # person (experiment_id, person_id, arm 'test' | 'control', assigned_date), e.g.
     # 'conform_test_assignments'. Turns on the experiment module's results. null = no tests.
     experiment_assignments_model: null
-    # The client's own columns (and bands, as case expressions) live on their conform people / gifts models: group
+    # The client's own columns (and bands, as case expressions) live on their conform people / gifts models: segment
     # rules, custom rollups' `where` and module__insights.dimensions name them directly; a `dimension:` line on the
     # client's model makes them MetricFlow dimensions. Nothing to list here (step 4 removed people_extra_columns,
     # gifts_extra_columns and acquisition_channel_bands).
@@ -102,7 +102,7 @@ vars:
     # ── MODULES: one block per module, `module__<name>`; write only what you change ──────────────────
     # Every setting and its default: macros/client_config/pocore_client_config__module.sql
     # Optional modules take `enabled: false` to switch off (the rest of the block can stay).
-    module__group: {}       # REQUIRED (no switch): groups (one rule each), test-planning settings
+    module__segment: {}       # REQUIRED (no switch): segments (one rule each), test-planning settings
     module__cohort: {}      # no switch (always built): survival_months, ltv_horizons_months, value_horizons_months
     module__experiment: {}  # optional: test results (tests: id, label, measure, window_days, control_pct); needs experiment_assignments_model
     module__insights: {}    # optional: the Supporter Insights report (client_name, window_days, dimensions ...)

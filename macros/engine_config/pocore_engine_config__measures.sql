@@ -1,5 +1,5 @@
 {#
-  The engine's group measures (a group's `primary_kpi`): the ONE list. Adding a measure means
+  The engine's segment measures (a segment's `primary_kpi`): the ONE list. Adding a measure means
   adding it here, computing its {id}_{N}d outcome columns in pocore_rollup__person__month_end_lookahead, and
   carrying them through pocore__person__month_end; everything else reads this list.
 
@@ -12,7 +12,7 @@
              "each bar includes the ones above it" when this is true.
 
   Windows per measure come from pocore_engine_config__kpi_windows(id). Revenue (revenue_per_donor) is not a
-  group measure: it is reported alongside every measure.
+  segment measure: it is reported alongside every measure.
 #}
 
 {% macro pocore_engine_config__measures() %}

@@ -5,7 +5,7 @@ version: 2
 models:
   - name: pocore__person__experiment
     description: >
-      One row per test x person: the side they were on (test / control), and what they did in the window after assigned_date, with the same definitions as the group outcomes (DESIGN §9.6).
+      One row per test x person: the side they were on (test / control), and what they did in the window after assigned_date, with the same definitions as the segment outcomes (DESIGN §9.6).
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -99,10 +99,10 @@ models:
                   - not_finished
         dimension:
           type: categorical
-      - name: group_id
+      - name: segment_id
         entity:
           type: foreign
-          name: group
+          name: segment
       - name: experiment_label
         dimension:
           type: categorical

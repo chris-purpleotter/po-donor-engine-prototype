@@ -5,7 +5,7 @@
   the control side?
   Every test in module__experiment.tests gets a row, even before anyone is assigned to it.
 
-    experiment_id, experiment_label, group_id, measure, window_days, intended_control_pct   from config
+    experiment_id, experiment_label, segment_id, measure, window_days, intended_control_pct   from config
     test_people, control_people     people on each side
     control_share                        control_people / all people on the test
     first_assigned_date, last_assigned_date
@@ -14,7 +14,7 @@
   Finished numbers only (null until is_finished):
     test_rate, control_rate         share of each side whose outcome is 1 (pocore__person__experiment)
     rate_difference                        test_rate - control_rate
-    difference_low, difference_high        rate_difference -/+ z * se, where z is the group module's
+    difference_low, difference_high        rate_difference -/+ z * se, where z is the segment module's
                                            z for alpha (two-sided) and se the two-proportion standard error
                                            with the two sides pooled: sqrt(p (1 - p) (1/n_test + 1/n_control)),
                                            p = both sides' outcomes / both sides' people
@@ -36,13 +36,13 @@
   checks that the two sides were alike before the test.
 
   Input: pocore__person__experiment (one row per test x person). Settings: module__experiment.tests
-  (via pocore_client_config__experiment_tests), module__experiment.split_tolerance, and the group
+  (via pocore_client_config__experiment_tests), module__experiment.split_tolerance, and the segment
   module's alpha.
 #}
 
 {%- set tests = pocore_client_config__experiment_tests() -%}
 {%- set settings = pocore_client_config__module('experiment') -%}
-{%- set alpha = pocore_client_config__module('group').alpha | float -%}
+{%- set alpha = pocore_client_config__module('segment').alpha | float -%}
 {%- set z = pocore_helpers__z(1 - alpha / 2) -%}
 {%- set float = dbt.type_float() -%}
 {%- set as_of = pocore_client_config__as_of_date() -%}
@@ -56,14 +56,14 @@ pocore__person__experiment as (select * from {{ ref('pocore__person__experiment'
 tests as (
     {%- if tests | length == 0 %}
     select cast(null as {{ dbt.type_string() }}) as experiment_id, cast(null as {{ dbt.type_string() }}) as experiment_label,
-           cast(null as {{ dbt.type_string() }}) as group_id, cast(null as {{ dbt.type_string() }}) as measure,
+           cast(null as {{ dbt.type_string() }}) as segment_id, cast(null as {{ dbt.type_string() }}) as measure,
            cast(null as {{ dbt.type_int() }}) as window_days, cast(null as {{ float }}) as intended_control_pct
     where 1 = 0
     {%- else %}
     {%- for t in tests %}
     select {{ pocore_helpers__string_literal(t.id) }}                         as experiment_id,
            {{ pocore_helpers__string_literal(t.label) }}                      as experiment_label,
-           {% if t.group_id %}{{ pocore_helpers__string_literal(t.group_id) }}{% else %}cast(null as {{ dbt.type_string() }}){% endif %} as group_id,
+           {% if t.segment_id %}{{ pocore_helpers__string_literal(t.segment_id) }}{% else %}cast(null as {{ dbt.type_string() }}){% endif %} as segment_id,
            {{ pocore_helpers__string_literal(t.measure) }}                    as measure,
            cast({{ t.window_days }} as {{ dbt.type_int() }})                  as window_days,
            cast({{ t.control_pct }} as {{ float }})                         as intended_control_pct
@@ -100,7 +100,7 @@ joined as (
     select
         tests.experiment_id,
         tests.experiment_label,
-        tests.group_id,
+        tests.segment_id,
         tests.measure,
         tests.window_days,
         tests.intended_control_pct,
@@ -161,7 +161,7 @@ margins as (
 select
     experiment_id,
     experiment_label,
-    group_id,
+    segment_id,
     measure,
     window_days,
     intended_control_pct,

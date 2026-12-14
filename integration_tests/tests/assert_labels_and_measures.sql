@@ -13,9 +13,9 @@ from {{ ref('pocore__person__month_end') }}
 where lifecycle_stage not in ({% for id in stage_ids %}'{{ id }}'{% if not loop.last %}, {% endif %}{% endfor %})
 
 union all
--- every group's measure is in the measures list
+-- every segment's measure is in the measures list
 select distinct primary_kpi, 'primary_kpi missing from pocore_engine_config__measures'
-from {{ ref('pocore__group') }}
+from {{ ref('pocore__segment') }}
 where primary_kpi not in ({% for m in measures %}'{{ m.id }}'{% if not loop.last %}, {% endif %}{% endfor %})
 
 -- each measure is worded, and adds_up is right for the ones we know

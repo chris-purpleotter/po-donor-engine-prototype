@@ -32,14 +32,14 @@ vars:
       - {source: gift, agg: any, window: ytd}
       # a client gift column (conform_gifts.campaign_code) in a `where`: nothing to declare
       - {source: gift, agg: count, label: year_end, where: "campaign_code like 'YE-%'", window: lifetime}
-    # Module group (required): groups (one rule each) and test-planning settings.
-    module__group:
-      # Custom groups, as a client would add them (prove custom rules + attributes work).
-      groups:
+    # Module segment (required): segments (one rule each) and test-planning settings.
+    module__segment:
+      # Custom segments, as a client would add them (prove custom rules + attributes work).
+      segments:
         - id: cust_lapsed_100_v1
           label: "Lapsed, $100+ lifetime"
           rule: "lifecycle_stage = 'lapsed' and net_giving_lifetime >= 100"
-          # the same people as report checkboxes ("Start from"); pocore_group_boxes_match checks it
+          # the same people as report checkboxes ("Start from"); pocore_segment_boxes_match checks it
           boxes:
             lifecycle_stage: [lapsed]
             lifetime_giving_band: ["$100 - $249", "$250 - $999", "$1,000+"]
@@ -58,7 +58,7 @@ vars:
         - id: cust_givers_v1
           label: "Has given"
           rule: "gift_count_lifetime > 0"
-        # what a split used to do (v0.14.0 removed split_by): one value, written as its own group
+        # what a split used to do (v0.14.0 removed split_by): one value, written as its own segment
         - id: cust_givers_web_v1
           label: "Has given, recruited on the web"
           rule: "gift_count_lifetime > 0 and acquisition_channel = 'Web'"
@@ -70,7 +70,7 @@ vars:
     # Test results (v0.18.0): tests from config, sides from conform_test_assignments. See assert_experiment_readout.
     module__experiment:
       tests:
-        - {id: ye_2024, label: "Year-end appeal 2024", window_days: 90, control_pct: 50, group_id: cust_givers_v1}
+        - {id: ye_2024, label: "Year-end appeal 2024", window_days: 90, control_pct: 50, segment_id: cust_givers_v1}
         - {id: spring_2025, label: "Spring renewal (who's refunded)", window_days: 30, control_pct: 50}
         - {id: monthly_2026, label: "Monthly ask 2026", measure: started_monthly, window_days: 90, control_pct: 20}
         - {id: planned_2027, label: "Planned, nobody assigned yet", control_pct: 10}

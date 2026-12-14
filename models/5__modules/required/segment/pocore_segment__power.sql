@@ -1,21 +1,21 @@
 {#
-  pocore_group__power — what an experiment on each group could detect if launched now
+  pocore_segment__power — what an experiment on each segment could detect if launched now
   (SPEC §3.2). INTERNAL statistics: the full grid the certified tables read from
-  (pocore__group via pocore_sql__group_summary, and pocore__group__test_option).
+  (pocore__segment via pocore_sql__segment_summary, and pocore__segment__test_option).
 
-  ONE ROW = one group x KPI x outcome window x baseline lookback x holdout %.
-  Reads pocore_group__baselines__month (one row per group x KPI x window x anchor month-end).
-  A "series" below = one group x KPI x window: the run of anchor month-ends we pool over.
+  ONE ROW = one segment x KPI x outcome window x baseline lookback x holdout %.
+  Reads pocore_segment__baselines__month (one row per segment x KPI x window x anchor month-end).
+  A "series" below = one segment x KPI x window: the run of anchor month-ends we pool over.
 
-  Baselines: "what rate should we expect from the control group?"
-    n_eligible         group size at the latest anchor (the as_of month-end)
+  Baselines: "what rate should we expect from the control segment?"
+    n_eligible         segment size at the latest anchor (the as_of month-end)
     baseline_value     pooled over the most recent N COMPLETE anchors (N = the lookback),
-                       weighting each month by its group size: sum(value*n) / sum(n)
+                       weighting each month by its segment size: sum(value*n) / sum(n)
     baseline_recent    the same, over only the last few complete anchors
                        (baseline_recent_anchors): "today's normal"
     baseline_same_season  pooled over the complete anchors 11-13 months before as_of: the
                        same season last year. A test launched now runs through the same months,
-                       so this is the best guess at the control group's rate (year-end giving
+                       so this is the best guess at the control segment's rate (year-end giving
                        makes "recent" misleading every autumn).
     baseline_planning  same-season if available, else recent (planning_basis says which).
                        mde_abs_planning / is_testable / the certified planning numbers use it.
@@ -28,8 +28,8 @@
   wrongly "finding" an effect no more than `alpha` of the time (default 5%, two-sided):
       mde_abs = (z_{1-alpha/2} + z_{power}) * sqrt(variance * (1/n_treatment + 1/n_holdout))
   sqrt(...) is the standard error of the difference between the treated and held-out
-  groups' rates (or means); the z's turn alpha and power into "how many standard errors".
-  Bigger groups and holdouts closer to 50% shrink it.
+  segments' rates (or means); the z's turn alpha and power into "how many standard errors".
+  Bigger segments and holdouts closer to 50% shrink it.
     mde_abs            vs the pooled baseline
     mde_abs_recent     vs today's normal (use this when is_unstable)
     mde_abs_planning   vs the planning baseline (what the certified tables show)
@@ -40,34 +40,34 @@
   Jinja names below: lb = a baseline lookback (months), h = a holdout %.
 #}
 
-{%- set group_settings = pocore_client_config__module('group') -%}
-{%- set alpha = group_settings.alpha | float -%}
-{%- set power = group_settings.power | float -%}
+{%- set segment_settings = pocore_client_config__module('segment') -%}
+{%- set alpha = segment_settings.alpha | float -%}
+{%- set power = segment_settings.power | float -%}
 {#- z_{1-alpha/2} + z_{power}: e.g. 1.96 + 0.84 = 2.80 for alpha 0.05, power 0.8 -#}
 {%- set z_total = pocore_helpers__z(1 - alpha / 2) + pocore_helpers__z(power) -%}
-{%- set holdouts = group_settings.holdout_grid -%}
-{%- set lookbacks = group_settings.baseline_lookback_months -%}
-{%- set recent_anchors = group_settings.baseline_recent_anchors | int -%}
-{%- set instability_threshold = group_settings.baseline_instability_threshold | float -%}
-{%- set max_lift = group_settings.max_plausible_relative_lift | float -%}
+{%- set holdouts = segment_settings.holdout_grid -%}
+{%- set lookbacks = segment_settings.baseline_lookback_months -%}
+{%- set recent_anchors = segment_settings.baseline_recent_anchors | int -%}
+{%- set instability_threshold = segment_settings.baseline_instability_threshold | float -%}
+{%- set max_lift = segment_settings.max_plausible_relative_lift | float -%}
 {%- set float_type = dbt.type_float() -%}
-{#- The keys that identify one baseline series: a group x KPI x window. -#}
-{%- set keys = ['group_id', 'kpi_id', 'outcome_window_days'] -%}
-{%- set desc_cols = ['group_label', 'group_source'] -%}
+{#- The keys that identify one baseline series: a segment x KPI x window. -#}
+{%- set keys = ['segment_id', 'kpi_id', 'outcome_window_days'] -%}
+{%- set desc_cols = ['segment_label', 'segment_source'] -%}
 
 with
 
-pocore_group__baselines__month as (select * from {{ ref('pocore_group__baselines__month') }}),
+pocore_segment__baselines__month as (select * from {{ ref('pocore_segment__baselines__month') }}),
 
 baselines as (
 
-    select * from pocore_group__baselines__month
+    select * from pocore_segment__baselines__month
 
 ),
 
--- Size today = n at the LATEST month-end (as_of's), for every series; 0 when the group
+-- Size today = n at the LATEST month-end (as_of's), for every series; 0 when the segment
 -- has nobody now. Using each series' own latest anchor instead would show a stale size for
--- a group that has since emptied. Window completeness doesn't matter for size.
+-- a segment that has since emptied. Window completeness doesn't matter for size.
 latest_anchor as (
     select max(anchor_date) as latest_anchor_date from baselines
 ),
@@ -167,8 +167,8 @@ recent as (
 
 ),
 
--- Every lookback for every series, so a group with NO complete history yet (a new custom
--- group) still gets rows: its size, with empty rates, instead of vanishing.
+-- Every lookback for every series, so a segment with NO complete history yet (a new custom
+-- segment) still gets rows: its size, with empty rates, instead of vanishing.
 lookback_list as (
     {% for lb in lookbacks %}
     select {{ lb }} as baseline_lookback_months {% if not loop.last %}union all{% endif %}
@@ -182,11 +182,11 @@ holdout_list as (
 ),
 
 -- The output grid: every series x lookback x holdout %, with its baselines, stability flags,
--- variances (negative rounding noise clamped to 0) and the treated / held-out group sizes.
+-- variances (negative rounding noise clamped to 0) and the treated / held-out segment sizes.
 sized as (
 
     select
-        eligible.group_id, {% for c in desc_cols %}eligible.{{ c }}, {% endfor %}
+        eligible.segment_id, {% for c in desc_cols %}eligible.{{ c }}, {% endfor %}
         eligible.kpi_id, eligible.metric_type, eligible.outcome_window_days,
         lookback_list.baseline_lookback_months,
         holdout_list.holdout_pct,
@@ -248,7 +248,7 @@ with_mde as (
 )
 
 select
-    group_id, {{ desc_cols | join(', ') }},
+    segment_id, {{ desc_cols | join(', ') }},
     kpi_id, metric_type, outcome_window_days,
     baseline_lookback_months, holdout_pct,
     latest_anchor_date, n_eligible, n_treatment, n_holdout,
