@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.1
+
+Additive, no client changes.
+
+- `pocore_foundation__person__acquisition` gains `first_gift_date` (its time dimension), `first_gift_band`,
+  `first_monthly_month` / `first_monthly_year` and `is_paid_acquisition`: person-level, so year and month tables
+  (fiscal-year journey, monthly-donor months) can filter by them through the person.
+- Metrics: `new_donors_with_cost`, `total_acquisition_cost`, `average_acquisition_cost` (cost per new donor; filter
+  `started_monthly` for monthly donors), `sustainer_average_gift`, `sustainer_revenue_per_observed` (running sum over
+  `month_number` = monthly-donor value to date).
+- Known Fusion limit: a client project's own saved queries can't use the engine's metrics (`DependencyNotFound` at
+  build). Query them with `mf query` instead.
+
 ## 0.20.0
 
 Every number now comes from the foundation tables through MetricFlow (DESIGN_foundation_semantic.md, steps 1-4).
