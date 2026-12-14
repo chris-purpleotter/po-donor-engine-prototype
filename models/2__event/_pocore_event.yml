@@ -1,7 +1,7 @@
 version: 2
 
 # EVENT: one row per thing that happened (a gift), labelled with the engine's definitions.
-# No aggregation. Rollups and the foundation read gifts ONLY from here.
+# No aggregation. The rollup models and the finished tables read gifts ONLY from here.
 
 models:
   - name: pocore_event__gift

@@ -4,7 +4,7 @@
 
   The gift's contract columns (from pocore_input__gifts) and the engine's gift-level definitions. The
   client's own gift columns stay on their gifts model (pocore__gift copies them; pocore_client_config__client_columns). The single source for both:
-  the rollup models and the foundation read gifts ONLY from here, never from pocore_input__gifts, so the
+  the rollup models and the finished tables read gifts ONLY from here, never from pocore_input__gifts, so the
   definitions can't drift. Column definitions: _pocore_event.yml.
 
   DATA THROUGH: only gifts dated on or before as_of (the date the data is complete through) enter the

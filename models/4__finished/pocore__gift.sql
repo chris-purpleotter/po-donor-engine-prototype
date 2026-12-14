@@ -7,7 +7,7 @@
   (pocore_event__gift, the only gift source): whether the gift counts as "gave", its number in the person's
   giving history, reactivation, and the person's stage when they gave.
 
-  A TRANSACTION FACT of the foundation star: events roll up to any period (revenue by month,
+  A TRANSACTION FACT of the engine's star: events roll up to any period (revenue by month,
   first gifts by quarter, win-backs by fiscal year) and every amount adds up freely. Person
   attributes are NOT copied here: join pocore__person on person_id to group by them.
   source_system / source_record_id trace the gift back to its source record.

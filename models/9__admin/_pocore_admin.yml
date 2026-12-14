@@ -1,7 +1,7 @@
 version: 2
 
 # ADMIN (DESIGN_v0.2.0 §6.2): sign-off and health tables, for whoever signs off the data.
-# Exempt from the certified grain rules (they're for checking, not analysis); in the `pocore` schema.
+# Exempt from the finished-table grain rules (they're for checking, not analysis); in the `pocore` schema.
 
 models:
   - name: pocore_admin__reconciliation

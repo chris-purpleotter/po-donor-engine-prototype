@@ -1,4 +1,4 @@
-{#- Always built, like the rest of the cohort foundation: without cost data (no spend_model and no client cost) it
+{#- Always built, like the rest of the cohort module: without cost data (no spend_model and no client cost) it
     has no rows. -#}
 
 {#

@@ -1,6 +1,6 @@
 version: 2
 
-# MODULE cohort: foundation tables, always built (the module switch turns off only its summary tables). Keys tested, relationships declared (entities) and tested.
+# MODULE cohort: finished tables (schema `pocore`), always built. Keys tested, relationships declared (entities) and tested.
 
 models:
   - name: pocore__person__sustainer_month

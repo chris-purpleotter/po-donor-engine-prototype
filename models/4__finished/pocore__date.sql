@@ -1,5 +1,5 @@
 {#
-  pocore__date — ONE ROW PER DAY: the CALENDAR DIMENSION of the foundation star.
+  pocore__date — ONE ROW PER DAY: the CALENDAR DIMENSION of the engine's star.
   From the earliest gift, snapshot month or person record (whichever is first) to as_of, every day,
   whether anything happened or not. It is MetricFlow's time spine, so every date a semantic model
   uses must be in it (a fiscal year with no row here has no metric_time__fiscal_year).

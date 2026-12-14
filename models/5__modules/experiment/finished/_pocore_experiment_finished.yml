@@ -1,6 +1,6 @@
 version: 2
 
-# MODULE experiment: foundation tables (semantic models follow the module switch). Keys tested, relationships declared (entities) and tested.
+# MODULE experiment: finished tables (schema `pocore`), built when the module is on. Keys tested, relationships declared (entities) and tested.
 
 models:
   - name: pocore__person__experiment

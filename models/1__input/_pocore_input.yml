@@ -127,7 +127,7 @@ models:
       Optional contract (v0.13.0): acquisition spend, enabled by var spend_model. One row per spend
       line; the realistic minimum is month x channel x amount (a finance ledger by cost centre),
       vendor optional. channel must use the same values as people.acquisition_channel. Several rows
-      for the same month and channel are fine: the foundation sums them.
+      for the same month and channel are fine: the engine sums them.
     columns:
       - name: month
         data_type: date

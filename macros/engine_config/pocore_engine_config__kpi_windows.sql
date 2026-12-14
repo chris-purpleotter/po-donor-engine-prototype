@@ -1,6 +1,6 @@
 {#
   The KPI outcome windows (days after an anchor date). FIXED by the engine, not a client var:
-  every window becomes a column name (gave_90d, retained_180d, ...), and certified/foundation
+  every window becomes a column name (gave_90d, retained_180d, ...), and finished
   columns must be identical for every client (DESIGN_v0.2.0 §5 rule 6).
 
       pocore_engine_config__kpi_windows()            -> [30, 90, 180, 365]   windows for gave / revenue

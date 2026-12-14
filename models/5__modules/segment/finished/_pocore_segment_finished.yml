@@ -1,12 +1,14 @@
 version: 2
 
-# MODULE segment: foundation tables. Keys tested, relationships declared (entities) and tested.
+# MODULE segment: finished tables (schema `pocore`). Keys tested, relationships declared (entities) and tested.
+# pocore__person__segment and pocore__person__segment__term (at the end) are convenience tables: who is in each
+# segment now, and each stretch a person spent in a segment.
 
 models:
   - name: pocore__person__segment__month_end
     description: >
-      Who is in which segment at each month-end. One row per segment_id x person_id x month_end_date. A segment is a named, versioned filter on the person's attributes and looking-back state (foundation person
-      + month_end, outcomes deliberately not visible), plus the default filter (individuals, not deceased). Segments may overlap.
+      Who is in which segment at each month-end. One row per segment_id x person_id x month_end_date. A segment is a named, versioned filter on the person's attributes and looking-back state (pocore__person
+      + pocore__person__month_end, outcomes deliberately not visible), plus the default filter (individuals, not deceased). Segments may overlap.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -140,3 +142,32 @@ models:
       - name: detectable_lift_relative
       - name: is_testable
       - name: readable_by
+
+  - name: pocore__person__segment
+    description: >
+      The roster: one row per person x segment, as of the latest month-end (from the segment module),
+      with who the person is and their state that month-end, to act on the list. Counting rows for
+      one segment = its people. A person can appear in several segments, so filter to one first.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['person_id', 'segment_id']}
+
+  - name: pocore__person__segment__term
+    description: >
+      One row per person x segment x term: each unbroken stretch of month-ends a person spent in a
+      segment (term_number 1 = their first time in it, 2 = after leaving and coming back ...).
+      joined_month_end = the first month-end of the term; left_month_end = the first month-end
+      they were no longer in it (null: still in). Month-end precision: segments are checked once a
+      month. is_joined_before_data = already in the segment at the first month-end the engine looks
+      at, so the real start is unknown: leave those out of "joined in month X" counts. Joins and
+      leaves agree with people_entering / people_leaving on pocore__group__month.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['person_id', 'segment_id', 'term_number']}
+    columns:
+      - name: person_id
+        data_tests: [not_null]
+      - name: segment_id
+        data_tests: [not_null]
+      - name: joined_month_end
+        data_tests: [not_null]

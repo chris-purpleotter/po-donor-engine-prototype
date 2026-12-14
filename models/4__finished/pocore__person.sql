@@ -1,5 +1,5 @@
 {#
-  pocore__person — ONE ROW PER PERSON: the PERSON DIMENSION of the foundation star.
+  pocore__person — ONE ROW PER PERSON: the PERSON DIMENSION of the engine's star.
   Everyone in the `people` contract, with or without gifts.
 
   Who each person is: contract attributes, as they are NOW

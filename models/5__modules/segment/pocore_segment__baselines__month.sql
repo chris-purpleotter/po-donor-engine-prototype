@@ -7,7 +7,7 @@
   ONE ROW = one segment x one KPI x one outcome window x one anchor date (a month-end).
   "Of the people in this segment at this month-end, what share did X in the next N days?"
 
-  Inputs (all FOUNDATION or this module, so every number traces back to rows an analyst can query):
+  Inputs (all finished tables or this module, so every number traces back to rows an analyst can query):
     pocore__person__segment__month_end       who was in each segment at each month-end
     pocore__person__month_end  what each person did in the N days after that
                                           month-end (gave_90d, retained_365d, revenue_90d ...)

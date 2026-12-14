@@ -1,6 +1,6 @@
 {#
   pocore_segment__power — what an experiment on each segment could detect if launched now
-  (SPEC §3.2). INTERNAL statistics: the full grid the certified tables read from
+  (SPEC §3.2). INTERNAL statistics: the full grid the finished tables read from
   (pocore__segment and pocore__segment__test_option).
 
   ONE ROW = one segment x KPI x outcome window x baseline lookback x holdout %.
@@ -18,7 +18,7 @@
                        so this is the best guess at the control segment's rate (year-end giving
                        makes "recent" misleading every autumn).
     baseline_planning  same-season if available, else recent (planning_basis says which).
-                       mde_abs_planning / is_testable / the certified planning numbers use it.
+                       mde_abs_planning / is_testable / the finished planning numbers use it.
     baseline_variance  pooled from each anchor's mean and variance (see `pooled_by_lookback`).
     revenue_gap_recent rate KPIs: revenue_gap_per_success pooled over the recent anchors
                        (what one extra success has been worth); null for mean KPIs
@@ -32,7 +32,7 @@
   Bigger segments and holdouts closer to 50% shrink it.
     mde_abs            vs the pooled baseline
     mde_abs_recent     vs today's normal (use this when is_unstable)
-    mde_abs_planning   vs the planning baseline (what the certified tables show)
+    mde_abs_planning   vs the planning baseline (what the finished tables show)
     mde_relative*      the same as a fraction of the matching baseline (+0.10 = +10%)
     is_testable        mde_relative_planning is no bigger than max_plausible_relative_lift;
                        otherwise a test will almost certainly come back inconclusive

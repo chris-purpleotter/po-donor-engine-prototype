@@ -11,7 +11,7 @@
             client_name: "Acme"
 
   insights and experiment have `enabled` (default true). segment and cohort have no switch: their tables are
-  always built (cohort's foundation tables are built even with no monthly donors). A setting a module doesn't
+  always built (cohort's tables are built even with no monthly donors). A setting a module doesn't
   have (a typo, or `enabled` on cohort) stops the build and lists the real ones.
 
       pocore_client_config__module('segment').segments      -> the client's segments, or []

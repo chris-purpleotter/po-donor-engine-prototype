@@ -4,7 +4,7 @@
   do on the segment's primary KPI, whether a test is worth running, and what a lift is worth.
 
   Reads only pocore_segment__power (the full test-planning grid, built from pocore_segment__baselines__month, i.e.
-  segment membership joined to foundation outcomes).
+  segment membership joined to pocore__person__month_end outcomes).
 
   Which row of the grid is a segment's headline:
     - the segment's PRIMARY KPI and PRIMARY window (set per segment as primary_kpi / primary_window_days;

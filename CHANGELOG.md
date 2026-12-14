@@ -12,6 +12,11 @@ Less engine code. No table changes except the removed `rollup_*` columns.
   `rollup_*` columns): no client used them, and the engine's standard as-of-month-end columns cover the common cases.
   Setting `rollups` stops the build with a message for one release. A giving-based column every client needs is
   added to the engine as a standard column instead.
+- Engine folders say what they hold: `models/4__foundation` is `models/4__finished`; modules sit directly under
+  `5__modules/` (no `required/` / `optional/`: all are built, experiment when it has test lists); each module's
+  `foundation/` and `certified/` folders are one `finished/` folder. Same tables, same schemas. The tag
+  `pocore_certified` is gone: `pocore__person__segment` and `pocore__person__segment__term` are tagged
+  `pocore_finished` like the other pocore__* tables.
 - `pocore__segment`'s SQL is in the model itself (macros `pocore_sql__segment_summary` and
   `pocore_sql__primary_choices` removed).
 

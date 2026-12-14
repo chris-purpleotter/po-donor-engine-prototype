@@ -1,4 +1,4 @@
-# po_core — reusable giving analytics engine: conformed contract in, foundation + certified tables out.
+# po_core — reusable giving analytics engine: conformed contract in, finished tables (pocore__*) out.
 # This is a dbt *package*: client projects install it via packages.yml.
 # See SPEC.md and DESIGN_v0.2.0.md for the design and decisions.
 
@@ -23,9 +23,11 @@ models:
     +schema: pocore_internal      # INTERNAL steps and modules: visible, unsupported, may change in any release
     +materialized: table
     +tags: ['pocore']             # select engine models with `tag:pocore` regardless of client folder layout
-    # --- the foundation pipeline (always built):
-    #     input -> entity (who exists)   ------------------------> foundation star
-    #     input -> event (what happened) -> rollup (per person) -> foundation star
+    # --- the pipeline (always built):
+    #     input -> entity (who exists)   ------------------------> finished tables
+    #     input -> event (what happened) -> rollup (per person) -> finished tables
+    # Every `finished/` folder (and 4__finished) goes to schema `pocore`, tag pocore_finished: the pocore__* tables
+    # the client's foundation__* views read. Everything else is internal (schema pocore_internal).
     1__input:
       +materialized: view         # the contract: checks over the client's conform models; no need to copy data
       +tags: ['pocore_input']
@@ -35,38 +37,34 @@ models:
       +tags: ['pocore_event']     # one row per thing that happened (a gift), with the engine's definitions
     3__rollup:
       +tags: ['pocore_rollup']    # one person per period, from fact models only
-    4__foundation:
-      +schema: pocore             # FINISHED engine tables (pocore__*): what the client's foundation__* views read
+    4__finished:
+      +schema: pocore
       +tags: ['pocore_finished']
-    # --- modules: use cases built on top of the foundation
+    # --- modules: use cases built on the finished tables. All are built; experiment only when the client has
+    #     test lists (experiment_assignments_model) and hasn't set module__experiment.enabled: false.
     5__modules:
-      required:                       # always built: insights and admin depend on it (no switch)
-        segment:
-          +tags: ['pocore_segment']       # segments: who was in a situation at each month-end, and how they did
-          foundation:
-            +schema: pocore             # FINISHED engine tables of this module
-            +tags: ['pocore_finished']
-          certified:
-            +schema: pocore             # CERTIFIED: this module's public outputs, where BI tools connect
-            +tags: ['pocore_certified']
-      optional:                       # insights and experiment have `enabled` in their module__<name> block; movement and cohort are always built
-        movement:
-          +tags: ['pocore_movement']    # yearly donor status
-          foundation:
-            +schema: pocore             # FINISHED engine tables of this module
-            +tags: ['pocore_finished']
-        cohort:
-          +tags: ['pocore_cohort']      # people who started together, and how they aged
-          foundation:
-            +schema: pocore             # FINISHED engine tables of this module
-            +tags: ['pocore_finished']
-        experiment:
-          +tags: ['pocore_experiment']  # test results: test vs control (the client's own split)
-          foundation:
-            +schema: pocore             # FINISHED engine tables of this module
-            +tags: ['pocore_finished']
+      segment:
+        +tags: ['pocore_segment']     # segments: who was in a situation at each month-end, and how they did
+        finished:
+          +schema: pocore
+          +tags: ['pocore_finished']
+      movement:
+        +tags: ['pocore_movement']    # yearly donor status
+        finished:
+          +schema: pocore
+          +tags: ['pocore_finished']
+      cohort:
+        +tags: ['pocore_cohort']      # people who started together, and how they aged
+        finished:
+          +schema: pocore
+          +tags: ['pocore_finished']
+      experiment:
+        +tags: ['pocore_experiment']  # test results: test vs control (the client's own split)
+        finished:
+          +schema: pocore
+          +tags: ['pocore_finished']
     9__admin:
-      +schema: pocore             # ADMIN: sign-off and health tables, next to certified
+      +schema: pocore             # ADMIN: sign-off and health tables, next to the finished tables
       +tags: ['pocore_admin']
 vars:
   po_core:
@@ -85,7 +83,7 @@ vars:
     # 'conform_test_assignments'. Turns on the experiment module's results. null = no tests.
     experiment_assignments_model: null
     # The client's own columns (and bands, as case expressions) live on their conform people / gifts models: segment
-    # rules, custom rollups' `where` and module__insights.dimensions name them directly; a `dimension:` line on the
+    # rules and module__insights.dimensions name them directly; a `dimension:` line on the
     # client's model makes them MetricFlow dimensions. Nothing to list here (step 4 removed people_extra_columns,
     # gifts_extra_columns and acquisition_channel_bands).
     # Time
@@ -96,8 +94,6 @@ vars:
     # Definitions
     recurring_active_days: 45         # a recurring payment this recent = an active sustainer (drives lifecycle_stage)
     revenue_cap: 1000                 # per-person cap on the capped revenue_<N>d outcomes (outliers swamp means)
-    # Custom rollups: extra rollup_* columns on the month-end table (macro pocore_client_config__rollups)
-    rollups: []
 
     # ── MODULES: one block per module, `module__<name>`; write only what you change ──────────────────
     # Every setting and its default: macros/client_config/pocore_client_config__module.sql

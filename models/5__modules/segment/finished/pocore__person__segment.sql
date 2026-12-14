@@ -4,7 +4,7 @@
   CRM tag). Counting rows for one segment = counting its people. A person can be in several
   segments (custom segments may overlap), so filter to one segment before counting.
 
-  Certified (a convenience table): who the person is (pocore__person) and their state
+  A convenience table: who the person is (pocore__person) and their state
   at that month-end (pocore__person__month_end) are repeated for display and filtering.
   The client's own person columns aren't copied: join their people model on person_id.
   Built from pocore__person__segment__month_end, keeping only the latest month-end.

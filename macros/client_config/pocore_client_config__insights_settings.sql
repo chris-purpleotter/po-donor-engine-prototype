@@ -1,5 +1,5 @@
 {#
-  Settings for the Supporter Insights export (models/5__modules/optional/insights): the client's
+  Settings for the Supporter Insights report: the client's
   `module__insights` block over the defaults in pocore_client_config__module, then checked.
   Everything client-specific about the report lives here, in the client's dbt project, so the
   report tool itself stays client-agnostic.

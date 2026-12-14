@@ -1,7 +1,7 @@
 {#
   pocore__person__month_end — ONE ROW PER PERSON x MONTH-END (the last
   `snapshot_lookback_months` month-ends up to as_of, from the month the person existed).
-  The SNAPSHOT FACT of the foundation star: a MOMENT, so never sum across month-ends.
+  The SNAPSHOT FACT of the engine's star: a MOMENT, so never sum across month-ends.
 
   Each row looks both ways from its month-end ("as of, no peeking"):
     BACKWARD (features): what was true about the person on that date, using only gifts on
