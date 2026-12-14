@@ -123,6 +123,37 @@ saved_queries:
         - "Dimension('person_donor_age__age_months')"
         - "Dimension('person__acquisition_channel')"
 
+  - name: new_donor_value_by_channel_all_years
+    label: What new donors were worth, by recruitment channel, all years together
+    description: "new_donor_value_by_age_and_channel without the recruiting year: every observed new donor at each age, whatever the year (each capped at their own cohort's cap). The all-years value index of a channel = its capped_value_to_date / (the sum of cohort_capped_given_to_date / the sum of cohort_donors_observed over all channels at the same age)."
+    query_params:
+      metrics: [cohort_donors_observed, cohort_capped_given_to_date, capped_value_to_date]
+      group_by:
+        - "Dimension('person_donor_age__age_months')"
+        - "Dimension('person__acquisition_channel')"
+
+  - name: time_to_first_gift_by_year
+    label: How long people took to make their first gift
+    description: "New donors by the fiscal year of their first gift and days from sign-up (created date) to first gift, in bands. 'Same day' and 'Gift before sign-up' arrived as donors: when most are there, the created date is not a sign-up date. Only people created after the gift history starts (has_gift_history)."
+    query_params:
+      metrics: [new_donor_count]
+      group_by:
+        - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person__time_to_first_gift_band')"
+      where:
+        - "{{ Dimension('person__has_gift_history') }} = true"
+
+  - name: lead_conversion_by_age
+    label: How many sign-ups became donors, by months since sign-up
+    description: "Leads (signed up before giving) by the fiscal year they signed up and months since (3, 6, 12, 24, 36, 60): leads, observed (finished when equal), converted and the conversion rate. Observed leads only in the rate. Only leads who signed up after the gift history starts (has_gift_history)."
+    query_params:
+      metrics: [leads, leads_observed, leads_converted, lead_conversion_rate]
+      group_by:
+        - "TimeDimension('person_lead_age__created_date', 'fiscal_year')"
+        - "Dimension('person_lead_age__age_months')"
+      where:
+        - "{{ Dimension('person_lead_age__has_gift_history') }} = true"
+
   - name: one_time_donors_by_cohort_year
     label: One-time donors, who gives again
     description: "People whose first gift was one-time, by the fiscal year of that gift (cohort_year) and each fiscal year since: cohort size, how many gave, and the share. Any gift counts, so a one-time donor who later goes monthly is still giving."

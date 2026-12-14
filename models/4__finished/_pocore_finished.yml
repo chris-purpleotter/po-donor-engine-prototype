@@ -184,3 +184,11 @@ models:
         description: "Fiscal year of first_monthly_month."
       - name: is_paid_acquisition
         description: "acquisition_cost above $0."
+      - name: days_to_first_gift
+        description: "Days from the person's created date to their first gift: 0 = the same day, negative = the gift came first. Null without a created date."
+      - name: time_to_first_gift_band
+        description: "days_to_first_gift in bands (pocore_engine_config__bands). Mostly 'Same day' means the created date is the day a gift was entered, not a sign-up date."
+        data_tests: [not_null]
+      - name: has_gift_history
+        description: "Created on or after the earliest first gift in the data. False = signed up before the gift history starts, so days_to_first_gift may be too long."
+        data_tests: [not_null]

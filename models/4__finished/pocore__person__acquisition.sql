@@ -10,6 +10,12 @@
     first_monthly_year       and its fiscal year. Null for donors who never gave monthly. Converted donors
                              (started_monthly false) have them too.
     is_paid_acquisition      acquisition_cost above $0
+    days_to_first_gift       days from the person's created date (people.created_at) to their first gift: 0 = the
+                             same day, negative = the gift came first. Time to first gift (PO Benchmarks).
+    time_to_first_gift_band  days_to_first_gift in bands (pocore_engine_config__bands)
+    has_gift_history         created on or after the earliest first gift in the data: all their giving since they
+                             signed up is in the data. False = they signed up before the gift history starts, so
+                             days_to_first_gift may be too long (an earlier gift isn't in the data).
     acquisition_channel      people.acquisition_channel ('unknown' when empty)
     started_monthly          the first gift was a recurring payment
     allocated_cost           from spend (spend_model): the channel's spend in that fiscal year /
@@ -58,7 +64,9 @@ new_donors as (
         {{ pocore_helpers__fiscal_year('pocore__gift.gift_date') }}    as acquisition_year,
         coalesce(pocore__person.acquisition_channel, 'unknown')       as acquisition_channel,
         (pocore__gift.gift_type = 'recurring')                         as started_monthly,
-        cast(pocore__person.acquisition_cost as {{ float }})         as given_cost
+        {{ dbt.datediff('pocore__person.created_at', 'pocore__gift.gift_date', 'day') }} as days_to_first_gift,
+        cast(pocore__person.acquisition_cost as {{ float }})         as given_cost,
+        pocore__person.created_at
     from pocore__gift
     inner join pocore__person
         on pocore__person.person_id = pocore__gift.person_id
@@ -121,7 +129,10 @@ select
     sustainer_starts.first_monthly_year,
     costed.allocated_cost,
     coalesce(costed.given_cost, costed.allocated_cost)                              as acquisition_cost,
-    coalesce(coalesce(costed.given_cost, costed.allocated_cost) > 0, false)          as is_paid_acquisition
+    coalesce(coalesce(costed.given_cost, costed.allocated_cost) > 0, false)          as is_paid_acquisition,
+    costed.days_to_first_gift,
+    coalesce(costed.created_at >= min(costed.first_gift_date) over (), false)        as has_gift_history,
+    {{ pocore_helpers__band_case('costed.days_to_first_gift', bands.time_to_first_gift_band.bands, bands.time_to_first_gift_band.missing) }} as time_to_first_gift_band
 from costed
 left join sustainer_starts
     on sustainer_starts.person_id = costed.person_id

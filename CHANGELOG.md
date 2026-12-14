@@ -24,6 +24,17 @@ Less engine code. No table changes except the removed `rollup_*` columns.
   metrics `snapshot_started_monthly_{30,90,180,365}d` and `snapshot_revenue_squared_{30,90,180,365}d`. These let
   test-planning numbers be worked out from MetricFlow queries (DESIGN_serving.md). Clients who copied the file can
   copy it again; nothing existing changed.
+- From the PO Benchmarks list (REPORTING_METRICS.md), additive, no existing number changes:
+  - `pocore__person__acquisition` gains `days_to_first_gift` (created date to first gift), `time_to_first_gift_band`
+    (engine band: Gift before sign-up, Same day, 1 - 30 days, ... 2 years+) and `has_gift_history` (created on or
+    after the earliest first gift in the data). Mostly "Same day" means the client's created date is the day a gift
+    was entered, not a sign-up date: check before reporting time to first gift or lead conversion.
+  - New table `pocore__person__lead_age` (cohort module): one row per lead x 3, 6, 12, 24, 36, 60 months since
+    sign-up, with `converted` and `is_observed`. A lead is an individual created before any gift.
+  - Reference YAML: new `foundation__person__lead_age` (.sql + .yml; metrics `leads`, `leads_observed`,
+    `leads_converted`, `lead_conversion_rate`), metric `new_donor_count` and the new acquisition dimensions, saved
+    queries `lead_conversion_by_age`, `time_to_first_gift_by_year` and `new_donor_value_by_channel_all_years`.
+    A client who copies the new saved-queries file must also copy `foundation__person__lead_age`.
 
 ## 0.21.0
 

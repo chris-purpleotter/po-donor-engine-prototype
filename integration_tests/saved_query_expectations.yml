@@ -165,6 +165,67 @@
     - [2023, 24, Web,         1, 1, 125, 125]
     - [2023, 24, Direct Mail, 1, 1,  25,  25]
 
+# All years together, month 12: every observed new donor (D05 isn't observed yet). Caps change nothing here.
+# Web D01 $50 + D04 $40 + D06 $0 = $90 / 3 = 30; Direct Mail D09 $30 + D02 $25 = $55 / 2 = 27.5.
+- saved_query: new_donor_value_by_channel_all_years
+  partial: true
+  sql: >-
+    select person_donor_age__age_months as age_months, person__acquisition_channel as channel,
+           cohort_donors_observed, cohort_capped_given_to_date, capped_value_to_date
+    from ({sql}) as metricflow_query
+  keys: [age_months, channel]
+  columns: [age_months, channel, cohort_donors_observed, cohort_capped_given_to_date, capped_value_to_date]
+  rows:
+    - [12, Web,         3,  90,  30]
+    - [12, Direct Mail, 2,  55,  27.5]
+    - [12, Event,       1, 100, 100]
+    - [12, Major Gifts, 1, 250, 250]
+
+# Time to first gift (created date to first gift): D10 663 days (2025), D05 862 days (2026); everyone else the same day.
+- saved_query: time_to_first_gift_by_year
+  sql: >-
+    select metric_time__fiscal_year as fiscal_year, person__time_to_first_gift_band as band, new_donor_count
+    from ({sql}) as metricflow_query
+  keys: [fiscal_year, band]
+  columns: [fiscal_year, band, new_donor_count]
+  rows:
+    - [2021, Same day, 1]
+    - [2023, Same day, 2]
+    - [2024, Same day, 1]
+    - [2025, Same day, 2]
+    - [2025, 1 - 2 years, 1]
+    - [2026, 2 years+, 1]
+
+# Leads (created before giving): D10 signed up 2023-08-08, first gift 2025-06-01 (inside 24 months);
+# D05 2024-02-20, first gift 2026-07-01 (after 24 months; the 36-month window hasn't ended); D07 2026-05-12, never.
+# Observed = the window has ended by 2026-09-30.
+- saved_query: lead_conversion_by_age
+  sql: >-
+    select person_lead_age__created_date__fiscal_year as signup_year, person_lead_age__age_months as age_months,
+           leads, leads_observed, leads_converted, lead_conversion_rate
+    from ({sql}) as metricflow_query
+  keys: [signup_year, age_months]
+  columns: [signup_year, age_months, leads, leads_observed, leads_converted, lead_conversion_rate]
+  rows:
+    - [2023,  3, 1, 1, 0, 0.0]
+    - [2023,  6, 1, 1, 0, 0.0]
+    - [2023, 12, 1, 1, 0, 0.0]
+    - [2023, 24, 1, 1, 1, 1.0]
+    - [2023, 36, 1, 1, 1, 1.0]
+    - [2023, 60, 1, 0, 0, null]
+    - [2024,  3, 1, 1, 0, 0.0]
+    - [2024,  6, 1, 1, 0, 0.0]
+    - [2024, 12, 1, 1, 0, 0.0]
+    - [2024, 24, 1, 1, 0, 0.0]
+    - [2024, 36, 1, 0, 0, null]
+    - [2024, 60, 1, 0, 0, null]
+    - [2026,  3, 1, 1, 0, 0.0]
+    - [2026,  6, 1, 0, 0, null]
+    - [2026, 12, 1, 0, 0, null]
+    - [2026, 24, 1, 0, 0, null]
+    - [2026, 36, 1, 0, 0, null]
+    - [2026, 60, 1, 0, 0, null]
+
 # Monthly donors: the only one, D05 (Face to Face), paid $20 on Jul 1, Aug 1 and Sep 1 2026. Month 4 (Oct)
 # hasn't started. D01 has an acquisition cost but never paid monthly: not a monthly donor.
 - saved_query: monthly_donor_retention

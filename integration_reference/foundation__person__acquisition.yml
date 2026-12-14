@@ -47,7 +47,25 @@ models:
         description: "acquisition_cost above $0."
         dimension:
           type: categorical
+      - name: days_to_first_gift
+        description: "Days from the person's created date to their first gift: 0 = the same day, negative = the gift came first."
+        dimension:
+          type: categorical
+      - name: has_gift_history
+        description: "Created on or after the earliest first gift in the data. False = signed up before the gift history starts, so days_to_first_gift may be too long: filter it out for time to first gift."
+        dimension:
+          type: categorical
+      - name: time_to_first_gift_band
+        description: "days_to_first_gift in bands: Gift before sign-up, Same day, 1 - 30 days, 31 - 90 days, 91 - 365 days, 1 - 2 years, 2 years+ (No sign-up date when there is none). Mostly 'Same day' means the created date is the day a gift was entered, not a sign-up date."
+        dimension:
+          type: categorical
     metrics:
+      - name: new_donor_count
+        label: New donors (by first gift)
+        description: "New donors (one row each), dated by their first gift."
+        type: simple
+        agg: sum
+        expr: "1"
       - name: new_donors_with_cost
         label: New donors with a cost
         description: "New donors whose acquisition_cost is known: the denominator of average_acquisition_cost."

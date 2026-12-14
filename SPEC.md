@@ -97,7 +97,7 @@ analyst can rerun it, read its SQL (`mf query ... --explain`) or add it up from 
 | table | grain |
 |---|---|
 | `pocore_foundation__person` | person |
-| `pocore_foundation__person__acquisition` | new donor (cost per new donor, from spend) |
+| `pocore_foundation__person__acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
 | `pocore_foundation__gift` | gift |
 | `pocore_foundation__date` | day (time spine, fiscal periods, `is_complete_month`) |
 | `pocore_foundation__spend` | month × channel × vendor (no rows without `spend_model`) |
@@ -105,6 +105,7 @@ analyst can rerun it, read its SQL (`mf query ... --explain`) or add it up from 
 | `pocore_foundation__person__fiscal_year` | person × fiscal year (movement status, own last year, same period) |
 | `pocore_foundation__person__sustainer_month` | monthly donor × month since start |
 | `pocore_foundation__person__donor_age` | new donor × age checkpoint (value to date, capped value) |
+| `pocore_foundation__person__lead_age` | lead (signed up before giving) × months since sign-up (converted, observed) |
 | `pocore_foundation__channel__payback` | channel × recruiting year (no rows without cost) |
 | `pocore_foundation__person__group__month_end` | person × group × month-end |
 | `pocore_foundation__group` | group (size, baseline, detectable lift, is testable) |
@@ -114,7 +115,8 @@ analyst can rerun it, read its SQL (`mf query ... --explain`) or add it up from 
 
 **Saved queries** (`models/6__semantic/_pocore_saved_queries.yml`): `giving_by_month(_and_channel)`,
 `donor_file_by_year(_and_channel)`, `donor_movement_by_year`, `monthly_donor_retention(_by_year,
-_by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `one_time_donors_by_cohort_year`,
+_by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value_by_channel_all_years`, `time_to_first_gift_by_year`,
+`lead_conversion_by_age`, `one_time_donors_by_cohort_year`,
 `lifecycle_by_month_end`, `people_by_signup_month`, `acquisition_spend_by_month`, `channel_payback`,
 `experiment_results`. Values worked out per group, test or channel (is testable, the readout, the payback month) are
 dimensions of that entity, never metrics: shown or grouped by, not added up.

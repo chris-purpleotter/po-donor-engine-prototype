@@ -70,6 +70,42 @@ models:
         description: given_to_date lowered to cap_amount where above it.
         data_tests:
           - not_null
+  - name: pocore__person__lead_age
+    description: >
+      One row per lead x age (3, 6, 12, 24, 36, 60 months since sign-up): did the lead make a first gift inside
+      [created_date, created_date + age)? A lead is an individual with a created date and no gift on or before it.
+      is_observed: the whole window has happened. Every lead has a row for every age. Lead-to-donor conversion
+      (PO Benchmarks).
+    data_tests:
+      - pocore_unique_combination:
+          arguments:
+            columns:
+              - person_id
+              - age_months
+    columns:
+      - name: person_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore__person')
+                field: person_id
+      - name: created_date
+        data_tests: [not_null]
+      - name: signup_year
+      - name: acquisition_channel
+      - name: age_months
+      - name: window_end
+      - name: first_gift_date
+        description: Their first gift; null if they never gave.
+      - name: converted
+        description: The first gift falls inside the window.
+        data_tests: [not_null]
+      - name: is_observed
+        data_tests: [not_null]
+      - name: has_gift_history
+        description: Signed up on or after the earliest first gift in the data. False = their conversion is unknown (an earlier gift isn't in the data).
+        data_tests: [not_null]
   - name: pocore__channel__payback
     description: >
       One row per acquisition channel x recruiting year (no rows without recruitment costs in the data). Did recruiting
