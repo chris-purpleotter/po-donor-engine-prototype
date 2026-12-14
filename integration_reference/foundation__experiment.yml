@@ -1,0 +1,101 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__experiment
+    description: >
+      One row per test in module__experiment.tests: people on each side, and (once the window has passed for everyone) each side's rate, the difference with its range, whether it is real (result), and the
+      extra capped revenue. Checks: was the control share what was intended, and were the two sides alike before the test (gave in the 365 days before)? Both true = is_trustworthy. The engine reads the
+      client's split; it never draws one (DESIGN §9.6). The readout values are DIMENSIONS of the test (shown, never summed or recalculated under a filter).
+    semantic_model:
+      enabled: true                                                                                                                                                      # follows the module switch
+      name: experiment
+    columns:
+      - name: experiment_id
+        entity:
+          type: primary
+          name: experiment
+      - name: result
+        description: >
+          'lift', 'drop', 'no_difference', or 'not_finished' (the window hasn't passed for everyone).
+        dimension:
+          type: categorical
+      - name: segment_id
+        entity:
+          type: foreign
+          name: segment
+      - name: experiment_label
+        dimension:
+          type: categorical
+      - name: measure
+        dimension:
+          type: categorical
+      - name: window_days
+        dimension:
+          type: categorical
+      - name: intended_control_pct
+        dimension:
+          type: categorical
+      - name: test_people
+        dimension:
+          type: categorical
+      - name: control_people
+        dimension:
+          type: categorical
+      - name: control_share
+        dimension:
+          type: categorical
+      - name: is_finished
+        dimension:
+          type: categorical
+      - name: test_rate
+        dimension:
+          type: categorical
+      - name: control_rate
+        dimension:
+          type: categorical
+      - name: rate_difference
+        dimension:
+          type: categorical
+      - name: difference_low
+        dimension:
+          type: categorical
+      - name: difference_high
+        dimension:
+          type: categorical
+      - name: test_revenue_per_person
+        dimension:
+          type: categorical
+      - name: control_revenue_per_person
+        dimension:
+          type: categorical
+      - name: extra_revenue
+        dimension:
+          type: categorical
+      - name: test_gave_before_rate
+        dimension:
+          type: categorical
+      - name: control_gave_before_rate
+        dimension:
+          type: categorical
+      - name: is_split_as_intended
+        dimension:
+          type: categorical
+      - name: is_balanced
+        dimension:
+          type: categorical
+      - name: is_trustworthy
+        dimension:
+          type: categorical
+      - name: first_assigned_date
+        granularity: day
+        dimension:
+          type: time
+      - name: last_assigned_date
+        granularity: day
+        dimension:
+          type: time
+      - name: result_date
+        granularity: day
+        dimension:
+          type: time

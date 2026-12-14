@@ -7,7 +7,9 @@ config-version: 2
 
 profile: 'pocore_integration_tests'   # defined in ./profiles.yml (local DuckDB file)
 
-model-paths: ["models"]
+# models/ = this test client's own conform models; ../integration_reference = the files a real client copies
+# (their foundation__* views and po_core's semantic layer), built here exactly as a client would build them.
+model-paths: ["models", "../integration_reference"]
 seed-paths: ["seeds"]
 
 # Like a real client: map the engine's input slots to OUR conform model names.

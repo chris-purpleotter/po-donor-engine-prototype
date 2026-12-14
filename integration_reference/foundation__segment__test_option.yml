@@ -1,0 +1,61 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__segment__test_option
+    description: >
+      One row per segment x test option (outcome window x holdout %), whole segments, on each segment's primary KPI. Compare options: a bigger holdout detects smaller lifts but withholds the treatment from more
+      people. Nothing here should be added up. Statistics are DIMENSIONS of the segment (shown or grouped by, never summed or recalculated under a filter).
+    semantic_model:
+      enabled: true
+      name: segment_test_option
+    derived_semantics:
+      entities:
+        - name: segment_test_option
+          type: primary
+          expr: concat(segment_id, '|', cast(outcome_window_days as string), '|', cast(holdout_pct as string))
+    columns:
+      - name: segment_id
+        entity:
+          type: foreign
+          name: segment
+      - name: outcome_window_days
+        dimension:
+          type: categorical
+      - name: holdout_pct
+        dimension:
+          type: categorical
+      - name: people_held_out
+        dimension:
+          type: categorical
+      - name: people_treated
+        dimension:
+          type: categorical
+      - name: rate_recent
+        dimension:
+          type: categorical
+      - name: rate_typical
+        dimension:
+          type: categorical
+      - name: rate_same_season
+        dimension:
+          type: categorical
+      - name: planning_basis
+        dimension:
+          type: categorical
+      - name: is_unstable
+        dimension:
+          type: categorical
+      - name: detectable_lift
+        dimension:
+          type: categorical
+      - name: detectable_lift_relative
+        dimension:
+          type: categorical
+      - name: is_testable
+        dimension:
+          type: categorical
+      - name: readable_by
+        granularity: day
+        dimension:
+          type: time

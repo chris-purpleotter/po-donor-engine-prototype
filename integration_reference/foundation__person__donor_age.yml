@@ -1,0 +1,105 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__person__donor_age
+    description: >
+      One row per donor x age (module__cohort.value_horizons_months, months since the first gift): given_to_date (net eligible giving in [first gift date, first gift date + age), uncapped), capped_given_to_date (the same, lowered to the cohort's 95th-percentile cap_amount), gave_again (another
+      qualifying gift in that window), is_observed (the whole window has happened). Every donor has a row for every age.
+    semantic_model:
+      enabled: true
+      name: person_donor_age
+    agg_time_dimension: first_gift_date   # group these metrics by first_gift_date at fiscal_year for cohorts
+    derived_semantics:
+      entities:
+        - name: person_donor_age
+          type: primary
+          expr: concat(person_id, '|', cast(age_months as string))
+    columns:
+      - name: given_to_date
+      - name: is_observed
+        dimension:
+          type: categorical
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+      - name: cohort_year
+        dimension:
+          type: categorical
+      - name: age_months
+        dimension:
+          type: categorical
+      - name: gave_again
+        dimension:
+          type: categorical
+      - name: first_gift_date
+        granularity: day
+        dimension:
+          type: time
+      - name: window_end
+        granularity: day
+        dimension:
+          type: time
+      - name: cap_amount
+        description: >
+          The cohort's cap at this age: the 95th percentile of given_to_date over the cohort's observed donors who gave
+          more than $0 (nearest rank). Null until someone has given.
+      - name: capped_given_to_date
+        description: given_to_date lowered to cap_amount where above it.
+    metrics:
+      - name: cohort_donors
+        label: New donors in the cohort
+        description: >
+          Donors whose first gift is in the cohort: group by person_donor_age__first_gift_date at fiscal_year and
+          person_donor_age__age_months (the count is the same at every age).
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: cohort_donors_observed
+        label: New donors observed
+        description: >
+          Of those, the donors whose whole window (age_months from the first gift) has happened. The cohort's numbers
+          are finished when this equals cohort_donors.
+        type: simple
+        agg: sum
+        expr: case when is_observed then 1 else 0 end
+      - name: cohort_given_to_date
+        label: Given to date
+        description: Net eligible giving in the window, observed donors only, uncapped.
+        type: simple
+        agg: sum
+        expr: case when is_observed then given_to_date else 0 end
+      - name: cohort_capped_given_to_date
+        label: Given to date (capped)
+        description: As cohort_given_to_date, each donor capped at the cohort's 95th percentile (capped_given_to_date).
+        type: simple
+        agg: sum
+        expr: case when is_observed then capped_given_to_date else 0 end
+      - name: cohort_donors_gave_again
+        label: New donors who gave again
+        description: Observed donors with another qualifying gift in the window (a later one-time gift or a new monthly sign-up).
+        type: simple
+        agg: sum
+        expr: case when is_observed and gave_again then 1 else 0 end
+      - name: value_to_date
+        label: Value per new donor
+        description: Given to date per observed new donor, uncapped.
+        type: ratio
+        numerator: cohort_given_to_date
+        denominator: cohort_donors_observed
+      - name: capped_value_to_date
+        label: Value per new donor (capped)
+        description: >
+          Given to date per observed new donor, each donor capped at the cohort's 95th percentile. A channel's value
+          index = its capped_value_to_date / the whole cohort's (the same cap for both).
+        type: ratio
+        numerator: cohort_capped_given_to_date
+        denominator: cohort_donors_observed
+      - name: second_gift_rate
+        label: Gave a second gift
+        description: Share of observed new donors who gave again within the window.
+        type: ratio
+        numerator: cohort_donors_gave_again
+        denominator: cohort_donors_observed
+

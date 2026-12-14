@@ -13,20 +13,8 @@ models:
             columns:
               - person_id
               - month_number
-    semantic_model:
-      enabled: true
-      name: person_sustainer_month
-    agg_time_dimension: start_month
-    derived_semantics:
-      entities:
-        - name: person_sustainer_month
-          type: primary
-          expr: concat(person_id, '|', cast(month_number as string))
     columns:
       - name: person_id
-        entity:
-          type: foreign
-          name: person
         data_tests:
           - not_null
           - relationships:
@@ -35,78 +23,16 @@ models:
                 field: person_id
       - name: start_month
         description: The month the monthly gift started (the cohort).
-        granularity: day
-        dimension:
-          type: time
       - name: month_number
         description: 'Months since the start: 1 is the start month.'
         data_tests:
           - not_null
-        dimension:
-          type: categorical
       - name: is_observed
         data_tests:
           - not_null
-        dimension:
-          type: categorical
       - name: start_year
-        dimension:
-          type: categorical
       - name: gave
-        dimension:
-          type: categorical
       - name: month_start
-        granularity: day
-        dimension:
-          type: time
-    metrics:
-      - name: sustainers_started
-        label: Monthly donors started
-        description: >
-          Cohort size: people whose first recurring payment was in the start month (their month 1 row).
-        type: simple
-        agg: sum
-        expr: case when month_number = 1 then 1 else 0 end
-      - name: sustainer_months_observed
-        label: Monthly donors observed
-        description: Starters whose month N is over. Group by month_number.
-        type: simple
-        agg: sum
-        expr: case when is_observed then 1 else 0 end
-      - name: sustainer_months_giving
-        label: Monthly donors still giving
-        description: Of those observed, made a recurring payment that calendar month.
-        type: simple
-        agg: sum
-        expr: case when is_observed and gave then 1 else 0 end
-      - name: sustainer_month_revenue
-        label: Monthly donor revenue
-        type: simple
-        agg: sum
-        expr: case when is_observed then amount else 0 end
-      - name: sustainer_survival_rate
-        label: Still giving (monthly donors)
-        description: >
-          Of the monthly donors observed in month N after their start, the share who made a payment that month.
-        type: ratio
-        numerator: sustainer_months_giving
-        denominator: sustainer_months_observed
-      - name: sustainer_average_gift
-        label: Average monthly gift
-        description: Revenue in month N / the monthly donors who paid that month. Group by month_number.
-        type: ratio
-        numerator: sustainer_month_revenue
-        denominator: sustainer_months_giving
-      - name: sustainer_revenue_per_observed
-        label: Revenue per monthly donor (survival-weighted)
-        description: >
-          Revenue in month N / the monthly donors observed at month N (= average gift x share still giving). Group by
-          month_number; the running sum over month_number is value to date per monthly donor (sustainer LTV to date).
-          Months not yet reached are left out, not counted as zero.
-        type: ratio
-        numerator: sustainer_month_revenue
-        denominator: sustainer_months_observed
-
   - name: pocore__person__donor_age
     description: >
       One row per donor x age (module__cohort.value_horizons_months, months since the first gift): given_to_date (net eligible giving in [first gift date, first gift date + age), uncapped), capped_given_to_date (the same, lowered to the cohort's 95th-percentile cap_amount), gave_again (another
@@ -117,15 +43,6 @@ models:
             columns:
               - person_id
               - age_months
-    semantic_model:
-      enabled: true
-      name: person_donor_age
-    agg_time_dimension: first_gift_date   # group these metrics by first_gift_date at fiscal_year for cohorts
-    derived_semantics:
-      entities:
-        - name: person_donor_age
-          type: primary
-          expr: concat(person_id, '|', cast(age_months as string))
     columns:
       - name: given_to_date
         data_tests:
@@ -133,12 +50,7 @@ models:
       - name: is_observed
         data_tests:
           - not_null
-        dimension:
-          type: categorical
       - name: person_id
-        entity:
-          type: foreign
-          name: person
         data_tests:
           - not_null
           - relationships:
@@ -146,22 +58,10 @@ models:
                 to: ref('pocore__person')
                 field: person_id
       - name: cohort_year
-        dimension:
-          type: categorical
       - name: age_months
-        dimension:
-          type: categorical
       - name: gave_again
-        dimension:
-          type: categorical
       - name: first_gift_date
-        granularity: day
-        dimension:
-          type: time
       - name: window_end
-        granularity: day
-        dimension:
-          type: time
       - name: cap_amount
         description: >
           The cohort's cap at this age: the 95th percentile of given_to_date over the cohort's observed donors who gave
@@ -170,62 +70,6 @@ models:
         description: given_to_date lowered to cap_amount where above it.
         data_tests:
           - not_null
-    metrics:
-      - name: cohort_donors
-        label: New donors in the cohort
-        description: >
-          Donors whose first gift is in the cohort: group by person_donor_age__first_gift_date at fiscal_year and
-          person_donor_age__age_months (the count is the same at every age).
-        type: simple
-        agg: sum
-        expr: "1"
-      - name: cohort_donors_observed
-        label: New donors observed
-        description: >
-          Of those, the donors whose whole window (age_months from the first gift) has happened. The cohort's numbers
-          are finished when this equals cohort_donors.
-        type: simple
-        agg: sum
-        expr: case when is_observed then 1 else 0 end
-      - name: cohort_given_to_date
-        label: Given to date
-        description: Net eligible giving in the window, observed donors only, uncapped.
-        type: simple
-        agg: sum
-        expr: case when is_observed then given_to_date else 0 end
-      - name: cohort_capped_given_to_date
-        label: Given to date (capped)
-        description: As cohort_given_to_date, each donor capped at the cohort's 95th percentile (capped_given_to_date).
-        type: simple
-        agg: sum
-        expr: case when is_observed then capped_given_to_date else 0 end
-      - name: cohort_donors_gave_again
-        label: New donors who gave again
-        description: Observed donors with another qualifying gift in the window (a later one-time gift or a new monthly sign-up).
-        type: simple
-        agg: sum
-        expr: case when is_observed and gave_again then 1 else 0 end
-      - name: value_to_date
-        label: Value per new donor
-        description: Given to date per observed new donor, uncapped.
-        type: ratio
-        numerator: cohort_given_to_date
-        denominator: cohort_donors_observed
-      - name: capped_value_to_date
-        label: Value per new donor (capped)
-        description: >
-          Given to date per observed new donor, each donor capped at the cohort's 95th percentile. A channel's value
-          index = its capped_value_to_date / the whole cohort's (the same cap for both).
-        type: ratio
-        numerator: cohort_capped_given_to_date
-        denominator: cohort_donors_observed
-      - name: second_gift_rate
-        label: Gave a second gift
-        description: Share of observed new donors who gave again within the window.
-        type: ratio
-        numerator: cohort_donors_gave_again
-        denominator: cohort_donors_observed
-
   - name: pocore__channel__payback
     description: >
       One row per acquisition channel x recruiting year (no rows without recruitment costs in the data). Did recruiting
@@ -241,62 +85,34 @@ models:
             columns:
               - acquisition_channel
               - recruiting_year
-    semantic_model:
-      enabled: true
-      name: channel_payback
-    derived_semantics:
-      entities:
-        - name: channel_year
-          type: primary
-          expr: concat(acquisition_channel, '|', cast(recruiting_year as string))
     columns:
       - name: acquisition_channel
         description: people.acquisition_channel ('unknown' when empty).
         data_tests:
           - not_null
-        dimension:
-          type: categorical
       - name: recruiting_year
         description: Fiscal year of the donors' first gift.
         data_tests:
           - not_null
-        dimension:
-          type: categorical
       - name: new_donors
         description: New donors with a recruitment cost, recruited that year through the channel.
-        dimension:
-          type: categorical
       - name: cost_per_new_donor
         description: >
           Their recruitment cost / new_donors: the channel's spend that year / its new donors that year, or the client's
           own per-person cost.
-        dimension:
-          type: categorical
       - name: raised_per_donor_3m
         description: Everything they gave in the 3 months from their first gift / new_donors. Null until every donor has reached 3 months.
-        dimension:
-          type: categorical
       - name: raised_per_donor_6m
         description: As raised_per_donor_3m, 6 months.
-        dimension:
-          type: categorical
       - name: raised_per_donor_12m
         description: >
           Everything they gave in the 12 months from their first gift (one-time and monthly, refunds subtracted) /
           new_donors. Null until every donor has reached 12 months.
-        dimension:
-          type: categorical
       - name: raised_per_donor_24m
         description: As raised_per_donor_12m, 24 months.
-        dimension:
-          type: categorical
       - name: payback_months
         description: >
           The first month (since the first gift) by which raised per donor reached cost_per_new_donor. Null = not paid
           back in the months_finished so far.
-        dimension:
-          type: categorical
       - name: months_finished
         description: How many months every donor in the row has reached (up to 60).
-        dimension:
-          type: categorical

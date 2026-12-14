@@ -1,0 +1,68 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__person__acquisition
+    description: >
+      One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost number in the
+      cohort tables. allocated_cost = the channel's spend in the donor's acquisition fiscal year / the channel's
+      new donors that year (spend_model). acquisition_cost = the client's own per-person cost (people.acquisition_cost)
+      when given, else allocated_cost. Used by every cohort, first-gift and monthly (v0.16.0 removed the separate
+      monthly-donor cost).
+    semantic_model:
+      enabled: true
+      name: person_acquisition
+    agg_time_dimension: first_gift_date
+    columns:
+      - name: person_id
+        entity:
+          type: primary
+          name: person
+      - name: first_gift_date
+        description: The donor's first gift (metric_time for the metrics below).
+        granularity: day
+        dimension:
+          type: time
+      - name: acquisition_year
+        dimension:
+          type: categorical
+      - name: first_gift_band
+        description: "The engine's band of the first gift's amount (as first_gift_band on the month-end table, which never changes once the first gift is made). Here so one-row-per-person and one-row-per-year tables can filter by it."
+        dimension:
+          type: categorical
+      - name: started_monthly
+        description: "The first gift was a recurring payment (true), or one-time (false; a later monthly donor converted)."
+        dimension:
+          type: categorical
+      - name: first_monthly_month
+        description: "Month of the first recurring payment (month 1 of pocore__person__sustainer_month). Null for donors who never gave monthly."
+        granularity: day
+        dimension:
+          type: time
+      - name: first_monthly_year
+        description: "Fiscal year of first_monthly_month."
+        dimension:
+          type: categorical
+      - name: is_paid_acquisition
+        description: "acquisition_cost above $0."
+        dimension:
+          type: categorical
+    metrics:
+      - name: new_donors_with_cost
+        label: New donors with a cost
+        description: "New donors whose acquisition_cost is known: the denominator of average_acquisition_cost."
+        type: simple
+        agg: sum
+        expr: "case when acquisition_cost is not null then 1 else 0 end"
+      - name: total_acquisition_cost
+        label: Acquisition cost
+        description: "Sum of acquisition_cost (allocated spend, or the client's own per-person cost)."
+        type: simple
+        agg: sum
+        expr: acquisition_cost
+      - name: average_acquisition_cost
+        label: Cost per new donor
+        description: "total_acquisition_cost / new_donors_with_cost. Filter started_monthly = true (and first_monthly_year) for cost per new monthly donor."
+        type: ratio
+        numerator: total_acquisition_cost
+        denominator: new_donors_with_cost

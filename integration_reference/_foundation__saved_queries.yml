@@ -181,7 +181,7 @@ saved_queries:
 
   - name: experiment_results
     config:
-      enabled: "{{ var('experiment_assignments_model', none) is not none and (var('module__experiment', {}) or {}).get('enabled', true) | string | lower == 'true' }}"   # experiment module only
+      enabled: true
     label: Test results
     description: "One row per test: people on each side, each side's rate once the window has passed for everyone (is_finished), the difference and its likely range, the result, extra revenue, and the checks (split as intended, sides alike before the test). The readout values are dimensions of the test: shown, never summed."
     query_params:

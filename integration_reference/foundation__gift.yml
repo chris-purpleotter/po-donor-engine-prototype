@@ -1,0 +1,116 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes, except your own column lines: they go at the end of `columns:`,
+# under a `# ---- client columns ----` comment, and are carried over by hand.
+version: 2
+models:
+  - name: foundation__gift
+    description: >
+      TRANSACTION FACT. One row per gift: every gift and refund in the `gifts` contract, eligible
+      or not, so totals tie exactly to the input. Contract columns, lineage,
+      and the engine's gift-level definitions: is_qualifying (counts as "gave"),
+      is_recurring_payment, gift_number / is_first_gift, is_reactivation_gift,
+      days_since_previous_gift, and stage_at_gift. Amounts add up freely over any period.
+    semantic_model:
+      enabled: true
+      name: gift
+    agg_time_dimension: gift_date
+    columns:
+      - name: gift_id
+        entity:
+          type: primary
+          name: gift
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+      - name: gift_date
+        granularity: day
+        dimension: {type: time}
+      - name: gift_type
+        dimension: {type: categorical}
+      - name: gift_category
+        dimension: {type: categorical}
+      - name: is_refund
+        dimension: {type: categorical}
+      - name: is_kpi_eligible
+        dimension: {type: categorical}
+      - name: is_qualifying
+        description: "Counts as 'gave' (KPI gave): eligible, not a refund, and one-time or the first payment of a recurring schedule (a new sign-up). Routine recurring payments are false."
+        dimension: {type: categorical}
+      - name: is_first_recurring_payment
+        description: "The first eligible payment we can see in a recurring schedule: a new monthly sign-up (measure started_monthly)."
+        dimension: {type: categorical}
+      - name: is_recurring_payment
+        description: "Eligible, non-refund recurring payment (the basis of sustainer status and the retained KPI)."
+        dimension: {type: categorical}
+      - name: gift_number
+        description: "1, 2, 3 ... among the person's eligible, non-refund gifts. Null for refunds and ineligible gifts."
+        dimension: {type: categorical}
+      - name: is_first_gift
+        description: "The person's first eligible, non-refund gift: counting these by period = new donors acquired."
+        dimension: {type: categorical}
+      - name: is_reactivation_gift
+        description: "Eligible, non-refund gift more than 365 days after the person's previous one."
+        dimension: {type: categorical}
+      - name: stage_at_gift
+        description: "The person's lifecycle stage at the last month-end before the gift. Null for gifts before the snapshot history starts."
+        dimension: {type: categorical}
+    metrics:
+      - name: gift_amount
+        label: Gift amount (all)
+        description: "Every gift and refund, eligible or not, up to as_of: ties to the gifts input (later gifts are counted in pocore_admin__reconciliation)."
+        type: simple
+        agg: sum
+        expr: amount
+      - name: eligible_gift_amount
+        label: Net giving
+        description: "KPI-eligible gifts net of refunds."
+        type: simple
+        agg: sum
+        expr: "case when is_kpi_eligible then amount else 0 end"
+      - name: qualifying_gifts
+        label: Qualifying gifts
+        description: "Gifts that count as 'gave': one-time gifts and new monthly sign-ups (not routine monthly payments)."
+        type: simple
+        agg: sum
+        expr: "case when is_qualifying then 1 else 0 end"
+      - name: givers
+        label: People who gave
+        description: "Distinct people with a qualifying gift in the period. A distinct count: never add it across rows of a breakdown."
+        type: simple
+        agg: count_distinct
+        expr: "case when is_qualifying then person_id end"
+      - name: new_donors_acquired
+        label: New donors
+        description: "First eligible gifts: each person counts once, in the period of their first gift."
+        type: simple
+        agg: sum
+        expr: "case when is_first_gift then 1 else 0 end"
+      - name: new_monthly_signups
+        label: New monthly sign-ups
+        description: "First payments of recurring schedules (a person can sign up more than once)."
+        type: simple
+        agg: sum
+        expr: "case when is_first_recurring_payment then 1 else 0 end"
+      - name: reactivation_gifts
+        label: Reactivation gifts
+        description: "Eligible gifts more than 365 days after the person's previous one."
+        type: simple
+        agg: sum
+        expr: "case when is_reactivation_gift then 1 else 0 end"
+      - name: eligible_gifts
+        label: Gifts
+        description: "KPI-eligible gifts, refunds not counted: one-time gifts and every monthly payment."
+        type: simple
+        agg: sum
+        expr: "case when is_kpi_eligible and not is_refund then 1 else 0 end"
+      - name: donors
+        label: Donors
+        description: >
+          Distinct people with a KPI-eligible gift in the period, monthly payments included: the people net giving
+          comes from (givers counts qualifying gifts only, so it leaves routine monthly payments out). A distinct
+          count: never add it across rows of a breakdown or across periods.
+        type: simple
+        agg: count_distinct
+        expr: "case when is_kpi_eligible and not is_refund then person_id end"
+

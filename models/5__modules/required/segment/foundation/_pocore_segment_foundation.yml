@@ -14,17 +14,6 @@ models:
               - person_id
               - segment_id
               - month_end_date
-    semantic_model:
-      enabled: true
-      name: person_segment_month_end
-    derived_semantics:
-      entities:
-        - name: person_segment_month
-          type: primary
-          expr: concat(person_id, '|', segment_id, '|', cast(month_end_date as string))
-        - name: person_month
-          type: foreign
-          expr: concat(person_id, '|', cast(month_end_date as string))
     columns:
       - name: segment_id
         description: >
@@ -35,9 +24,6 @@ models:
               arguments:
                 to: ref('pocore__segment')
                 field: segment_id
-        entity:
-          type: foreign
-          name: segment
       - name: segment_label
         description: Human-readable name, shown in Lightdash.
       - name: segment_source
@@ -56,16 +42,9 @@ models:
               arguments:
                 to: ref('pocore__person')
                 field: person_id
-        entity:
-          type: foreign
-          name: person
       - name: month_end_date
         data_tests:
           - not_null
-        granularity: day
-        dimension:
-          type: time
-
   - name: pocore__segment
     description: >
       One row per segment, as of the latest month-end. People in the segment now; how they normally do on the segment's primary KPI over its primary window (rate_recent = today's normal, rate_typical = pooled
@@ -77,109 +56,58 @@ models:
           arguments:
             columns:
               - segment_id
-    semantic_model:
-      enabled: true
-      name: segment
     columns:
       - name: month_end_date
         description: The month-end these numbers describe (the latest snapshot).
-        granularity: day
-        dimension:
-          type: time
       - name: people_in_segment
         description: People in the segment at month_end_date.
-        dimension:
-          type: categorical
       - name: outcome_window_days
         description: The segment's primary window (new 90, lapsed 180, others 365).
-        dimension:
-          type: categorical
       - name: primary_kpi
         description: >
           What success means for this segment, one of the engine's measures (macro pocore_engine_config__measures): 'gave' (a qualifying gift within the window), 'started_monthly' (signed up to a new monthly
           plan within it) or 'retained' (still an active sustainer at the end of it; used for sustainers).
-        dimension:
-          type: categorical
       - name: rate_recent
         description: >
           Share of the segment achieving the primary KPI within the window, over the most recent complete months: today's normal.
-        dimension:
-          type: categorical
       - name: rate_typical
         description: The same, pooled over the last 12 complete months.
-        dimension:
-          type: categorical
       - name: rate_same_season
         description: >
           The same, for the same months last year (snapshots 11-13 months ago). A test launched now runs through the same season, so this is the planning baseline. Null with too little history.
-        dimension:
-          type: categorical
       - name: planning_basis
         description: >
           Which rate the detectable lift uses: 'same_season', or 'recent' when there isn't a year of history.
-        dimension:
-          type: categorical
       - name: is_unstable
         description: Recent and 12-month rates differ a lot, or the months swing widely.
-        dimension:
-          type: categorical
       - name: revenue_per_person_recent
         description: >
           Average capped revenue per person in the segment over the window, recent months.
-        dimension:
-          type: categorical
       - name: detectable_lift
         description: >
           Smallest lift a test with holdout_pct held out could reliably detect, vs the planning baseline (planning_basis). Absolute, in the KPI's own units: for a rate, 0.02 = +2 percentage points (detectable_lift_relative
           is the same as a share of the rate).
-        dimension:
-          type: categorical
       - name: is_testable
         description: >
           Whether a test here could realistically give a clear answer (detectable lift <= +50% relative).
-        dimension:
-          type: categorical
       - name: revenue_per_extra_donor
         description: >
           What one extra success has been worth: capped window revenue among people who achieved the KPI minus among those who didn't. Observational.
-        dimension:
-          type: categorical
       - name: value_per_point
         description: >
           What each +1 percentage point on the KPI is worth over the window: people x 0.01 x revenue_per_extra_donor. The headline for 'where is the money'. Rough sizing, not a forecast.
-        dimension:
-          type: categorical
       - name: extra_donors_at_detectable_lift
         description: >
           Extra people achieving the KPI if the rate rose by exactly the detectable lift.
-        dimension:
-          type: categorical
       - name: value_of_detectable_lift
         description: >
           Value of the smallest provable lift (extra_donors_at_detectable_lift x revenue_per_extra_donor). A floor for test planning; shrinks with bigger holdouts, so don't rank segments by it.
-        dimension:
-          type: categorical
       - name: segment_id
-        entity:
-          type: primary
-          name: segment
       - name: segment_label
-        dimension:
-          type: categorical
       - name: segment_source
-        dimension:
-          type: categorical
       - name: holdout_pct
-        dimension:
-          type: categorical
       - name: detectable_lift_relative
-        dimension:
-          type: categorical
       - name: readable_by
-        granularity: day
-        dimension:
-          type: time
-
   - name: pocore__segment__test_option
     description: >
       One row per segment x test option (outcome window x holdout %), whole segments, on each segment's primary KPI. Compare options: a bigger holdout detects smaller lifts but withholds the treatment from more
@@ -191,19 +119,8 @@ models:
               - segment_id
               - outcome_window_days
               - holdout_pct
-    semantic_model:
-      enabled: true
-      name: segment_test_option
-    derived_semantics:
-      entities:
-        - name: segment_test_option
-          type: primary
-          expr: concat(segment_id, '|', cast(outcome_window_days as string), '|', cast(holdout_pct as string))
     columns:
       - name: segment_id
-        entity:
-          type: foreign
-          name: segment
         data_tests:
           - not_null
           - relationships:
@@ -211,42 +128,15 @@ models:
                 to: ref('pocore__segment')
                 field: segment_id
       - name: outcome_window_days
-        dimension:
-          type: categorical
       - name: holdout_pct
-        dimension:
-          type: categorical
       - name: people_held_out
-        dimension:
-          type: categorical
       - name: people_treated
-        dimension:
-          type: categorical
       - name: rate_recent
-        dimension:
-          type: categorical
       - name: rate_typical
-        dimension:
-          type: categorical
       - name: rate_same_season
-        dimension:
-          type: categorical
       - name: planning_basis
-        dimension:
-          type: categorical
       - name: is_unstable
-        dimension:
-          type: categorical
       - name: detectable_lift
-        dimension:
-          type: categorical
       - name: detectable_lift_relative
-        dimension:
-          type: categorical
       - name: is_testable
-        dimension:
-          type: categorical
       - name: readable_by
-        granularity: day
-        dimension:
-          type: time

@@ -1,0 +1,39 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__person__segment__month_end
+    description: >
+      Who is in which segment at each month-end. One row per segment_id x person_id x month_end_date. A segment is a named, versioned filter on the person's attributes and looking-back state (foundation person
+      + month_end, outcomes deliberately not visible), plus the default filter (individuals, not deceased). Segments may overlap.
+    semantic_model:
+      enabled: true
+      name: person_segment_month_end
+    derived_semantics:
+      entities:
+        - name: person_segment_month
+          type: primary
+          expr: concat(person_id, '|', segment_id, '|', cast(month_end_date as string))
+        - name: person_month
+          type: foreign
+          expr: concat(person_id, '|', cast(month_end_date as string))
+    columns:
+      - name: segment_id
+        description: >
+          std_* (engine-defined, identical for every client) or cust_* (client-defined), ending in _vN.
+        entity:
+          type: foreign
+          name: segment
+      - name: segment_label
+        description: Human-readable name, shown in Lightdash.
+      - name: segment_source
+        description: '''standard'' (std_* segments) or ''custom'' (cust_* segments).'
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+      - name: month_end_date
+        granularity: day
+        dimension:
+          type: time
+

@@ -18,13 +18,21 @@
                     month-end: gifts before the snapshot history starts, gifts dated after the month
                     that follows the latest snapshot month-end (after as_of), and gifts by people
                     whose record was created after that month-end.
+
+  Then the client's own columns: every non-contract column of their gifts model, copied with its own name
+  (0.21.0), so their foundation__gift carries it. A client column with an engine column's name stops the build.
 #}
+
+{%- set engine_columns = (adapter.get_columns_in_relation(ref('pocore_event__gift')) | map(attribute='name') | list) + ['stage_at_gift'] if execute else [] -%}
+{%- set client_columns = pocore_client_config__client_columns('gifts', engine_columns) if execute else [] %}
 
 with
 
 pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollup__person__month_end_lookback') }}),
 
 pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
+
+client_gifts as (select * from {{ pocore_client_config__input_model('gifts') }}),
 
 -- Each person's lifecycle stage at each month-end.
 snapshots as (
@@ -68,9 +76,14 @@ select
     pocore_event__gift.previous_gift_date,
     pocore_event__gift.days_since_previous_gift,
     snapshots.lifecycle_stage                    as stage_at_gift
+    {%- for column in client_columns %},
+    client_gifts.{{ column }}
+    {%- endfor %}
 from pocore_event__gift
 inner join gift_months
     on gift_months.gift_id = pocore_event__gift.gift_id
 left join snapshots
     on  snapshots.person_id     = pocore_event__gift.person_id
     and snapshots.snapshot_date = gift_months.previous_month_end
+left join client_gifts
+    on cast(client_gifts.gift_id as {{ dbt.type_string() }}) = pocore_event__gift.gift_id
