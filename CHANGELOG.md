@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Less engine code; no table changes.
+- Removed the unused macro `pocore_helpers__check_bands`.
+- Removed migration guards from before 0.21: `split_by`, `module__segment.standard_splits` / `group_sets`,
+  `kpi_windows_days`, `baseline_breakdowns`, `people_extra_columns`, `gifts_extra_columns`,
+  `acquisition_channel_bands`. Top-level vars among them are now ignored; module settings still stop the build as
+  unknown settings. The 0.21 guards (group → segment) stay for one more release. From now on a guard lasts one release.
+- `pocore__segment`'s SQL is in the model itself (macros `pocore_sql__segment_summary` and
+  `pocore_sql__primary_choices` removed).
+
 ## 0.21.0
 
 **Breaking.** The package now ships tables, not the semantic layer (DESIGN_foundation_semantic.md, "Revision

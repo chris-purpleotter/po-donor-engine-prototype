@@ -42,11 +42,6 @@
     {%- endif -%}
 {%- endfor -%}
 
-{#- Migration guard: an old client setting that no longer does anything. Fail rather than ignore it. -#}
-{%- if var('baseline_breakdowns', none) is not none -%}
-    {{ exceptions.raise_compiler_error("po_core: var 'baseline_breakdowns' was removed in v0.3.0. Write each population as its own segment.") }}
-{%- endif -%}
-
 {%- set default_population_filter = "person_type = 'individual' and not is_deceased" -%}
 {%- set client_columns = pocore_client_config__client_columns('people',
         ['person_id', 'snapshot_date'] + pocore_columns__person() + pocore_columns__person_month_end()) -%}

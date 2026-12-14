@@ -459,8 +459,8 @@ configure, no `attr_` prefix:
   when their model doesn't have it.
 - **D7 applies:** current values only, so person columns must not change *because of* giving (fine: board member,
   volunteer, screened wealth rating; never: donor status, major-donor flags).
-- Removed: `people_extra_columns`, `gifts_extra_columns`, `acquisition_channel_bands` (setting one stops the build
-  with what to do instead).
+- Removed: `people_extra_columns`, `gifts_extra_columns`, `acquisition_channel_bands` (0.20; since 0.21.1 setting
+  one is ignored). A removed setting stops the build with what to do for one release, then is simply ignored.
 
 ### 6.6 Tiers: what a client must supply, and what's optional
 

@@ -18,9 +18,6 @@
 #}
 
 {% macro pocore_client_config__module_enabled(module) %}
-    {%- if module in ['movement', 'cohort'] -%}
-        {{ exceptions.raise_compiler_error("po_core: the " ~ module ~ " module has no switch since step 4 of DESIGN_foundation_semantic.md (its tables are foundation tables, always built). Remove the config(enabled=pocore_client_config__module_enabled('" ~ module ~ "')).") }}
-    {%- endif -%}
     {%- if module not in ['insights', 'experiment'] -%}
         {{ exceptions.raise_compiler_error("po_core: pocore_client_config__module_enabled called with '" ~ module ~ "'; optional modules: insights, experiment") }}
     {%- endif -%}

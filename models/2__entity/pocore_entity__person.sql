@@ -11,10 +11,6 @@
   The slot for engine-standard person attributes: if the engine ever derives one for every
   client (an age band from a birth date, a standard region), it is computed here.
 #}
-{#- Migration guard (step 4 of DESIGN_foundation_semantic.md): settings that no longer do anything. -#}
-{%- for removed in ['people_extra_columns', 'acquisition_channel_bands'] if var(removed, none) -%}
-    {{ exceptions.raise_compiler_error("po_core: var '" ~ removed ~ "' was removed in step 4 (client columns): write the column (and any bands, as a case expression) in your conform people model instead. Segment rules and report dimensions name it directly (no attr_ prefix); give it a `dimension:` line for MetricFlow.") }}
-{%- endfor -%}
 
 with
 

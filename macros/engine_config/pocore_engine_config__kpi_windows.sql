@@ -14,9 +14,6 @@
 #}
 
 {% macro pocore_engine_config__kpi_windows(kpi=none) %}
-    {%- if var('kpi_windows_days', none) is not none -%}
-        {{ exceptions.raise_compiler_error("po_core: var 'kpi_windows_days' is no longer configurable (v0.2.0): KPI windows are fixed at [30, 90, 180, 365] so every client gets the same columns. Remove it from your dbt_project.yml.") }}
-    {%- endif -%}
     {%- set all_windows = [30, 90, 180, 365] -%}
     {%- set retained_windows = [90, 180, 365] -%}
     {%- if kpi == 'retained' -%}

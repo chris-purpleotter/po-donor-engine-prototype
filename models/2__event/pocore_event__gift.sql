@@ -1,6 +1,3 @@
-{%- if var('gifts_extra_columns', none) -%}
-    {{ exceptions.raise_compiler_error("po_core: var 'gifts_extra_columns' was removed in step 4 (client columns): custom rollups' `where` can name any column of your conform gifts model directly (no attr_ prefix). Delete the setting.") }}
-{%- endif -%}
 {#
   pocore_event__gift — ONE ROW PER GIFT: every gift in the contract, refunds and ineligible
   gifts included. EVENT layer: one row per thing that happened, labelled; no aggregation.

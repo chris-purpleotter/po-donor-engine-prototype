@@ -5,7 +5,7 @@
 
   Each segment: id, label, rule (a SQL WHERE condition over pocore_rollup__person__month_end_lookback
   columns), and primary_window_days — the window that matters most for that segment,
-  used for the headline numbers in the segment summaries (pocore__group__month, pocore_sql__segment_summary):
+  used for the headline numbers in pocore__segment:
     new -> 90 (second gift), lapsed -> 180 (reactivation), others -> 365 (retention).
   primary_kpi (optional, default 'gave'): the KPI those headline numbers use. Sustainers use
   'retained' (still an active sustainer at the end of the window); for everyone else the

@@ -1,7 +1,7 @@
 {#
   pocore_segment__power — what an experiment on each segment could detect if launched now
   (SPEC §3.2). INTERNAL statistics: the full grid the certified tables read from
-  (pocore__segment via pocore_sql__segment_summary, and pocore__segment__test_option).
+  (pocore__segment and pocore__segment__test_option).
 
   ONE ROW = one segment x KPI x outcome window x baseline lookback x holdout %.
   Reads pocore_segment__baselines__month (one row per segment x KPI x window x anchor month-end).

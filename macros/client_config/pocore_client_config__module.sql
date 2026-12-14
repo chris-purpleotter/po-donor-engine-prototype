@@ -78,7 +78,7 @@
             ],
         },
     } -%}
-    {#- Migration guard (0.21.0): groups are segments, all the way down. -#}
+    {#- Migration guard (0.21.0; remove in the next release): groups are segments, all the way down. -#}
     {%- if var('module__group', none) is not none -%}
         {{ exceptions.raise_compiler_error("po_core: module__group was renamed module__segment in 0.21.0, and its `groups` list `segments`: rename both in your dbt_project.yml.") }}
     {%- endif -%}
@@ -90,15 +90,9 @@
     {%- do settings.update(defaults[name]) -%}
     {%- set client = var('module__' ~ name, {}) or {} -%}
     {%- for key in client -%}
-        {#- Migration guard: settings removed in v0.14.0 get a specific message, not just "no setting". -#}
+        {#- Migration guard (0.21.0; remove in the next release). -#}
         {%- if name == 'segment' and key == 'groups' -%}
             {{ exceptions.raise_compiler_error("po_core: module__segment.groups was renamed segments in 0.21.0: rename the list.") }}
-        {%- endif -%}
-        {%- if name == 'segment' and key in ['standard_splits', 'group_sets'] -%}
-            {{ exceptions.raise_compiler_error("po_core: module__segment." ~ key ~ " was removed in v0.14.0. A segment is one rule: write each population you want as its own custom segment (e.g. cust_lapsed_f2f_v1 with rule \"lifecycle_stage = 'lapsed' and acquisition_channel = 'Face to Face'\").") }}
-        {%- endif -%}
-        {%- if name == 'cohort' and key == 'enabled' -%}
-            {{ exceptions.raise_compiler_error("po_core: module__cohort.enabled was removed in step 4 of DESIGN_foundation_semantic.md: the cohort tables are foundation tables, always built (the old summary tables it switched are gone). Delete the setting.") }}
         {%- endif -%}
         {%- if key not in defaults[name] -%}
             {{ exceptions.raise_compiler_error("po_core: module__" ~ name ~ " has no setting '" ~ key ~ "'. Settings: " ~ defaults[name].keys() | join(', ')) }}
