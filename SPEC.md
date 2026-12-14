@@ -436,7 +436,7 @@ Two serving tables (in `pode_srv`, D13: client and consultant both read them):
 
 Thresholds are fixed numbers until a client needs different ones. The check list grows only when a real conform surprises us. Data-quality judgments (are the regions right?) belong in the group profile review (§5a), not here.
 
-### 6.5 The client's own columns (step 4, 2026-12-12)
+### 6.5 The client's own columns (step 4, 2026-12-12; revised 2026-12-14)
 
 Any column of the client's conform people or gifts model that isn't a contract column is the client's own. Nothing to
 configure, no `attr_` prefix:
@@ -448,8 +448,12 @@ configure, no `attr_` prefix:
 - **Bands** on client data are a `case` in the conform model, a column like any other. The engine bands only what it
   works out per month-end from gifts (`first_gift_band`, `lifetime_giving_band`). The report lists a client column's
   values alphabetically.
-- **MetricFlow:** a `dimension:` line on the client's model makes the column a dimension (`person__<column>`,
-  `gift__<column>`; see `DESIGN_foundation_semantic.md`). The engine never copies client columns into its tables.
+- **Copied into the foundation (revision 2026-12-14, to be built):** the engine copies every client column into
+  `pocore_foundation__person` / `pocore_foundation__gift` with its own name, so analysts' SQL and MetricFlow see one
+  table. A name clash with an engine column stops the build.
+- **MetricFlow:** a `dimension:` line in the client's copy of the reference `person` or `gift` scaffold YAML makes the
+  column a dimension (`person__<column>`, `gift__<column>`). The semantic layer is the client's copy of the
+  reference project's files, not part of the package; see `DESIGN_foundation_semantic.md`, "Revision 2026-12-14".
 - **`acquisition_cost`** is an optional contract column on people (the client's own per-person recruitment cost); null
   when their model doesn't have it.
 - **D7 applies:** current values only, so person columns must not change *because of* giving (fine: board member,

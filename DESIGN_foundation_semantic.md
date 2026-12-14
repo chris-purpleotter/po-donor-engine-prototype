@@ -1,6 +1,139 @@
 # Foundation + semantic layer: one place for facts, one way to ask questions
 
-Status: agreed direction (2026-12-11), not built. Branch `dbt-1.12-metricflow`.
+Status: agreed direction (2026-12-11), built through step 4 (v0.20.0). **Revised 2026-12-14 (next section): the engine
+ships tables; the semantic layer is a reference the client copies.** Where the older sections below disagree with
+the revision, the revision wins; each such section is marked.
+
+## Revision 2026-12-14: the engine ships tables, the client owns the semantic layer
+
+Status: agreed with the user 2026-12-14; tested on demo-client dev (below); not built. Branch `semantic-reference`.
+
+### Why
+
+Every dbt problem since step 1 came from one thing: **semantic YAML inside a package**.
+
+| problem | cause |
+|---|---|
+| dbt Core can't build the engine (dbt#16142: package metrics linked under the root project) | metrics in a package |
+| Fusion: a client's metric or saved query can't use an engine metric (`DependencyNotFound`) | metrics in a package |
+| Fusion's manifest keeps Jinja-disabled saved queries, so `run.sh` reparses with Core before `mf` | module switches in package YAML |
+| client columns can't be dimensions on the engine's semantic models, so they need a second people model (`conform_people`) | dbt applies a model's YAML only in the project that owns the model |
+
+In dbt 1.12's YAML a semantic model is part of a model's properties, so only the project that owns a model can give
+it one (tested on Fusion 2.0.19: YAML for a package's model is ignored, "Unused schema.yml entry"; the older
+`semantic_models:` format builds but Fusion leaves it out of the semantic manifest). dbt's design is: **a table's
+semantic definitions live with whoever owns the table.**
+
+### The split
+
+- **The engine package builds and tests the foundation tables**, with their column docs and tests. A client who
+  copies nothing gets every table, readable with SQL or any BI tool, and writes no YAML beyond their vars.
+- **The engine copies the client's own columns into the foundation**: every non-contract column of the conform people
+  model goes into `pocore_foundation__person`, every non-contract gift column into `pocore_foundation__gift`, with its
+  own name. A name clash with an engine column stops the build (that check exists:
+  `pocore_client_config__client_columns`). One people table, one gifts table, one name per column everywhere.
+- **The semantic layer (semantic models, metrics, saved queries) leaves the package** and lives in a **reference
+  project** in the engine repo (today's `integration_tests`, to be renamed): a working client project with every
+  module on, built and checked on every engine build (DuckDB tests, `check_saved_queries.py`).
+- **A client who wants the semantic layer or the report copies from the reference** and owns the copy. Two tiers:
+
+| tier | the client does | gets |
+|---|---|---|
+| tables | pin the package, set vars, build | the foundation tables |
+| tables + semantic layer + report | also copy the reference files | MetricFlow, saved-query tables, the report |
+
+### What the reference ships
+
+Per foundation table that has a semantic model (12 today, plus the date spine; only those for modules the client
+uses), a pair:
+
+```
+<scaffold>.sql   {{ config(materialized='view') }}
+                 select * from {{ ref('pocore_foundation__person') }}
+<scaffold>.yml   the table's semantic model, columns, entities and metrics (today's engine YAML for that table)
+```
+
+plus the top-level metrics and the saved queries, the report's among them. Semantic model names stay as they are
+(`person`, `gift` ...), so every MetricFlow name (`person__region`) and the report are unchanged. The scaffold needs
+its own model name (dbt allows one model per name across a project and its packages).
+
+The scaffold sets `materialized='view'`: tested, a scaffold without it takes the client's project default (table in
+demo-client). A client may change config (materialization, schema, tags); never the SQL.
+
+### Where a client's change goes
+
+| the client wants | where |
+|---|---|
+| a new column on people or gifts | their conform model (the engine copies it into the foundation), plus one `dimension:` line at the end of the `person` or `gift` scaffold YAML, under `# ---- client columns ----` |
+| a new metric, or a filtered version of a standard one | their own YAML file (e.g. `_schema.yml`), with a new name; works on engine metrics now that both sit in the root project |
+| a different definition of a standard metric | a new metric with its own name; the standard one stays |
+| different rows or a different shape | a new model with its own YAML; a `person` foreign entity joins it to everything |
+| a table instead of a view, another schema | config on the scaffold |
+
+Not allowed: changing a scaffold's SQL (a filter changes every metric silently; a join can duplicate rows) or editing
+standard metrics or saved queries. dbt allows one YAML entry per model (tested: two entries for one model fail on
+Fusion and Core), so client column lines go inside the `person` / `gift` scaffold YAML, the only gold files a client
+edits (user's decision 2026-12-14: one YAML file per model, maintained carefully). Only those two carry client
+lines: other semantic models reach client person columns through the `person` entity.
+
+### Upgrades
+
+- **Engine pin only:** tables update. A patch release only adds (below), so nothing else is needed.
+- **When the reference changed** (CHANGELOG section "Reference YAML changes"): replace every copied file except the
+  `person` and `gift` YAML whole; for those two, take the new file and carry the client lines over. See exactly what
+  changed with `git diff <old tag> <new tag> -- <reference folder>`.
+
+### The report
+
+The report's saved queries are in the reference, beside the standard metrics: one place to copy from, one semantic
+layer, and an analyst can still run `mf query --saved-query <name>` for any report number. pocore-insights checks
+the client's gold pieces against the reference version it was built for (scaffold SQL still `select *`, standard
+columns, entities, metrics and the report's saved queries unchanged; client lines ignored) and stops, naming the
+file to copy, when they differ. A copy of the reference file restores the standard numbers.
+
+### Compatibility promise
+
+What an engine-only upgrade does to a client's unchanged copy:
+
+| engine change | effect | found |
+|---|---|---|
+| adds a column or table | nothing (`select *` picks it up; MetricFlow ignores it until declared) | n/a |
+| adds a column clashing with a client column | the copy step stops the build, naming it | build |
+| removes or renames a table | the scaffold's `ref()` fails | parse |
+| removes or renames a column | the build passes; the first query touching it fails, unless `mf validate-configs` runs with warehouse checks | query (or validate) |
+| changes a column's type | usually a query error | query |
+| changes a column's values or meaning | nothing errors; a filter on an old value returns nothing | **silent** |
+| changes a table's grain | entities are wrong, joins duplicate rows | **silent** |
+
+So: **patch releases only add. Renames add the new column and deprecate the old one for a release. A table's grain
+never changes (a new table instead). Removals and changes of values or meaning come only after a deprecation
+release, in a minor release, spelled out under "Breaking" in the CHANGELOG.**
+
+### Tested 2026-12-14 on demo-client dev
+
+Engine `dashboard-datasets` (0.20.1) copied, semantic YAML split out into 13 scaffolds plus the top-level metrics and
+saved queries, client columns copied into `pocore_foundation__person`, demo-client's `acquisition_channel_group`
+moved from `conform_people` to the `person` scaffold; data through 2026-11-30:
+- Fusion build 185 of 185 succeeded (the usual 3 warnings); `mf` read Fusion's own manifest, **no Core parse**.
+- `mf validate-configs`: semantics 0 errors. With warehouse checks: semantic models, dimensions, measures and metrics
+  0 errors; entities 6 errors, all the entity `group` (a reserved word in BigQuery: MetricFlow writes `AS group`).
+- The report: **0 differences** from a baseline built the same day on the current layout (engine package with semantic
+  YAML), breakdowns by `acquisition_channel_group` included.
+- The four client data-set saved queries (`sustainer_value_by_month` ...) compile on Fusion and run with
+  `mf query --saved-query`: the `DependencyNotFound` limit is gone.
+- pocore-insights unchanged (its own Core parse works with the semantic YAML in the root project).
+
+### Open
+
+1. **Rename the entity `group`** (reserved in BigQuery) before `run.sh` validates with warehouse checks; the report asks
+   for `person_group_month__group` today, so the report changes with it.
+2. **Scaffold names** (the test used `sl_<semantic model>`): short names read best, but `group` is reserved.
+3. **Rename `integration_tests`** to say what it is now (e.g. `reference_project/`), README pointing clients to it.
+4. **Optional modules** lose their Jinja switches: a client without experiments doesn't copy the experiment pair. The
+   experiment tables still build only with the module on.
+5. **Client gift columns** into `pocore_foundation__gift` (the test did people only).
+6. Removed with this: Decisions 1, 3 and 6 below, the section "Clients: columns and metrics on their own conform
+   models", the Core parse in `run.sh`, and the client-saved-query limit in the 0.20.1 CHANGELOG.
 
 ## The goal
 
@@ -25,6 +158,9 @@ An analyst can check at two levels:
 2. **The per-person logic** (why is this person "Reactivated" in 2023?): read that person's row.
 
 ## Decisions
+
+Superseded 2026-12-14 by the revision above: 1 (the semantic layer moves to the reference), 3 (client columns are
+copied into the foundation) and 6 (no Core parse needed).
 
 1. **The engine package owns the foundation and the semantic layer** (new-style YAML on its own models): standard
    metrics and saved queries, the same for every client, upgraded with the package. Not a copied template:
@@ -76,6 +212,10 @@ layer (MetricFlow reaches them as `person__...`). Metrics on the new tables come
 - Statistics saved queries use a plain `groups` / `tests` count and group by the statistic dimensions.
 
 ## Clients: columns and metrics on their own conform models
+
+Superseded 2026-12-14 by the revision above (client columns are copied into the foundation and declared on the
+`person` / `gift` scaffold; client metrics on engine metrics work once the semantic layer is in the client project).
+Kept as the record of step 4.
 
 ```yaml
 models:
