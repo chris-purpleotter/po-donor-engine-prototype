@@ -2,12 +2,16 @@
 
 ## Unreleased
 
-Less engine code; no table changes.
+Less engine code. No table changes except the removed `rollup_*` columns.
 - Removed the unused macro `pocore_helpers__check_bands`.
 - Removed migration guards from before 0.21: `split_by`, `module__segment.standard_splits` / `group_sets`,
   `kpi_windows_days`, `baseline_breakdowns`, `people_extra_columns`, `gifts_extra_columns`,
   `acquisition_channel_bands`. Top-level vars among them are now ignored; module settings still stop the build as
   unknown settings. The 0.21 guards (group → segment) stay for one more release. From now on a guard lasts one release.
+- Removed custom rollups (var `rollups`, macros `pocore_client_config__rollups` and `pocore_sql__rollup`, the
+  `rollup_*` columns): no client used them, and the engine's standard as-of-month-end columns cover the common cases.
+  Setting `rollups` stops the build with a message for one release. A giving-based column every client needs is
+  added to the engine as a standard column instead.
 - `pocore__segment`'s SQL is in the model itself (macros `pocore_sql__segment_summary` and
   `pocore_sql__primary_choices` removed).
 

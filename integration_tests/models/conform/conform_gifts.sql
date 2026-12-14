@@ -53,7 +53,7 @@ select
             then 'capital_campaign'
     end                                                      as exclusion_reason,
 
-    -- the client's own column: custom rollups' `where` can name it
+    -- the client's own column: copied onto pocore__gift
     campaign_code,
 
     -- lineage (v0.4.0): where each record came from

@@ -93,7 +93,7 @@ models:
     description: >
       SNAPSHOT FACT (a moment). One row per person x month-end (the last snapshot_lookback_months
       month-ends, from when the person existed). Looking BACK: state as of that date from earlier
-      gifts only (derived values next to ingredients, plus rollup_* columns). Looking AHEAD:
+      gifts only (derived values next to ingredients). Looking AHEAD:
       outcomes in the 30/90/180/365 days after it (gave_<N>d, revenue_<N>d, retained_<N>d for 90+,
       is_complete_<N>d), and next_gave_date (first qualifying gift in the 365 days after, or null).
       Long run (v0.11.0): gave_730d / gave_1095d, revenue_uncapped_730d / _1095d, is_complete_730d /

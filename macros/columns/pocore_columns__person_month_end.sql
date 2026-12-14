@@ -2,10 +2,8 @@
   The looking-back columns of pocore__person__month_end: what was true about each
   person AS OF a month-end, worked out from their gifts up to that date.
 
-  Built from config, so you never edit this for a client:
-    - the engine's standard columns (fixed list below, calculated in
-      pocore_rollup__person__month_end_lookback)
-    - plus one rollup_* column per entry in the client's `rollups` var
+  The engine's standard columns, calculated in pocore_rollup__person__month_end_lookback. The same list for every
+  client: never edited for one.
 
   Edit this only when the ENGINE gains a new standard column for every client: calculate it
   in pocore_rollup__person__month_end_lookback, then add its name here.
@@ -23,8 +21,5 @@
         'net_giving_ytd', 'net_giving_prior_year',
         'largest_gift_lifetime', 'largest_gift_12m', 'last_gift_amount'
     ] -%}
-    {%- for rollup in pocore_client_config__rollups() -%}
-        {%- do columns.append(rollup.name) -%}
-    {%- endfor -%}
     {{ return(columns) }}
 {% endmacro %}

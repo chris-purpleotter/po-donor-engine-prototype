@@ -24,16 +24,6 @@ vars:
     as_of: '2026-09-30'
     # Finance-reported revenue for the sign-off check: 2024 matches, 2025 is deliberately off.
     finance_totals_model: finance_totals
-    # Custom rollups (v0.3.8): person-level columns from gifts, as of each month-end.
-    # The 2nd-4th mirror standard columns on purpose, so the test can cross-check them.
-    rollups:
-      - {source: gift, agg: count, label: 100_plus, where: "amount >= 100", window: lifetime}
-      - {source: gift, agg: sum, column: amount, window: 12m}
-      - {source: gift, agg: max, column: amount, window: lifetime}
-      - {source: gift, agg: days_since, label: recurring, where: "gift_type = 'recurring'", window: lifetime}
-      - {source: gift, agg: any, window: ytd}
-      # a client gift column (conform_gifts.campaign_code) in a `where`: nothing to declare
-      - {source: gift, agg: count, label: year_end, where: "campaign_code like 'YE-%'", window: lifetime}
     # Module segment (required): segments (one rule each) and test-planning settings.
     module__segment:
       # Custom segments, as a client would add them (prove custom rules + attributes work).
@@ -56,7 +46,7 @@ vars:
           primary_window_days: 90
         - id: cust_big_gift_v1
           label: "Gave $100+ in one gift"
-          rule: "rollup_gift_count_100_plus_lifetime >= 1"
+          rule: "largest_gift_lifetime >= 100"
         - id: cust_givers_v1
           label: "Has given"
           rule: "gift_count_lifetime > 0"

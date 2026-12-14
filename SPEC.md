@@ -441,8 +441,8 @@ Thresholds are fixed numbers until a client needs different ones. The check list
 Any column of the client's conform people or gifts model that isn't a contract column is the client's own. Nothing to
 configure, no `attr_` prefix:
 
-- **Group rules** name the client's person columns directly (`rule: "is_board_member"`); **custom rollups' `where`**
-  names their gift columns (`where: "campaign_code like 'YE-%'"`); **`module__insights.dimensions`** lists either.
+- **Segment rules** name the client's person columns directly (`rule: "is_board_member"`);
+  **`module__insights.dimensions`** lists them too. Client gift columns are copied onto `pocore__gift`.
   The engine reads the column list from the warehouse when it runs. A client column that reuses an engine column
   name stops the build (a rule naming it would be ambiguous).
 - **Bands** on client data are a `case` in the conform model, a column like any other. The engine bands only what it

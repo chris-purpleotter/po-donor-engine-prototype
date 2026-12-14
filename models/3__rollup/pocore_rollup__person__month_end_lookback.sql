@@ -10,7 +10,7 @@
     3. per_snapshot     : join each row to the person's gifts dated on/before the snapshot; aggregate
     4. with_first_and_last_gift : add first gift, last gift amount and the days_since_* values
     5. flagged          : D6 flags (sustainer, new, reactivated)
-    6. final select     : person attributes, bands, lifecycle stage and rollup_* columns
+    6. final select     : person attributes, bands and lifecycle stage
 
   D6 refund rule, used throughout: counts and recency ignore refunds (a refund isn't a gift);
   amounts (net_giving_*) are net of them (refunds are negative).
@@ -19,19 +19,19 @@
   scale). An incremental/windowed version is a later optimization (SPEC §5).
 
   Gifts come ONLY from pocore_event__gift (the gift's columns + the engine's definitions),
-  never from pocore_input__gifts. Custom rollups (var `rollups`, macro pocore_client_config__rollups) are
-  generated into the same pass over gifts as rollup_* columns.
-  The CTE names `donor_dates` and `gifts` are load-bearing: the SQL from macro pocore_sql__rollup
-  refers to them (donor_dates.snapshot_date, gifts.<column>), and a rollup's `where` is written
-  over the columns of `gifts`. Don't rename them without changing that macro.
+  never from pocore_input__gifts.
 
-  Vars: as_of (required), snapshot_lookback_months, recurring_active_days, rollups.
+  A new as-of-month-end column for every client (say, emergency gifts in the last 12 months) is written here,
+  in per_snapshot like the others, and added to pocore_columns__person_month_end.
+
+  Vars: as_of (required), snapshot_lookback_months, recurring_active_days.
 #}
+{#- Migration guard (0.21.1; remove in the next release). -#}
+{%- if var('rollups', none) -%}
+    {{ exceptions.raise_compiler_error("po_core: custom rollups (var `rollups`) were removed in 0.21.1: no client used them. Delete the setting. For a giving-based segment rule, use a standard column (gift_count_12m, net_giving_12m, largest_gift_lifetime, ...); if you need one that doesn't exist, ask for it to be added to the engine.") }}
+{%- endif -%}
 {%- set lookback_months = var("snapshot_lookback_months") | int -%}
 {%- set recurring_active_days = var("recurring_active_days") | int -%}
-{%- set rollups = pocore_client_config__rollups() -%}
-{#- the client's gifts model, referenced outside any condition so dbt always records the dependency -#}
-{%- set client_gifts_model = pocore_client_config__input_model('gifts') -%}
 {%- set bands = pocore_engine_config__bands() -%}
 {#- The month spine runs from the first month in the lookback up to (not including) the month after as_of. -#}
 {%- set first_month_sql = dbt.dateadd(
@@ -71,7 +71,7 @@ with
     ),
 
     -- Step 2: every person at every snapshot date on or after the day their record was created.
-    -- (Named donor_dates for pocore_sql__rollup; it includes prospects.)
+    -- (Named donor_dates, though it includes prospects.)
     donor_dates as (
 
         select pocore_entity__person.person_id, snapshot_dates.snapshot_date
@@ -81,39 +81,12 @@ with
 
     ),
 
-    -- KPI-eligible gifts (refunds included: amounts are net of them), with the engine's
-    -- definitions, plus one true/false column per custom rollup's `where` (rollup_match_<n>,
-    -- numbered by the rollup's position in the list, so pocore_sql__rollup can find it).
-    {#- a rollup's `where` can name the client's own gift columns: joined from their gifts model, only when
-        some rollup has a `where` (pocore_client_config__client_columns) -#}
-    {%- set rollup_wheres = rollups | selectattr('where') | list %}
-    {%- set client_gift_columns = pocore_client_config__client_columns('gifts', adapter.get_columns_in_relation(ref('pocore_event__gift')) | map(attribute='name') | list if execute else []) if rollup_wheres else [] %}
-    {%- if client_gift_columns %}
-    client_gifts as (
-        select
-            cast(gift_id as {{ dbt.type_string() }}) as gift_id
-            {%- for c in client_gift_columns %},
-            {{ c }}
-            {%- endfor %}
-        from {{ client_gifts_model }}
-    ),
-    {%- endif %}
-
+    -- KPI-eligible gifts (refunds included: amounts are net of them), with the engine's definitions.
     gifts as (
 
-        select
-            pocore_event__gift.*
-            {%- for c in client_gift_columns %},
-            client_gifts.{{ c }}
-            {%- endfor %}
-            {%- for r in rollups %}{% if r.where %},
-            ({{ r.where }}) as rollup_match_{{ loop.index }}
-            {%- endif %}{% endfor %}
+        select *
         from pocore_event__gift
-        {%- if client_gift_columns %}
-        left join client_gifts on client_gifts.gift_id = pocore_event__gift.gift_id
-        {%- endif %}
-        where pocore_event__gift.is_kpi_eligible
+        where is_kpi_eligible
 
     ),
 
@@ -235,12 +208,6 @@ with
                     then 1
                 end
             ) as gift_count_prior_year
-
-            {#- Custom rollups (var `rollups`): one column each, SQL from macro pocore_sql__rollup.
-                (A Jinja comment, not SQL `--`: the comma below would otherwise land inside it.) #}
-            {%- for r in rollups %},
-            {{ pocore_sql__rollup(r, "gifts.rollup_match_" ~ loop.index) }} as {{ r.name }}
-            {%- endfor %}
 
         from donor_dates
         left join
@@ -376,8 +343,6 @@ select
         then 'deep_lapsed'
         else 'prospect'
     end as lifecycle_stage
-    {#- Custom rollups (var `rollups`, macro pocore_client_config__rollups). #}
-    {%- for r in rollups %}, flagged.{{ r.name }} {%- endfor %}
 
 from flagged
 inner join pocore_entity__person on pocore_entity__person.person_id = flagged.person_id

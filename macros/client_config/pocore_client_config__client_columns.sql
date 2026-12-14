@@ -1,7 +1,7 @@
 {#
   The client's own columns (step 4 / 1c of DESIGN_foundation_semantic.md): every column of their people or gifts
   model that isn't a contract column. Nothing to configure: a client adds a column in their conform SQL and segment
-  rules (people), custom rollups' `where` (gifts) and the report's dimensions can name it. The engine copies these
+  rules and the report's dimensions can name it (people). The engine copies these
   columns, unchanged, onto pocore__person (people) and pocore__gift (gifts), and nowhere else. MetricFlow sees one
   only when the client adds a `dimension:` line for it in their foundation__person.yml / foundation__gift.yml.
 

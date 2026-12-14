@@ -165,9 +165,6 @@ vars:
   po_core:
     people_model: conform_people
     gifts_model: conform_gifts
-    rollups:                                 # optional: extra person columns from gifts
-      - {source: gift, agg: count, label: 100_plus, where: "amount >= 100", window: lifetime}
-      # -> rollup_gift_count_100_plus_lifetime, usable in segment rules
 ```
 
 Then `dbt deps` and `dbt build` (dbt v2, Fusion). That builds the engine's tables. For your foundation, MetricFlow

@@ -27,7 +27,7 @@
   value the column holds (a lifecycle stage id; a band's label) and the SQL rule that selects it; empty for a
   plain column.
   section: who (who they are), giving (their giving), reach (how you reach them). Default: giving for
-  month-end and rollup columns, who for everything else.
+  month-end columns, who for everything else.
   At most 8 dimensions. Keep each to 8 values or fewer (a warn test counts them): every dimension
   multiplies the cube, and a cube close to one row per person is a list of individuals.
 #}
