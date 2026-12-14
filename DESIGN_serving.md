@@ -1,6 +1,6 @@
 # Serving through MetricFlow and Python (design note, 2026-12-14)
 
-Status: **proposed.** Nothing here is built. It follows a spike that reproduced the engine's test-planning
+Status: **direction agreed 2026-12-14** (decisions below); serving code not built yet. It follows a spike that reproduced the engine's test-planning
 numbers from MetricFlow queries plus plain Python (below).
 
 ## The separation
@@ -50,33 +50,34 @@ filtered metric on it), `pocore__date`, `pocore__spend`, `pocore__person__acquis
 the cohort person tables (`pocore__person__donor_age`, `pocore__person__sustainer_month`),
 `pocore__person__experiment`.
 
-## Open decisions
+## Decided (2026-12-14)
 
-1. **How segments are written.** Today: a SQL rule in `vars` (sees every column). Through MetricFlow: a `where`
-   in a saved query (sees only declared dimensions, clunkier syntax:
-   `{{ Dimension('person_month__lifecycle_stage') }} = 'lapsed'`). The spike couldn't express `cust_lapsed_100_v1`
-   because `net_giving_lifetime` isn't a dimension.
-2. **Rosters and segment history** (`pocore__person__segment`, `pocore__person__segment__term`,
-   `pocore__person__segment__month_end`): row-level lists for CRM exports and "who entered or left". Keep as small
-   dbt models, replace with plain SQL on `foundation__person__month_end`, or drop if unused.
-3. **Same season last year** counts back from the data-through date, not the latest month-end (data through
-   13 December centres it on December last year while the latest month-end is November). Decide which is right
-   before porting.
-4. **Revenue measure:** its variance needs a sum-of-squares metric on `person_month_end`. "What one extra donor
-   is worth" needs revenue split by whether they gave (a `gave_<N>d` group-by). Both look possible; neither tested.
+1. **Segments are MetricFlow filters**: each one a saved query with a `where`, in the client's semantic YAML
+   (standard segments in the reference, custom ones as client additions). The month-end history columns are
+   declared as dimensions so filters can use them (`net_giving_lifetime` etc.).
+2. **Rosters and segment history are dropped as tables**: a roster is an `mf query` grouped by person at the latest
+   month-end, exported as CSV for the CRM; who entered or left is worked out in Python when asked.
+   (`pocore__person__segment`, `__term` and `__segment__month_end` go when the report no longer needs them.)
+3. **Same season last year counts back from the latest finished month-end**, like every other baseline (a change
+   from today's engine, which uses the data-through date).
+
+## Still open
+
+4. **Revenue measure:** its variance comes from a sum-of-squares metric (`snapshot_revenue_squared_<N>d`). The engine
+   uses each month's sample variance (divides by n - 1); Python can do the same from the sums. "What one extra donor
+   is worth" is revenue grouped by `gave_<N>d`.
 5. **How Python calls MetricFlow.** pocore-insights' `semantic.py` imports dbt and MetricFlow internals, which
    any upgrade can break. Options: the documented command line (`mf query --saved-query ... --csv`, used in the
    spike) or MetricFlow's Python API (faster, not a stable public interface). Command line first.
-6. **Segment columns** (branch `segment-columns`): the client SQL model and its YAML still fit (a MetricFlow
-   dimension source). The engine join only matters if segments stay SQL rules. Hold the branch until 1 is decided.
-7. **Where segment definitions live** if they become saved queries: the client's semantic YAML (standard segments
-   in the reference, custom ones as client additions).
+6. **Segment columns** (branch `segment-columns`): the client SQL model and its YAML still fit, as a MetricFlow
+   dimension source for segment filters. The engine join isn't needed under decision 1: rework the branch to ship
+   only the example model and YAML.
 
 ## Order of work
 
-1. Decide 1, 2 and 3 (they shape everything else).
+1. ~~Decide 1, 2 and 3.~~ Done.
 2. Add the dimensions and metrics serving needs to the reference YAML (month-end history columns as dimensions,
-   sum of squares), additive.
+   started-monthly and sum-of-squares metrics), additive. In progress on this branch.
 3. Build the serving code in pocore-insights: one module per report area, each = saved queries + Python, each
    checked against today's engine tables on DuckDB and demo-client dev (as in the spike).
 4. Switch the report to it; then remove the engine tables it replaces (a breaking release, with the usual

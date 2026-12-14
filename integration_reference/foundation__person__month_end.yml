@@ -47,6 +47,65 @@ models:
         dimension: {type: categorical}
       - name: lifetime_giving_band
         dimension: {type: categorical}
+      - name: gave_prior_year_not_ytd
+        description: "Gave last calendar year but not yet this year, as of the month-end."
+        dimension: {type: categorical}
+      - name: first_gift_date
+        description: "Date of the first gift, if made by the month-end."
+        granularity: day
+        dimension: {type: time}
+      - name: first_gift_amount
+        description: "Amount of the first gift, if made by the month-end."
+        dimension: {type: categorical}
+      - name: last_gift_date
+        description: "Date of the latest gift on or before the month-end."
+        granularity: day
+        dimension: {type: time}
+      - name: last_gift_year
+        description: "Calendar year of the latest gift on or before the month-end."
+        dimension: {type: categorical}
+      - name: days_since_first_gift
+        description: "Days from the first gift to the month-end."
+        dimension: {type: categorical}
+      - name: days_since_last_gift
+        description: "Days from the latest gift to the month-end."
+        dimension: {type: categorical}
+      - name: days_since_last_recurring
+        description: "Days from the latest recurring payment to the month-end."
+        dimension: {type: categorical}
+      - name: days_since_reactivation
+        description: "Days from the latest reactivation gift to the month-end."
+        dimension: {type: categorical}
+      - name: reactivations_lifetime
+        description: "Times the person came back after a year or more without giving, up to the month-end."
+        dimension: {type: categorical}
+      - name: gift_count_12m
+        description: "Gifts in the 12 months up to the month-end."
+        dimension: {type: categorical}
+      - name: net_giving_12m
+        description: "Net giving in the 12 months up to the month-end (refunds subtracted)."
+        dimension: {type: categorical}
+      - name: gift_count_lifetime
+        description: "Gifts up to the month-end."
+        dimension: {type: categorical}
+      - name: net_giving_lifetime
+        description: "Net giving up to the month-end (refunds subtracted)."
+        dimension: {type: categorical}
+      - name: net_giving_ytd
+        description: "Net giving in the calendar year up to the month-end."
+        dimension: {type: categorical}
+      - name: net_giving_prior_year
+        description: "Net giving in the previous calendar year."
+        dimension: {type: categorical}
+      - name: largest_gift_lifetime
+        description: "Largest gift up to the month-end."
+        dimension: {type: categorical}
+      - name: largest_gift_12m
+        description: "Largest gift in the 12 months up to the month-end."
+        dimension: {type: categorical}
+      - name: last_gift_amount
+        description: "Amount of the latest gift on or before the month-end."
+        dimension: {type: categorical}
       - name: is_complete_30d
         dimension: {type: categorical}
       - name: is_complete_90d
@@ -194,5 +253,61 @@ models:
         type: simple
         agg: sum
         expr: "retained_365d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_started_monthly_30d
+        label: Started monthly within 30 days
+        description: "People who signed up to a new monthly plan in the 30 days after the month-end. Filter is_complete_30d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "started_monthly_30d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_started_monthly_90d
+        label: Started monthly within 90 days
+        description: "People who signed up to a new monthly plan in the 90 days after the month-end. Filter is_complete_90d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "started_monthly_90d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_started_monthly_180d
+        label: Started monthly within 180 days
+        description: "People who signed up to a new monthly plan in the 180 days after the month-end. Filter is_complete_180d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "started_monthly_180d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_started_monthly_365d
+        label: Started monthly within 365 days
+        description: "People who signed up to a new monthly plan in the 365 days after the month-end. Filter is_complete_365d = true for final numbers."
+        type: simple
+        agg: sum
+        expr: "started_monthly_365d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_squared_30d
+        label: Sum of squared revenue within 30 days (capped)
+        description: "Each person's capped revenue in the 30 days after the month-end, squared, summed. With snapshot_people and snapshot_revenue_30d it gives the spread (variance) a test size needs."
+        type: simple
+        agg: sum
+        expr: "revenue_30d * revenue_30d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_squared_90d
+        label: Sum of squared revenue within 90 days (capped)
+        description: "Each person's capped revenue in the 90 days after the month-end, squared, summed. With snapshot_people and snapshot_revenue_90d it gives the spread (variance) a test size needs."
+        type: simple
+        agg: sum
+        expr: "revenue_90d * revenue_90d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_squared_180d
+        label: Sum of squared revenue within 180 days (capped)
+        description: "Each person's capped revenue in the 180 days after the month-end, squared, summed. With snapshot_people and snapshot_revenue_180d it gives the spread (variance) a test size needs."
+        type: simple
+        agg: sum
+        expr: "revenue_180d * revenue_180d"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_revenue_squared_365d
+        label: Sum of squared revenue within 365 days (capped)
+        description: "Each person's capped revenue in the 365 days after the month-end, squared, summed. With snapshot_people and snapshot_revenue_365d it gives the spread (variance) a test size needs."
+        type: simple
+        agg: sum
+        expr: "revenue_365d * revenue_365d"
         non_additive_dimension: {name: month_end_date, window_agg: max}
 

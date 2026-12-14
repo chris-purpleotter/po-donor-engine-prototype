@@ -19,6 +19,11 @@ Less engine code. No table changes except the removed `rollup_*` columns.
   `pocore_finished` like the other pocore__* tables.
 - `pocore__segment`'s SQL is in the model itself (macros `pocore_sql__segment_summary` and
   `pocore_sql__primary_choices` removed).
+- Reference semantic YAML (`integration_reference/foundation__person__month_end.yml`), additive: 19 more
+  person-month dimensions (gift counts, giving totals, largest/last gift, days since, first/last gift dates) and
+  metrics `snapshot_started_monthly_{30,90,180,365}d` and `snapshot_revenue_squared_{30,90,180,365}d`. These let
+  test-planning numbers be worked out from MetricFlow queries (DESIGN_serving.md). Clients who copied the file can
+  copy it again; nothing existing changed.
 
 ## 0.21.0
 
