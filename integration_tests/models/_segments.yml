@@ -1,15 +1,21 @@
 version: 2
 
 # This test client's own segments for the report, as a client adds them: each points at its column in
-# client_segments.sql (the same segments as module__segment.segments in dbt_project.yml, so the report's planning
-# numbers can be checked against the engine's pocore__segment).
+# client_segments.sql. Hand-worked checks: tests/assert_segment_membership_2026_09_30.sql and
+# assert_segment_baselines.sql; pocore-insights checks its planning numbers on this project.
 
 saved_queries:
 
   - name: segment_cust_lapsed_100_v1
     label: "Lapsed, $100+ lifetime"
     config:
-      meta: {primary_kpi: gave, primary_window_days: 180}
+      meta:
+        primary_kpi: gave
+        primary_window_days: 180
+        # the same people as report checkboxes ("Start from"); pocore-insights checks it
+        boxes:
+          lifecycle_stage: [lapsed]
+          lifetime_giving_band: ["$100 - $249", "$250 - $999", "$1,000+"]
     query_params:
       metrics: [snapshot_people]
       group_by:

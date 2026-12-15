@@ -14,8 +14,8 @@
   Finished numbers only (null until is_finished):
     test_rate, control_rate         share of each side whose outcome is 1 (pocore__person__experiment)
     rate_difference                        test_rate - control_rate
-    difference_low, difference_high        rate_difference -/+ z * se, where z is the segment module's
-                                           z for alpha (two-sided) and se the two-proportion standard error
+    difference_low, difference_high        rate_difference -/+ z * se, where z is the z for
+                                           module__experiment.alpha (two-sided) and se the two-proportion standard error
                                            with the two sides pooled: sqrt(p (1 - p) (1/n_test + 1/n_control)),
                                            p = both sides' outcomes / both sides' people
     result                                 'lift' (difference_low > 0), 'drop' (difference_high < 0),
@@ -36,13 +36,12 @@
   checks that the two sides were alike before the test.
 
   Input: pocore__person__experiment (one row per test x person). Settings: module__experiment.tests
-  (via pocore_client_config__experiment_tests), module__experiment.split_tolerance, and the segment
-  module's alpha.
+  (via pocore_client_config__experiment_tests), module__experiment.split_tolerance and module__experiment.alpha.
 #}
 
 {%- set tests = pocore_client_config__experiment_tests() -%}
 {%- set settings = pocore_client_config__module('experiment') -%}
-{%- set alpha = pocore_client_config__module('segment').alpha | float -%}
+{%- set alpha = pocore_client_config__module('experiment').alpha | float -%}
 {%- set z = pocore_helpers__z(1 - alpha / 2) -%}
 {%- set float = dbt.type_float() -%}
 {%- set as_of = pocore_client_config__as_of_date() -%}

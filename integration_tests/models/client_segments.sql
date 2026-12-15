@@ -3,7 +3,7 @@
   client_segments: this test client's own segments as columns, one row per person x month-end, the way a client
   adds theirs (po_core's standard ones are in standard_segments). Each segment = is_segment_population and its rule,
   using facts as of the month-end only (never gave_90d, revenue_90d ...: those happen after the month-end).
-  The same segments as module__segment.segments in dbt_project.yml, so the two can be checked against each other.
+  Hand-worked in tests/assert_segment_membership_2026_09_30.sql.
 #}
 
 with

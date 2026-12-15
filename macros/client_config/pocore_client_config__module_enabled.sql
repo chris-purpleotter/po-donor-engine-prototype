@@ -3,7 +3,7 @@
     {{ config(enabled=pocore_client_config__module_enabled('insights')) }}
   Client switch (their dbt_project.yml), keeping the rest of the module's settings in place:
     vars: {po_core: {module__insights: {enabled: false}}}
-  Optional modules (insights, experiment) default to on. segment and cohort have no switch (always built).
+  Optional modules (insights, experiment) default to on. cohort has no switch (always built).
 
   Rule for engine authors: nothing outside a module may ref() a model inside it, or dbt
   fails at parse time when the module is off.

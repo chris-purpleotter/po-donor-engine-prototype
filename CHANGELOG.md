@@ -52,6 +52,27 @@ Less engine code. No table changes except the removed `rollup_*` columns.
   started before the first month-end the engine looks at: how long is a minimum). Count who entered a stage with
   `months_since_stage_entered = 0`. Reference YAML gains the four as person-month dimensions; clients who copied
   `foundation__person__month_end.yml` copy it again.
+- **Breaking: the segment module retired** (DESIGN_serving.md, "Done"). Segments are columns in your project and test
+  planning is worked out by pocore-insights from them, so the engine no longer builds `pocore__segment`,
+  `pocore__segment__test_option`, `pocore__person__segment`, `pocore__person__segment__month_end`,
+  `pocore__person__segment__term`, `pocore_segment__baselines__month` or `pocore_segment__power` (drop them from your
+  warehouse), and the reference no longer has `foundation__segment`, `foundation__segment__test_option` or
+  `foundation__person__segment__month_end` (delete your copies). To move:
+  1. Copy `standard_segments.sql` / `.yml` and `_foundation__segments.yml` from `integration_reference/`.
+  2. Each custom segment becomes an `is_cust_<name>_v1` column in your `client_segments` model (SPEC §6.7; the test
+     project's `client_segments.sql` shows how) and a `segment_cust_<name>_v1` saved query with `config.meta`
+     `primary_kpi`, `primary_window_days` and, if it had them, `boxes`.
+  3. Delete `module__segment` from `dbt_project.yml` (the build stops while it's there, saying all of this). Its
+     settings moved: `alpha` to `module__experiment`; `power`, `baseline_recent_anchors`,
+     `baseline_instability_threshold`, `max_plausible_relative_lift` to `module__insights`; the first number of
+     `baseline_lookback_months` to `module__insights.baseline_typical_months`; `summary_holdout_pct` and
+     `summary_default_window_days` are `module__insights.holdout_pct` and `window_days`; `holdout_grid` and
+     `tenure_bands_months` are gone.
+  - `pocore_report__settings` no longer returns `segment_boxes`, and its settings gain the planning settings.
+  - `pocore_admin__health` loses the `empty_segments` row (pocore-insights warns instead).
+  - `foundation__experiment.segment_id` is a plain dimension (there's no segment entity any more).
+  - The analyses `pocore_segment_explorer` and `pocore_segment_at_a_time` are gone.
+  - Needs pocore-insights from branch `retire-segment-module` (it reads the new settings and the boxes from meta).
 
 ## 0.21.0
 

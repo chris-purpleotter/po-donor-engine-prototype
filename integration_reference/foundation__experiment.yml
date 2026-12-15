@@ -21,9 +21,9 @@ models:
         dimension:
           type: categorical
       - name: segment_id
-        entity:
-          type: foreign
-          name: segment
+        description: "The segment the test list was drawn from (module__experiment.tests segment_id): a label, matching a segment_<id> saved query."
+        dimension:
+          type: categorical
       - name: experiment_label
         dimension:
           type: categorical

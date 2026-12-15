@@ -1,5 +1,0 @@
-{{ config(materialized='view') }}
--- Your foundation: po_core's pocore__segment__test_option, unchanged. Copied from po_core's integration_reference/.
--- Change config (materialization, schema, tags) if you like; never the SQL: the YAML beside it describes the
--- engine's table, and the report checks that this is still a plain select *.
-select * from {{ ref('pocore__segment__test_option') }}

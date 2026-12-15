@@ -4,8 +4,11 @@ version: 2
 # column (standard_segments.sql; yours in your own model): the `where` just points at it. config.meta says what a
 # test on it would aim to move:
 # primary_kpi (gave, retained, started_monthly or revenue_per_donor; default gave) within primary_window_days
-# (30, 90, 180 or 365; retained has no 30). The report's Test planning tab works out each segment's size, usual
-# rate and test size from these (pocore-insights planning.py). Run one to see the segment's size each month-end:
+# (30, 90, 180 or 365; retained has no 30; default module__insights.window_days), and optionally boxes: the report
+# checkboxes that make up the segment exactly ({dimension: [values]}; lifecycle_stage by stage id, a band column by
+# its band labels), for "Start from". pocore-insights stops if the boxes don't select the same people as the column.
+# The report's Test planning tab works out each segment's size, usual rate and test size from these
+# (pocore-insights planning.py). Run one to see the segment's size each month-end:
 #     mf query --saved-query segment_std_lapsed_v1
 # These are the standard segments: copy this file whole. Add your own in your own YAML, named segment_cust_<name>_v1.
 
@@ -14,7 +17,7 @@ saved_queries:
   - name: segment_std_prospect_v1
     label: "Prospects (no gifts yet)"
     config:
-      meta: {primary_kpi: gave, primary_window_days: 365}
+      meta: {primary_kpi: gave, primary_window_days: 365, boxes: {lifecycle_stage: [prospect]}}
     query_params:
       metrics: [snapshot_people]
       group_by:
@@ -25,7 +28,7 @@ saved_queries:
   - name: segment_std_new_v1
     label: "New donors (first gift < 90 days)"
     config:
-      meta: {primary_kpi: gave, primary_window_days: 90}
+      meta: {primary_kpi: gave, primary_window_days: 90, boxes: {lifecycle_stage: [new]}}
     query_params:
       metrics: [snapshot_people]
       group_by:
@@ -36,7 +39,7 @@ saved_queries:
   - name: segment_std_active_v1
     label: "Active donors (gave in last 12 months)"
     config:
-      meta: {primary_kpi: gave, primary_window_days: 365}
+      meta: {primary_kpi: gave, primary_window_days: 365, boxes: {lifecycle_stage: [active]}}
     query_params:
       metrics: [snapshot_people]
       group_by:
@@ -47,7 +50,7 @@ saved_queries:
   - name: segment_std_lapsed_v1
     label: "Lapsed donors (13-24 months)"
     config:
-      meta: {primary_kpi: gave, primary_window_days: 180}
+      meta: {primary_kpi: gave, primary_window_days: 180, boxes: {lifecycle_stage: [lapsed]}}
     query_params:
       metrics: [snapshot_people]
       group_by:
@@ -58,7 +61,7 @@ saved_queries:
   - name: segment_std_deep_lapsed_v1
     label: "Deep lapsed donors (24+ months)"
     config:
-      meta: {primary_kpi: gave, primary_window_days: 365}
+      meta: {primary_kpi: gave, primary_window_days: 365, boxes: {lifecycle_stage: [deep_lapsed]}}
     query_params:
       metrics: [snapshot_people]
       group_by:
@@ -69,7 +72,7 @@ saved_queries:
   - name: segment_std_sustainer_v1
     label: "Sustainers (active monthly donors)"
     config:
-      meta: {primary_kpi: retained, primary_window_days: 365}
+      meta: {primary_kpi: retained, primary_window_days: 365, boxes: {lifecycle_stage: [sustainer]}}
     query_params:
       metrics: [snapshot_people]
       group_by:

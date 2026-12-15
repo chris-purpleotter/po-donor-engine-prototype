@@ -8,7 +8,6 @@
 --   @ 2026-03-31, 180d: ends 09-27, looks at [08-13, 09-27] -> 09-01         -> 1
 --   @ 2026-05-31, 180d: ends 11-27, looks at [10-13, 11-27] -> none          -> 0 (window not complete)
 -- D01 @ 2024-09-30: one-time gift only -> never retained.
--- Also: every summary row uses 'retained' for sustainers and 'gave' for everyone else.
 
 with expected as (
     select 'D05' as person_id, cast('2026-03-31' as date) as anchor_date, 0 as retained_90d, 1 as retained_180d union all
@@ -26,14 +25,6 @@ wrong_outcomes as (
     where a.person_id is null
        or a.retained_90d  != e.retained_90d
        or a.retained_180d != e.retained_180d
-),
-
-wrong_summary_kpi as (
-    select segment_id as person_id, primary_kpi as detail
-    from {{ ref('pocore__segment') }}
-    where (segment_id = 'std_sustainer_v1') != (primary_kpi = 'retained')
 )
 
 select * from wrong_outcomes
-union all
-select * from wrong_summary_kpi

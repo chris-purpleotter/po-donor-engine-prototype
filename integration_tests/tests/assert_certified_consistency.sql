@@ -1,7 +1,6 @@
 -- Foundation tables agree with each other and with the input (DESIGN §6.2). Zero rows = pass.
 --   1. pocore__gift ties exactly to the gifts input up to as_of (data through: every gift once)
---   2. pocore__segment people_in_segment = membership rows at the latest month-end
---   3. capped revenue is never above uncapped revenue on the month-end table
+--   2. capped revenue is never above uncapped revenue on the month-end table
 -- Totals the report shows are checked through the saved queries (scripts/check_saved_queries.py).
 
 with gift_check as (
@@ -12,18 +11,6 @@ with gift_check as (
     where foundation_gifts.n != input_gifts.n or abs(foundation_gifts.amt - input_gifts.amt) > 0.001
 ),
 
-segment_check as (
-    select pocore__segment.segment_id
-    from {{ ref('pocore__segment') }} as pocore__segment
-    left join (
-        select segment_id, count(*) as n
-        from {{ ref('pocore__person__segment__month_end') }}
-        where month_end_date = (select max(month_end_date) from {{ ref('pocore__person__segment__month_end') }})
-        group by segment_id
-    ) as members_now on members_now.segment_id = pocore__segment.segment_id
-    where coalesce(members_now.n, 0) != pocore__segment.people_in_segment
-),
-
 cap_check as (
     select person_id
     from {{ ref('pocore__person__month_end') }}
@@ -32,5 +19,4 @@ cap_check as (
 )
 
 select 'foundation gift vs input' as check_name, cast(null as {{ dbt.type_string() }}) as detail from gift_check
-union all select 'segment size vs membership', segment_id from segment_check
 union all select 'uncapped < capped revenue', cast(person_id as {{ dbt.type_string() }}) from cap_check

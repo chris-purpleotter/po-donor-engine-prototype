@@ -1,4 +1,5 @@
--- Hand-calculated baselines at anchor 2025-09-30 (as_of = 2026-09-30). Zero rows = pass.
+-- Hand-calculated baselines at month-end 2025-09-30 (as_of = 2026-09-30), from the segment columns and the
+-- month-end outcomes: what pocore-insights pools into each segment's usual rate. Zero rows = pass.
 --
 -- Stages at 2025-09-30: D01 active (294d), D03 lapsed (477d), D06 active (268d),
 -- D10 active (121d; capital gift later is excluded), D04 new, D05 prospect;
@@ -11,19 +12,40 @@
 --   D06 (n=3). None gives an eligible gift in the next 365 days -> rate 0.0.
 
 with expected as (
-    select 'std_lapsed_v1' as segment_id, 'gave' as kpi_id, 180 as outcome_window_days, 1 as n, 1.0 as value, true as is_window_complete union all
-    select 'std_active_v1',               'gave', 365, 3, 0.0, true union all
-    select 'cust_givers_web_v1',          'gave', 365, 3, 0.0, true
+    select 'std_lapsed_v1' as segment_id, 180 as outcome_window_days, 1 as n, 1.0 as value, 1 as is_window_complete union all
+    select 'std_active_v1',               365, 3, 0.0, 1 union all
+    select 'cust_givers_web_v1',          365, 3, 0.0, 1
+),
+
+month_ends as (select * from {{ ref('foundation__person__month_end') }}),
+
+members as (
+    select 'std_lapsed_v1' as segment_id, person_id, month_end_date from {{ ref('standard_segments') }} where is_std_lapsed_v1
+    union all
+    select 'std_active_v1', person_id, month_end_date from {{ ref('standard_segments') }} where is_std_active_v1
+    union all
+    select 'cust_givers_web_v1', person_id, month_end_date from {{ ref('client_segments') }} where is_cust_givers_web_v1
+),
+
+actual as (
+    select
+        members.segment_id,
+        count(*)                                                                                  as n,
+        avg(case when members.segment_id = 'std_lapsed_v1' then month_ends.gave_180d else month_ends.gave_365d end) as value,
+        min(case when (case when members.segment_id = 'std_lapsed_v1' then month_ends.is_complete_180d
+                            else month_ends.is_complete_365d end) then 1 else 0 end)             as is_window_complete
+    from members
+    inner join month_ends
+        on  month_ends.person_id      = members.person_id
+        and month_ends.month_end_date = members.month_end_date
+    where members.month_end_date = cast('2025-09-30' as date)
+    group by members.segment_id
 )
 
-select e.*, a.n as actual_n, a.value as actual_value, a.is_window_complete as actual_complete
-from expected as e
-left join {{ ref('pocore_segment__baselines__month') }} as a
-    on  a.segment_id      = e.segment_id
-    and a.kpi_id          = e.kpi_id
-    and a.outcome_window_days     = e.outcome_window_days
-    and a.anchor_date     = cast('2025-09-30' as date)
-where a.segment_id is null
-   or a.n != e.n
-   or abs(a.value - e.value) > 0.0001
-   or a.is_window_complete != e.is_window_complete
+select expected.*, actual.n as actual_n, actual.value as actual_value, actual.is_window_complete as actual_complete
+from expected
+left join actual on actual.segment_id = expected.segment_id
+where actual.segment_id is null
+   or actual.n != expected.n
+   or abs(actual.value - expected.value) > 0.0001
+   or actual.is_window_complete != expected.is_window_complete

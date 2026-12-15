@@ -57,7 +57,7 @@ the cohort person tables (`pocore__person__donor_age`, `pocore__person__sustaine
    declared as dimensions so filters can use them (`net_giving_lifetime` etc.).
 2. **Rosters and segment history are dropped as tables**: a roster is an `mf query` grouped by person at the latest
    month-end, exported as CSV for the CRM; who entered or left is worked out in Python when asked.
-   (`pocore__person__segment`, `__term` and `__segment__month_end` go when the report no longer needs them.)
+   Who entered or left a lifecycle stage: the stage tenure columns on the month-end table.
 3. **Same season last year counts back from the latest finished month-end**, like every other baseline (a change
    from today's engine, which uses the data-through date).
 
@@ -69,9 +69,31 @@ the cohort person tables (`pocore__person__donor_age`, `pocore__person__sustaine
 5. **How Python calls MetricFlow.** pocore-insights' `semantic.py` imports dbt and MetricFlow internals, which
    any upgrade can break. Options: the documented command line (`mf query --saved-query ... --csv`, used in the
    spike) or MetricFlow's Python API (faster, not a stable public interface). Command line first.
-6. **Segment columns** (branch `segment-columns`): the client SQL model and its YAML still fit, as a MetricFlow
-   dimension source for segment filters. The engine join isn't needed under decision 1: rework the branch to ship
-   only the example model and YAML.
+6. ~~Segment columns~~ Done differently (branch `segments-as-columns`): segments are true / false columns in
+   `standard_segments` / `client_segments` (SPEC §6.7), and the `segment_<id>` saved queries point at them. The
+   `segment-columns` branch (an engine input) is superseded: delete it.
+
+## Done (branch `retire-segment-module`)
+
+The engine's segment module is gone: its 7 models, the segment config and the "Start from" boxes macro, the
+`pocore_segment_boxes_match` test, the health check's empty-segment row, the two segment analyses and 4 reference
+files. Where each piece went:
+
+| was | now |
+|---|---|
+| `module__segment.segments` | `client_segments` columns + `segment_cust_*` saved queries |
+| `boxes` | the saved query's `config.meta.boxes`; pocore-insights checks they select the segment's people |
+| `alpha` | `module__experiment.alpha` |
+| `power`, `baseline_recent_anchors`, `baseline_instability_threshold`, `max_plausible_relative_lift` | `module__insights` |
+| `baseline_lookback_months` | `module__insights.baseline_typical_months` (planning used only the first number) |
+| `summary_holdout_pct`, `summary_default_window_days` | `module__insights.holdout_pct`, `window_days` (same defaults) |
+| `holdout_grid`, `tenure_bands_months` | gone (no grid of test options; stage tenure replaces terms for lifecycle segments) |
+| health "segments that select nobody" | pocore-insights warns at build; its `segment_planning` table shows 0 |
+| `pocore__segment` for BI tools | `pocore-insights tables` writes `segment_planning` |
+| hand-worked segment tests | `assert_segment_membership_2026_09_30`, `assert_segment_baselines`, `assert_certified_tables` on the columns; planning maths checked in pocore-insights |
+
+Lost, on purpose: tenure for arbitrary (non-lifecycle) segments, the grid of holdout options per segment, and the
+`pocore_segment_at_a_time` example (each person counted once over a range of month-ends).
 
 ## Order of work
 

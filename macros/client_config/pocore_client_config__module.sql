@@ -4,28 +4,20 @@
 
       vars:
         po_core:
-          module__segment:
-            segments: [...]
+          module__cohort:
+            survival_months: [2, 6, 12, 24]
           module__insights:
             enabled: false            # insights and experiment only: switch off without deleting the block
             client_name: "Acme"
 
-  insights and experiment have `enabled` (default true). segment and cohort have no switch: their tables are
-  always built (cohort's tables are built even with no monthly donors). A setting a module doesn't
-  have (a typo, or `enabled` on cohort) stops the build and lists the real ones.
+  insights and experiment have `enabled` (default true). cohort has no switch: its tables are always built
+  (even with no monthly donors). A setting a module doesn't have (a typo, or `enabled` on cohort) stops the
+  build and lists the real ones.
 
-      pocore_client_config__module('segment').segments      -> the client's segments, or []
+  Segments are not engine settings (the segment module retired): each is a true / false column in the client's
+  project (standard_segments, client_segments) with a saved query named segment_<id> (SPEC §6.7).
 
   The DEFAULTS below are the only place each module's defaults live:
-    segment     segments [] custom segments, one rule each (see pocore_client_config__all_segments);
-              test planning (pocore_segment__power): alpha 0.05 (two-sided), power 0.8,
-              holdout_grid [10, 15, 20, 30], baseline_lookback_months [12, 24],
-              baseline_recent_anchors 3 (normal = last N complete month-ends),
-              baseline_instability_threshold 0.25 (recent vs pooled gap that flags is_unstable),
-              max_plausible_relative_lift 0.5 (is_testable: lift must be <= +50% relative),
-              summary_holdout_pct 15 (must be in holdout_grid), summary_default_window_days 180;
-              tenure_bands_months [1, 2, 3, 4, 6, 12, 24] (how long people had been in a segment:
-              joined that month, 1, 2, 3, 4-5, 6-11 months, 1-2 years, 2+ years before)
     cohort    survival_months [2, 6, 12, 24] ("still giving in month N");
               ltv_horizons_months [12, 24, 60] (cumulative revenue per starter through month N);
               value_horizons_months [3, 6, 12, 24, 36] (first-gift cohorts: the ages, in months
@@ -34,27 +26,21 @@
               client ran: id, label, measure (default gave), window_days (default 90; one of the
               measure's windows), control_pct (the share they meant to hold back), segment_id
               (optional: the segment the test was drawn from)); split_tolerance 0.03 (how far the actual
-              control share may be from control_pct before the result is flagged)
+              control share may be from control_pct before the result is flagged); alpha 0.05 (two-sided:
+              the readout's confidence range, and test planning's significance level)
     insights  enabled; client_name (default: the client's project name); window_days 180
-              (30/90/180/365: the cube's window); holdout_pct 15; min_group_size 5 (smaller
+              (30/90/180/365: the cube's window, and a segment's test window when its saved query names
+              none); holdout_pct 15 (the share held back in test planning); min_group_size 5 (smaller
               segments hidden); dimensions (the "Build a segment" checkboxes: name, label, section; default
-              lifecycle stage, lifetime giving band, first gift band: columns every client has)
+              lifecycle stage, lifetime giving band, first gift band: columns every client has).
+              Test planning (pocore-insights planning.py): power 0.8; baseline_recent_anchors 3 (normal =
+              the last N finished month-ends); baseline_typical_months 12 (typical = the last N finished
+              month-ends); baseline_instability_threshold 0.25 (recent vs typical gap that flags
+              is_unstable); max_plausible_relative_lift 0.5 (is_testable: the detectable lift is at most
+              +50% relative)
 #}
 {% macro pocore_client_config__module(name) %}
     {%- set defaults = {
-        'segment': {
-            'segments': [],
-            'alpha': 0.05,
-            'power': 0.8,
-            'holdout_grid': [10, 15, 20, 30],
-            'baseline_lookback_months': [12, 24],
-            'baseline_recent_anchors': 3,
-            'baseline_instability_threshold': 0.25,
-            'max_plausible_relative_lift': 0.5,
-            'summary_holdout_pct': 15,
-            'summary_default_window_days': 180,
-            'tenure_bands_months': [1, 2, 3, 4, 6, 12, 24],
-        },
         'cohort': {
             'survival_months': [2, 6, 12, 24],
             'ltv_horizons_months': [12, 24, 60],
@@ -64,6 +50,7 @@
             'enabled': true,
             'tests': [],
             'split_tolerance': 0.03,
+            'alpha': 0.05,
         },
         'insights': {
             'enabled': true,
@@ -76,11 +63,16 @@
                 {'name': 'lifetime_giving_band', 'label': 'Lifetime giving'},
                 {'name': 'first_gift_band', 'label': 'First gift'}
             ],
+            'power': 0.8,
+            'baseline_recent_anchors': 3,
+            'baseline_typical_months': 12,
+            'baseline_instability_threshold': 0.25,
+            'max_plausible_relative_lift': 0.5,
         },
     } -%}
-    {#- Migration guard (0.21.0; remove in the next release): groups are segments, all the way down. -#}
-    {%- if var('module__group', none) is not none -%}
-        {{ exceptions.raise_compiler_error("po_core: module__group was renamed module__segment in 0.21.0, and its `groups` list `segments`: rename both in your dbt_project.yml.") }}
+    {#- Migration guard (remove in the release after next): the segment module retired. module__group is its 0.20 name. -#}
+    {%- if var('module__segment', none) is not none or var('module__group', none) is not none or name in ['segment', 'group'] -%}
+        {{ exceptions.raise_compiler_error("po_core: the segment module retired (module__segment / module__group). Each segment is now a true / false column in your project (copy standard_segments.sql / .yml and _foundation__segments.yml from integration_reference/; your own go in client_segments with a segment_cust_<name>_v1 saved query whose config.meta holds primary_kpi, primary_window_days and boxes): see SPEC §6.7 and the CHANGELOG. Its settings moved: alpha -> module__experiment; power, baseline_recent_anchors, baseline_lookback_months (first number -> baseline_typical_months), baseline_instability_threshold, max_plausible_relative_lift -> module__insights; summary_holdout_pct -> module__insights.holdout_pct; summary_default_window_days -> module__insights.window_days; holdout_grid and tenure_bands_months are gone. Delete the module__segment block.") }}
     {%- endif -%}
     {%- if name not in defaults -%}
         {{ exceptions.raise_compiler_error("po_core: no module '" ~ name ~ "'. Modules: " ~ defaults.keys() | join(', ')) }}
@@ -90,10 +82,6 @@
     {%- do settings.update(defaults[name]) -%}
     {%- set client = var('module__' ~ name, {}) or {} -%}
     {%- for key in client -%}
-        {#- Migration guard (0.21.0; remove in the next release). -#}
-        {%- if name == 'segment' and key == 'groups' -%}
-            {{ exceptions.raise_compiler_error("po_core: module__segment.groups was renamed segments in 0.21.0: rename the list.") }}
-        {%- endif -%}
         {%- if key not in defaults[name] -%}
             {{ exceptions.raise_compiler_error("po_core: module__" ~ name ~ " has no setting '" ~ key ~ "'. Settings: " ~ defaults[name].keys() | join(', ')) }}
         {%- endif -%}

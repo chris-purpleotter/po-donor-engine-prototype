@@ -107,9 +107,6 @@ analyst can rerun it, read its SQL (`mf query ... --explain`) or add it up from 
 | `pocore_foundation__person__donor_age` | new donor × age checkpoint (value to date, capped value) |
 | `pocore_foundation__person__lead_age` | lead (signed up before giving) × months since sign-up (converted, observed) |
 | `pocore_foundation__channel__payback` | channel × recruiting year (no rows without cost) |
-| `pocore_foundation__person__group__month_end` | person × group × month-end |
-| `pocore_foundation__group` | group (size, baseline, detectable lift, is testable) |
-| `pocore_foundation__group__test_option` | group × outcome window × holdout % |
 | `pocore_foundation__person__experiment` | person × test (experiment module) |
 | `pocore_foundation__experiment` | test: the readout (experiment module) |
 
@@ -121,8 +118,8 @@ _by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value
 `experiment_results`. Values worked out per group, test or channel (is testable, the readout, the payback month) are
 dimensions of that entity, never metrics: shown or grouped by, not added up.
 
-**Certified** (schema `pocore`): `pocore__person__group` (the roster: who is in each group now, to act on) and
-`pocore__person__group__term` (who joined and left each group when).
+**Segments** are not engine tables (the segment module retired): true / false columns in the client's project
+(`standard_segments`, `client_segments`) and one saved query each, `segment_<id>` (§5a, §6.7).
 
 **Admin** (schema `pocore`): `pocore_admin__reconciliation` (sign-off totals, every gift once) and
 `pocore_admin__health` (§6.4).
@@ -134,32 +131,38 @@ Tests: engine logic is checked by dbt tests on the fixture; the saved queries' r
 `integration_tests/scripts/check_saved_queries.py` against hand-worked values
 (`integration_tests/saved_query_expectations.yml`), run after `dbt build`.
 
-### 3.1 Baselines and power (internal: `pocore_group__baselines__month`, `pocore_group__power` → `pocore_foundation__group`, `pocore_foundation__group__test_option`)
+### 3.1 Test planning (pocore-insights `planning.py`, from the `segment_<id>` saved queries)
 
-**Baselines:** one row per group × breakdown × KPI × window × anchor date: `n` (members on the anchor, always the denominator), `value`, `variance` (`p(1−p)` for rates, sample variance for means), `is_window_complete` (incomplete rows are kept, flagged, never pooled). Rate KPIs also carry `revenue_gap_per_success`: capped window revenue among donors who succeeded minus among those who didn't.
+For each segment, one MetricFlow query of the month-end metrics (people, finished people, successes and revenue in
+the window) by month-end, filtered to the segment's column; the rest is plain Python. A month-end whose window hasn't
+finished is never pooled. Three rates, each pooled over finished month-ends (Σ successes ÷ Σ people):
 
-**Power:** one row per group × breakdown × KPI × window × lookback × holdout %. Three baselines, all pooled over complete anchors (Σ outcomes ÷ Σ n):
-
-| baseline | anchors | use |
+| rate | month-ends | use |
 |---|---|---|
-| `baseline_value` (typical) | last 12 (or 24) | context: the 12-month average |
-| `baseline_recent` | last 3 | context: has something changed lately? |
-| `baseline_same_season` | 11–13 months before `as_of` | **planning**: a test launched now runs through the same season. Year-end giving makes "recent" wrong every autumn. |
+| `rate_typical` | the last `baseline_typical_months` (12) | context: the 12-month average |
+| `rate_recent` | the last `baseline_recent_anchors` (3) | context: has something changed lately? |
+| `rate_same_season` | 11–13 months before the latest month-end | **planning**: a test launched now runs through the same season. Year-end giving makes "recent" wrong every autumn. |
 
-`baseline_planning` = same-season, else recent (`planning_basis` says which). `mde_abs_planning`, `is_testable` and the test options use it. Known limit: after an unusual year (e.g. a surge), last year's season overstates this one. A first version, expected to be tuned with fundraisers.
+The planning rate = same season, else recent (`planning_basis` says which). Known limit: after an unusual year (e.g. a
+surge), last year's season overstates this one. `is_unstable`: recent differs from typical by more than
+`baseline_instability_threshold` (0.25), or the typical month-ends vary more than 2×.
 
-MDE = (z₁₋α/₂ + z_power) · √(variance · (1/n_treatment + 1/n_holdout)). `is_testable` = relative MDE ≤ `max_plausible_relative_lift` (0.5). `readout_date_if_launched_now` = `as_of + outcome_window_days`.
+Detectable lift = (z₁₋α/₂ + z_power) · √(variance · (1/n_test + 1/n_holdout)), with `holdout_pct` of the segment's
+people now held back. `is_testable` = detectable lift ÷ planning rate ≤ `max_plausible_relative_lift` (0.5).
 
-**Headline choices per group:** `primary_window_days` (new 90, lapsed 180, others 365) and `primary_kpi` (`retained` for sustainers, `gave` otherwise); custom groups may set both. **Value** (summary only; observational, rough sizing, not a forecast): `value_per_point` = donors × 1 point × `revenue_gap_recent`, what each +1 point on the KPI is worth; the headline for ranking groups. `value_of_detectable_lift` = the same at the smallest provable lift; a floor for test planning only, because it shrinks as tests get more sensitive (bigger holdouts) and grows only with √n. (Replaced `opportunity_*` in v0.1.1-prototype.)
+**What a test aims to move** (the saved query's `config.meta`): `primary_kpi` (gave, retained, started_monthly or
+revenue_per_donor) within `primary_window_days`. **Value** (observational, rough sizing, not a forecast):
+`value_per_point` = people × 1 point × the revenue gap (revenue among people who succeeded minus among those who
+didn't, recent month-ends): what each +1 point on the measure is worth; the headline for ranking segments.
 
 **Statistical settings are levers, but they get locked.**
 
-| var | default |
+| setting | default |
 |---|---|
-| `alpha` (two-sided) | 0.05 |
-| `power` | 0.8 |
-| `holdout_grid` | [10, 15, 20, 30] |
-| `baseline_lookback_months` | [12, 24] |
+| `module__experiment.alpha` (two-sided; also the readout's confidence range) | 0.05 |
+| `module__insights.power` | 0.8 |
+| `module__insights.holdout_pct` | 15 |
+| `module__insights.baseline_typical_months`, `baseline_recent_anchors` | 12, 3 |
 
 - These are planning settings. The values a client actually tests with are recorded in their `experiments` input before launch (pre-registration, §10).
 - Results always use the pre-registered values. Changing them after seeing data means a new experiment, never a re-read.
@@ -247,69 +250,31 @@ The `pode_ftr__donor_snapshot` column list is the **menu for group rules**. It m
 
 ---
 
-## 5a. Groups
+## 5a. Segments
 
-### Standard vs custom
+A segment is a true / false column at person × month-end, `is_<id>`, and a saved query `segment_<id>` whose `where`
+is that column (how and why: §6.7). The engine builds no segment tables.
 
 | | Defined in | Changed by | Id prefix |
 |---|---|---|---|
-| **Standard** | engine package; identical for every client | engine release only | `std_` |
-| **Custom** | client `dbt_project.yml` | you and the client, per client | `cust_` |
+| **Standard** | `integration_reference/standard_segments.sql` + `_foundation__segments.yml`, copied whole | engine release only | `std_` |
+| **Custom** | the client's `client_segments` model + their own `segment_cust_*` saved queries | you and the client, per client | `cust_` |
 
-- Every client gets all standard groups automatically: `std_prospect_v1`, `std_new_v1`, `std_active_v1`, `std_lapsed_v1`, `std_deep_lapsed_v1`, `std_sustainer_v1`. **A client with no custom groups configures nothing.**
-- Standard groups can't be edited per client. "Lapsed, but our way" becomes a custom group (`cust_lapsed_clientx_v1`), so standard groups stay comparable across clients.
-
-### Config
-
-```yaml
-vars:
-  po_donor_engine:
-    groups:
-      - id: cust_lapsed_mid_value_v1
-        label: "Lapsed, $100+ lifetime"
-        rule: "lifecycle_stage = 'lapsed' and net_giving_lifetime >= 100"
-```
-
-- **Naming:** lowercase snake_case, `std_` / `cust_` prefix, ending in `_v<N>`. The engine validates this at compile time. A custom id without `cust_`, or a duplicate id, fails the build.
-- **Versioning:** to change a rule, add a new id with the next `_v<N>`. Never edit an existing one. Git is the history.
-- **Overlap is allowed.** A donor can be in several groups. Priority between competing *experiments* is an experiment-phase concern, not a group property.
-
-### Terms: who joined when
-
-`pocore__person__group__term` has one row per person x group x term: each unbroken stretch of month-ends
-a person spent in a group (`joined_month_end`, `left_month_end` null while still in, `term_number` 2 after
-leaving and coming back). Month-end precision. `is_joined_before_data` marks people already in the group at
-the engine's first month-end (real start unknown).
-
-### How a rule works
-
-A rule is a SQL `WHERE` condition over `pode_ftr__donor_snapshot` columns. The engine compiles every group, standard and custom, into one model:
-
-```sql
--- pode_seg__membership (compiled)
-select 'cust_lapsed_mid_value_v1' as group_id, 'custom' as group_source, donor_id, snapshot_date
-from {{ ref('pode_ftr__donor_snapshot') }}
-where (lifecycle_stage = 'lapsed' and net_giving_lifetime >= 100)   -- rule, always wrapped in brackets
-  and donor_type = 'individual' and not is_deceased                 -- default filter, added automatically
-union all
-...
-```
-
-- **Grain:** `group_id × donor_id × snapshot_date`. Baselines, power and (later) experiment balance checks all read from this model.
-- The query reads only `pode_ftr__donor_snapshot`, so a rule that references any other column fails at compile time. That is how "features only" is enforced.
-- The brackets stop an `or` in a rule from escaping the default filter.
-- Rules are raw SQL. That's fine while only we write them; a client-facing editor would need validation first (out of scope).
-
-### Group profile (sign-off)
-
-Before a group is used for planning or an experiment, a **group profile** is reviewed with the client: size, lifecycle mix, giving bands, region. It catches rules that compile but select the wrong people. The usual causes are nulls (`region != 'ON'` drops donors with no region), `>` vs `>=`, or a different idea of what "lapsed" means. This is the group equivalent of the reconciliation sign-off.
-
-### Engine version pinning
-
-A rule's text can stay the same while its meaning changes, if an engine release changes how a feature is computed. Therefore:
-- Clients pin an engine version.
-- Any change to a feature's calculation is a **breaking (major) release**.
-- Experiments record the engine version they launched on.
+- Every column is `is_segment_population and <rule>`: individuals who aren't deceased. The rule uses facts as of the
+  month-end only (never the outcome columns).
+- Standard segments can't be edited per client. "Lapsed, but our way" becomes a custom segment
+  (`cust_lapsed_clientx_v1`), so standard segments stay comparable across clients.
+- **Naming:** lowercase snake_case, `std_` / `cust_` prefix, ending in `_v<N>`. **Versioning:** to change a rule, add a
+  new id with the next `_v<N>`; never edit an existing one. **Overlap is allowed.**
+- The saved query's `config.meta`: `primary_kpi`, `primary_window_days`, and optionally `boxes` (the report
+  checkboxes that make up the segment exactly, for "Start from"; pocore-insights stops if they select different people).
+- How long someone has been in a segment: for lifecycle segments, the stage tenure columns on the month-end table
+  (§5). Arbitrary segments have no tenure (the segment module's terms table retired with it).
+- **Sign-off:** before a segment is used for planning or an experiment, review its size and mix with the client
+  (`mf query --saved-query segment_<id>`, grouped by any dimension).
+- **Engine version pinning:** a rule's text can stay the same while its meaning changes if an engine release changes
+  how a column is computed. Clients pin an engine version; any change to a column's calculation is a breaking release;
+  experiments record the engine version they launched on.
 
 ---
 
@@ -539,8 +504,9 @@ month, and from where" and "how long have people been lapsed" with plain filters
 same applies to anything derived from the engine's columns: if the client can write it from one month-end row (plus
 person columns) it's a client column; if it needs the person's earlier rows it's engine logic.
 
-Tested (integration_tests): `standard_segments` + `client_segments` agree with the engine's segment membership row for
-row, and pocore-insights' planning numbers from them match `pocore__segment`; `client_people.first_gift_campaign`
+Tested (integration_tests): `standard_segments` + `client_segments` membership and baselines are hand-worked
+(`assert_segment_membership_2026_09_30`, `assert_segment_baselines`); pocore-insights checks its planning numbers on
+the same project; `client_people.first_gift_campaign`
 groups new-donor value by first-gift campaign (hand-worked); stage tenure is hand-worked for D01 / D09 / D10
 (`assert_stage_tenure`).
 

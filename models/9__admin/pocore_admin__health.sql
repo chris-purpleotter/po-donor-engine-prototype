@@ -1,7 +1,7 @@
 {#
   pocore_admin__health — ONE ROW PER CHECK (per year for finance_match).
   Things that are ALLOWED (they pass the dbt tests) but need a human look: sign-off totals,
-  stale or patchy loads, broken recurring linking, segments that select nobody.
+  stale or patchy loads, broken recurring linking. (Segments that select nobody: pocore-insights warns when it builds the report.)
   The dbt tests stop the build on broken data; this table doesn't repeat them.
 
     status   ok | warn | info (info = context, no threshold)
@@ -27,7 +27,6 @@ with
 
 pocore_input__gifts as (select * from {{ ref('pocore_input__gifts') }}),
 
-pocore__person__segment__month_end as (select * from {{ ref('pocore__person__segment__month_end') }}),
 
 pocore_input__people as (select * from {{ ref('pocore_input__people') }}),
 
@@ -96,30 +95,6 @@ last_12m as (
         count(distinct case when is_kpi_eligible and not is_refund then person_id end)    as active_donors
     from gifts_to_as_of
     where gift_date > cast({{ dbt.dateadd('month', -12, pocore_client_config__as_of_date()) }} as date)
-),
-
--- Segment sizes at the latest month-end, against every configured segment: segments missing from
--- latest_members selected nobody.
-latest_members as (
-    select segment_id, count(*) as n
-    from pocore__person__segment__month_end
-    where month_end_date = (select max(month_end_date) from pocore__person__segment__month_end)
-    group by segment_id
-),
-
-all_segments as (
-    {%- for s in pocore_client_config__all_segments() %}
-    select '{{ s.id }}' as segment_id {% if not loop.last %}union all{% endif %}
-    {%- endfor %}
-),
-
-empty_segments as (
-    select
-        count(*)                                                                         as n,
-        {{ dbt.listagg('all_segments.segment_id', "', '", 'order by all_segments.segment_id') }}               as ids
-    from all_segments
-    left join latest_members on latest_members.segment_id = all_segments.segment_id
-    where latest_members.segment_id is null
 ),
 
 {%- if finance_model %}
@@ -211,13 +186,6 @@ checks as (
            cast(count(*) as {{ float }}), cast(null as {{ float }}), 'info', cast(null as {{ str }})
     from all_gifts
 
-    union all
-    select 'empty_segments', 'all',
-           'Segments with no donors at the latest month-end',
-           cast(n as {{ float }}), cast(0 as {{ float }}),
-           case when n > 0 then 'warn' else 'ok' end,
-           ids
-    from empty_segments
 
     union all
     {%- if finance_model %}

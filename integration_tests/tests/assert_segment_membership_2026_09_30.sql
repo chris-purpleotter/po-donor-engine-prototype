@@ -1,4 +1,5 @@
--- Hand-calculated segment membership for every fixture donor at as_of = 2026-09-30.
+-- Hand-calculated segment membership for every fixture donor at as_of = 2026-09-30, from the segment columns
+-- (standard_segments, client_segments).
 -- Fails on any missing OR unexpected row (zero rows = pass).
 --
 -- Stages (see assert_lifecycle_stages_2026_09_30): D01 lapsed, D02 deep_lapsed, D03 active,
@@ -47,10 +48,22 @@ with expected as (
     select 'cust_givers_web_v1', 'D06'
 ),
 
+-- every segment column, one row per member at 2026-09-30
+{%- set standard = ['std_prospect_v1', 'std_new_v1', 'std_active_v1', 'std_lapsed_v1', 'std_deep_lapsed_v1', 'std_sustainer_v1'] %}
+{%- set custom = ['cust_lapsed_100_v1', 'cust_board_v1', 'cust_could_go_monthly_v1', 'cust_big_gift_v1', 'cust_givers_v1', 'cust_givers_web_v1'] %}
 actual as (
-    select segment_id, person_id
-    from {{ ref('pocore__person__segment__month_end') }}
-    where month_end_date = cast('2026-09-30' as date)
+    {%- for id in standard %}
+    select '{{ id }}' as segment_id, person_id from {{ ref('standard_segments') }}
+    where is_{{ id }} and month_end_date = cast('2026-09-30' as date)
+    union all
+    {%- endfor %}
+    {%- for id in custom %}
+    select '{{ id }}', person_id from {{ ref('client_segments') }}
+    where is_{{ id }} and month_end_date = cast('2026-09-30' as date)
+    {%- if not loop.last %}
+    union all
+    {%- endif %}
+    {%- endfor %}
 )
 
 select 'missing' as problem, e.segment_id, e.person_id

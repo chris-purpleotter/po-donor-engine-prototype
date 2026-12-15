@@ -12,12 +12,8 @@ select distinct lifecycle_stage as item, 'stage has no label in pocore_engine_co
 from {{ ref('pocore__person__month_end') }}
 where lifecycle_stage not in ({% for id in stage_ids %}'{{ id }}'{% if not loop.last %}, {% endif %}{% endfor %})
 
-union all
--- every segment's measure is in the measures list
-select distinct primary_kpi, 'primary_kpi missing from pocore_engine_config__measures'
-from {{ ref('pocore__segment') }}
-where primary_kpi not in ({% for m in measures %}'{{ m.id }}'{% if not loop.last %}, {% endif %}{% endfor %})
 
+-- (a segment's primary_kpi, in its saved query's config.meta, is checked by pocore-insights planning.py)
 -- each measure is worded, and adds_up is right for the ones we know
 {%- for m in measures if ('{days}' not in m.phrase) or not m.name
                            or (m.id in ['gave', 'started_monthly'] and not m.adds_up) or (m.id == 'retained' and m.adds_up) %}
