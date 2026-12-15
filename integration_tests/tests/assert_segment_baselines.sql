@@ -20,9 +20,9 @@ with expected as (
 month_ends as (select * from {{ ref('foundation__person__month_end') }}),
 
 members as (
-    select 'std_lapsed_v1' as segment_id, person_id, month_end_date from {{ ref('standard_segments') }} where is_std_lapsed_v1
+    select 'std_lapsed_v1' as segment_id, person_id, month_end_date from {{ ref('foundation__person__month_end') }} where is_std_lapsed_v1
     union all
-    select 'std_active_v1', person_id, month_end_date from {{ ref('standard_segments') }} where is_std_active_v1
+    select 'std_active_v1', person_id, month_end_date from {{ ref('foundation__person__month_end') }} where is_std_active_v1
     union all
     select 'cust_givers_web_v1', person_id, month_end_date from {{ ref('client_segments') }} where is_cust_givers_web_v1
 ),

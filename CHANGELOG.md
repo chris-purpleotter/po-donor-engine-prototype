@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking: the standard segments are engine columns.** `pocore__person__month_end` gains `is_std_prospect_v1`,
+  `is_std_new_v1`, `is_std_active_v1`, `is_std_lapsed_v1`, `is_std_deep_lapsed_v1` and `is_std_sustainer_v1`, and
+  `pocore__person` gains `is_segment_population` (individuals who aren't deceased). Same values as the reference's
+  `standard_segments`, which is gone: it was engine logic clients copied and never edited, and on BigQuery every
+  segment query paid for a join to it on a text key (about 450 MiB a query at 144k people; now about 100 MiB). The
+  `segment_std_*` saved queries and pocore-insights are unchanged (`person_month__is_std_*_v1` still resolves). To move:
+  1. Delete your `standard_segments.sql` / `.yml` (and drop the table from your warehouse).
+  2. Copy `foundation__person.yml` and `foundation__person__month_end.yml` from `integration_reference/` again (or add
+     the `is_segment_population` and `is_std_*_v1` dimension lines to your copies).
+  3. In `client_segments`, start from `foundation__person__month_end` instead of `standard_segments` and use
+     `people.is_segment_population` (the test project's `client_segments.sql` shows how).
+- Test planning is one MetricFlow query for all segments (pocore-insights `planning-one-query`); SPEC §3.1 says so,
+  and a segment's `where` must be exactly `{{ Dimension('person_month__<column>') }} = true`.
+
 ## 0.22.0
 
 Less engine code, segments move to the client's project, and new additive columns. **Breaking:** the segment module

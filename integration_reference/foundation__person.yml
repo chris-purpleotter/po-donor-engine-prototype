@@ -25,6 +25,9 @@ models:
         dimension: {type: categorical}
       - name: is_deceased
         dimension: {type: categorical}
+      - name: is_segment_population
+        description: "Individuals who aren't deceased: who every segment starts from."
+        dimension: {type: categorical}
       - name: region
         dimension: {type: categorical}
       - name: acquisition_channel

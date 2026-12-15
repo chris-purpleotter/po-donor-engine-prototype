@@ -22,7 +22,7 @@ flowchart LR
     subgraph client["Client dbt project (meaning, and owns the semantic layer)"]
         CONF["conform_people / conform_gifts<br/>(conform_spend, test assignments)"]
         FND["foundation__* views<br/>+ semantic models, metrics,<br/>saved queries (copied)"]
-        SEG["standard_segments (copied)<br/>client_segments, client_people"]
+        SEG["client_segments, client_people"]
         CFG["vars: po_core:"]
     end
 
@@ -212,7 +212,7 @@ with no gifts before), then check it in `pocore__gift` (answer: `prospect`). Run
 
 **Read, in order**
 1. SPEC §5a, §6.7 and §3.1.
-2. `integration_reference/standard_segments.sql` + `.yml`, `_foundation__segments.yml` (one `segment_<id>` saved query each, `config.meta` with `primary_kpi`, `primary_window_days`, `boxes`).
+2. The standard segment columns (`is_std_*_v1`) at the end of `models/4__finished/pocore__person__month_end.sql`, `is_segment_population` in `models/2__entity/pocore_entity__person.sql`, then `integration_reference/_foundation__segments.yml` (one `segment_<id>` saved query each, `config.meta` with `primary_kpi`, `primary_window_days`, `boxes`).
 3. `integration_tests/models/client_segments.sql` + `_segments.yml` (custom segments, one with boxes).
 4. `pocore-insights/src/pocore_insights/planning.py`: `segment_definitions`, `month_ends`, `pool`, `plan`, `start_from_boxes`, `check_boxes`. Then `macros/client_config/pocore_report__settings.sql` (settings and `test_z`) and `macros/helpers/pocore_helpers__z.sql`.
 5. `integration_tests/explore/05_segments.sql`; `integration_tests/tests/assert_segment_membership_2026_09_30.sql`, `assert_segment_baselines.sql`; `pocore-insights/scripts/check_engine_fixture.py`.
@@ -427,7 +427,7 @@ what you'd add to the seeds to cover a downgrade.
 | **Capped revenue** | `revenue_Nd`: window revenue floored at 0, capped at `revenue_cap` (default $1,000). Not the **cohort cap** (95th percentile per cohort-year × age). | lookahead; `pocore__person__donor_age` |
 | **Finished vs not yet** | A number only shows when it covers everyone it describes: `is_complete_Nd`, `is_observed`, `is_finished`, `is_partial_year`, null payback. The report prints "not yet". | throughout |
 | **Bands** | Engine bands on engine columns (`first_gift_band`, `lifetime_giving_band`, `stage_tenure_band`). Client bands are a `case` in their conform model. | `pocore_engine_config__bands` |
-| **Segment** | A true / false column `is_<id>` at person × month-end (`std_` copied, `cust_` the client's), plus a `segment_<id>` saved query. Population: individuals, not deceased. Versioned `_vN`. | `standard_segments`, `client_segments` |
+| **Segment** | A true / false column `is_<id>` at person × month-end (`std_` on the engine's month-end table, `cust_` the client's), plus a `segment_<id>` saved query. Population: `is_segment_population` (individuals, not deceased). Versioned `_vN`. | `pocore__person__month_end`, `client_segments` |
 | **Boxes** | On a segment's saved query: the report checkboxes `{dimension: [values]}` that make it up exactly ("Start from"). Checked at report build. | `config.meta.boxes` |
 | **Test / control** | The two sides of a client's test. The control is whatever would normally happen. | `pocore__experiment` |
 | **Cohort** | People who started together (first gift, first recurring payment, sign-up); membership never changes, measured by age. Segments slide; cohorts are anchored. A client cohort label is a `client_people` column. | cohort module |
@@ -443,7 +443,7 @@ what you'd add to the seeds to cover a downgrade.
 |---|---|---|
 | **A number looks wrong on the page** | RECIPES.md: the saved query, filter and formula. Rerun it with `mf query --saved-query ...` (add `--explain` for the SQL). If it's right, the bug is in `data.py` (the reader) or `template.html` (browser arithmetic). | If the query is wrong: the finished table it reads (e.g. `pocore__person__fiscal_year`), then the rollups, then **conform** ("when a number looks wrong, look here first"). `pocore_admin__reconciliation` ties gift totals to the input; `pocore_admin__health` flags patchy loads. |
 | **A client wants a new column** | Raw data: a column on their conform people / gifts model, plus a `dimension:` line. Worked out from the foundation: a `client_people` (or other `client_*`) model at an engine grain (SPEC §6.7). To show it in the report: `module__insights.dimensions`. | Needs a person's history, and every client wants it: engine logic in the lookback rollup (or entity), add it to `macros/columns/`, document it, a hand-worked test, MINOR release. |
-| **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>_v1` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: `integration_reference/standard_segments.sql` + `_foundation__segments.yml`; changing an existing rule = a new `_vN` id. |
+| **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>_v1` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: an `is_std_*` column in `pocore__person__month_end` + `_foundation__segments.yml` (engine release); changing an existing rule = a new `_vN` id. |
 | **A new optional input** | Follow `spend` or `experiment_assignments`: a `*_model` var defaulting to null, a `models/1__input/pocore_input__<x>.sql` with `config(enabled=...)` **and** the placeholder `if/else`. | Add it to the fixture's seeds + conform, a hand-calculated test, README "Optional inputs", SPEC §6.3. |
 | **The build fails with a `po_core:` error** | Search for the message in `macros/client_config/` and model headers. The message names the setting to fix. | A contract failure (not_null, accepted_values, refund sign ...) is in `models/1__input/_pocore_input.yml` + `tests/generic/`: fix the **conform**, not the engine. |
 

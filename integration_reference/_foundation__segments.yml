@@ -1,7 +1,8 @@
 version: 2
 
 # Segments for the report: one saved query per segment, named segment_<id>. The segment itself is a true / false
-# column (standard_segments.sql; yours in your own model): the `where` just points at it, exactly
+# column (the standard ones, is_std_*_v1, on the engine's person-month table; yours in your client_segments model):
+# the `where` just points at it, exactly
 # {{ Dimension('person_month__<column>') }} = true (pocore-insights stops on anything else). config.meta says what a
 # test on it would aim to move:
 # primary_kpi (gave, retained, started_monthly or revenue_per_donor; default gave) within primary_window_days

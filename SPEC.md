@@ -120,8 +120,8 @@ _by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value
 `experiment_results`. Values worked out per segment, test or channel (is testable, the readout, the payback month) are
 dimensions of that entity, never metrics: shown or grouped by, not added up.
 
-**Segments** are not engine tables (the segment module retired): true / false columns in the client's project
-(`standard_segments`, `client_segments`) and one saved query each, `segment_<id>` (§5a, §6.7).
+**Segments** are true / false columns, not tables: the standard ones (`is_std_*_v1`) on `pocore__person__month_end`, a
+client's own in their `client_segments` model, and one saved query each, `segment_<id>` (§5a, §6.7).
 
 **Admin** (schema `pocore`): `pocore_admin__reconciliation` (sign-off totals, every gift once) and
 `pocore_admin__health` (§6.4).
@@ -272,15 +272,15 @@ These columns (plus person columns) are the **menu for segment rules**; each has
 ## 5a. Segments
 
 A segment is a true / false column at person × month-end, `is_<id>`, and a saved query `segment_<id>` whose `where`
-is that column (how and why: §6.7). The engine builds no segment tables.
+is that column (how and why: §6.7).
 
 | | Defined in | Changed by | Id prefix |
 |---|---|---|---|
-| **Standard** | `integration_reference/standard_segments.sql` + `_foundation__segments.yml`, copied whole | engine release only | `std_` |
+| **Standard** | columns on `pocore__person__month_end`, saved queries in `_foundation__segments.yml` (copied whole) | engine release only | `std_` |
 | **Custom** | the client's `client_segments` model + their own `segment_cust_*` saved queries | you and the client, per client | `cust_` |
 
-- Every column is `is_segment_population and <rule>`: individuals who aren't deceased. The rule uses facts as of the
-  month-end only (never the outcome columns).
+- Every column is `is_segment_population and <rule>`; `is_segment_population` (on `pocore__person`) is individuals who
+  aren't deceased. The rule uses facts as of the month-end only (never the outcome columns).
 - Standard segments can't be edited per client. "Lapsed, but our way" becomes a custom segment
   (`cust_lapsed_clientx_v1`), so standard segments stay comparable across clients.
 - **Naming:** lowercase snake_case, `std_` / `cust_` prefix, ending in `_v<N>`. **Versioning:** to change a rule, add a
@@ -509,12 +509,12 @@ MetricFlow joins it one-to-one and every metric that reaches that entity can fil
    logic instead.
 6. Person x month-end models are big: materialize them as tables.
 
-Names: `standard_<thing>` is copied whole from `integration_reference/` and never edited (replaced on upgrade);
-`client_<thing>` is the client's own.
+Names: `client_<thing>` is the client's own model at an engine grain.
 
-**Segments** are true / false columns at person x month-end: the standard ones in `standard_segments` (copied), the
-client's in `client_segments`, each `is_segment_population and <rule>` (`is_segment_population`: individuals who aren't
-deceased). The report finds them through saved queries named `segment_<id>` (`_foundation__segments.yml`, and the
+**Segments** are true / false columns at person x month-end: the standard ones (`is_std_*_v1`) on
+`pocore__person__month_end`, the client's in `client_segments`, each `is_segment_population and <rule>`
+(`is_segment_population`, on `pocore__person`: individuals who aren't deceased). `client_segments` reads
+`foundation__person__month_end` and `foundation__person`, one row per person x month-end. The report finds them through saved queries named `segment_<id>` (`_foundation__segments.yml`, and the
 client's own) whose `where` is just the column, with `config.meta` `primary_kpi` / `primary_window_days`.
 
 **Cohort labels** are columns at person grain (`client_people`): e.g. `first_gift_campaign`. Every cohort table reaches
@@ -531,7 +531,7 @@ month, and from where" and "how long have people been lapsed" with plain filters
 same applies to anything derived from the engine's columns: if the client can write it from one month-end row (plus
 person columns) it's a client column; if it needs the person's earlier rows it's engine logic.
 
-Tested (integration_tests): `standard_segments` + `client_segments` membership and baselines are hand-worked
+Tested (integration_tests): standard and `client_segments` membership and baselines are hand-worked
 (`assert_segment_membership_2026_09_30`, `assert_segment_baselines`); pocore-insights checks its planning numbers on
 the same project; `client_people.first_gift_campaign`
 groups new-donor value by first-gift campaign (hand-worked); stage tenure is hand-worked for D01 / D09 / D10
@@ -616,7 +616,6 @@ groups new-donor value by first-gift campaign (hand-worked); stage tenure is han
   | admin | `pocore_admin__<name>` | `pocore_admin__health` |
   | macro | `pocore_<kind>__<name>` | `pocore_client_config__module`, `pocore_helpers__clamp` |
   | client view over a finished table | `foundation__<grain>` | `foundation__person__month_end` |
-  | reference files the client copies whole | `standard_<thing>` | `standard_segments` |
   | the client's own model at an engine grain | `client_<thing>` | `client_segments`, `client_people` |
 
   **Date naming (one term, one meaning):**

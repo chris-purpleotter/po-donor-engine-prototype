@@ -31,6 +31,11 @@
     stage_tenure_band             months_since_stage_entered in bands (pocore_engine_config__bands)
     is_stage_entered_before_data  the run starts at the first month-end the engine looks at and the person existed
                                   before it: the real start is earlier and unknown (leave these out of "how long")
+  STANDARD SEGMENTS (SPEC §6.7): is_std_<stage>_v1 is true when the person is in the segment population
+  (pocore__person.is_segment_population: individuals who aren't deceased) and in that lifecycle stage at the
+  month-end. The report's segment_std_* saved queries point at them; a client's own segments are columns in their
+  client_segments model.
+
   So MetricFlow can count who entered a stage at a month-end (lifecycle_stage = 'lapsed' and months_since_stage_entered = 0;
   not previous_lifecycle_stage <> 'lapsed', which misses people at their first month-end, where previous is null),
   where they came from (previous_lifecycle_stage), and how long people have been in it, at any month-end, any filter.
@@ -125,6 +130,12 @@ select
     {{ pocore_helpers__band_case('stage_tenure_columns.months_since_stage_entered', bands.stage_tenure_band.bands, bands.stage_tenure_band.missing) }} as stage_tenure_band,
     stage_tenure_columns.is_stage_entered_before_data,
 
+    -- the standard segments
+    {%- for stage in ['prospect', 'new', 'active', 'lapsed', 'deep_lapsed', 'sustainer'] %}
+    pocore__person.is_segment_population
+        and pocore_rollup__person__month_end_lookback.lifecycle_stage = '{{ stage }}'          as is_std_{{ stage }}_v1,
+    {%- endfor %}
+
     -- outcomes after month_end_date
     pocore_rollup__person__month_end_lookahead.next_gave_date,
     {%- for w in windows %}
@@ -149,3 +160,5 @@ inner join pocore_rollup__person__month_end_lookahead
 inner join stage_tenure_columns
     on  stage_tenure_columns.person_id     = pocore_rollup__person__month_end_lookback.person_id
     and stage_tenure_columns.snapshot_date = pocore_rollup__person__month_end_lookback.snapshot_date
+inner join pocore__person
+    on pocore__person.person_id = pocore_rollup__person__month_end_lookback.person_id

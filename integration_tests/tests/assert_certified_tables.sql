@@ -4,19 +4,17 @@
 --   08-31 lapsed: D01, D06, D10. D04 was still active (only gift 2025-09-01 -> 364 days).
 --   09-30: D04 is at 394 days -> lapsed. So 1 person ENTERS lapsed (D04) and nobody leaves.
 
-with standard_segments as (select * from {{ ref('standard_segments') }}),
-
-month_ends as (select * from {{ ref('foundation__person__month_end') }}),
+with month_ends as (select * from {{ ref('foundation__person__month_end') }}),
 
 checks as (
 
     select 'people in std_lapsed_v1' as check_name,
-           (select count(*) from standard_segments
+           (select count(*) from month_ends
              where is_std_lapsed_v1 and month_end_date = cast('2026-09-30' as date)) as actual,
            4 as expected
     union all
     select 'D01+D04+D06+D10 in std_lapsed_v1',
-           (select count(*) from standard_segments
+           (select count(*) from month_ends
              where is_std_lapsed_v1 and month_end_date = cast('2026-09-30' as date)
                and person_id in ('D01', 'D04', 'D06', 'D10')),
            4

@@ -1,5 +1,5 @@
 -- Hand-calculated segment membership for every fixture donor at as_of = 2026-09-30, from the segment columns
--- (standard_segments, client_segments).
+-- (is_std_*_v1 on foundation__person__month_end, client_segments).
 -- Fails on any missing OR unexpected row (zero rows = pass).
 --
 -- Stages (see assert_lifecycle_stages_2026_09_30): D01 lapsed, D02 deep_lapsed, D03 active,
@@ -53,7 +53,7 @@ with expected as (
 {%- set custom = ['cust_lapsed_100_v1', 'cust_board_v1', 'cust_could_go_monthly_v1', 'cust_big_gift_v1', 'cust_givers_v1', 'cust_givers_web_v1'] %}
 actual as (
     {%- for id in standard %}
-    select '{{ id }}' as segment_id, person_id from {{ ref('standard_segments') }}
+    select '{{ id }}' as segment_id, person_id from {{ ref('foundation__person__month_end') }}
     where is_{{ id }} and month_end_date = cast('2026-09-30' as date)
     union all
     {%- endfor %}

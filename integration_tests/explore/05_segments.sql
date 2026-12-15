@@ -1,13 +1,12 @@
--- 05 Segments: true / false columns at person x month-end (standard_segments, client_segments), SPEC §5a and §6.7.
+-- 05 Segments: true / false columns at person x month-end (is_std_*_v1 on the month-end table, client_segments), SPEC §5a and §6.7.
 -- A segment is just a filter on the month-end table; MetricFlow's segment_<id> saved queries filter on the same column.
 
 -- query: who is in each standard segment at 2026-09-30 (D08 is an organisation and D09 is deceased: outside the population)
-select person_month_end.person_id, person_month_end.lifecycle_stage, standard_segments.is_segment_population,
-       standard_segments.is_std_lapsed_v1, standard_segments.is_std_deep_lapsed_v1, standard_segments.is_std_prospect_v1
+select person_month_end.person_id, person_month_end.lifecycle_stage, person.is_segment_population,
+       person_month_end.is_std_lapsed_v1, person_month_end.is_std_deep_lapsed_v1, person_month_end.is_std_prospect_v1
 from main.foundation__person__month_end as person_month_end
-join main.standard_segments as standard_segments
-  on standard_segments.person_id = person_month_end.person_id
- and standard_segments.month_end_date = person_month_end.month_end_date
+join main.foundation__person as person
+  on person.person_id = person_month_end.person_id
 where person_month_end.month_end_date = '2026-09-30'
 order by 1
 
@@ -17,10 +16,7 @@ select person_month_end.month_end_date,
        sum(case when person_month_end.is_complete_180d then person_month_end.gave_180d end) as gave_180d,
        bool_and(person_month_end.is_complete_180d)                                    as is_finished
 from main.foundation__person__month_end as person_month_end
-join main.standard_segments as standard_segments
-  on standard_segments.person_id = person_month_end.person_id
- and standard_segments.month_end_date = person_month_end.month_end_date
-where standard_segments.is_std_lapsed_v1
+where person_month_end.is_std_lapsed_v1
 group by 1
 order by 1 desc
 limit 15
