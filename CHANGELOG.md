@@ -35,6 +35,12 @@ Less engine code. No table changes except the removed `rollup_*` columns.
     `leads_converted`, `lead_conversion_rate`), metric `new_donor_count` and the new acquisition dimensions, saved
     queries `lead_conversion_by_age`, `time_to_first_gift_by_year` and `new_donor_value_by_channel_all_years`.
     A client who copies the new saved-queries file must also copy `foundation__person__lead_age`.
+- Segments as saved queries (DESIGN_serving.md, step 3): new `integration_reference/_foundation__segments.yml`, one saved
+  query per standard segment, named `segment_<id>`, whose `where` is the segment and whose `config.meta` gives
+  `primary_kpi` / `primary_window_days`. Clients add their own the same way (the test project's are in
+  `integration_tests/models/_segments.yml`). pocore-insights works out test planning from these instead of reading
+  `pocore__segment`. Reference YAML also gains the dimensions `started_monthly_<N>d` and `retained_<N>d`.
+  The engine's segment module is unchanged for now: the segments live in both places until it retires.
 
 ## 0.21.0
 

@@ -124,6 +124,22 @@ models:
         dimension: {type: categorical}
       - name: gave_365d
         dimension: {type: categorical}
+      - name: started_monthly_30d
+        description: "1 when the person signed up to a new monthly plan in the 30 days after month_end_date, else 0. A dimension to split snapshot metrics by success (test planning: what one extra success is worth). (Same for each window.)"
+        dimension: {type: categorical}
+      - name: started_monthly_90d
+        dimension: {type: categorical}
+      - name: started_monthly_180d
+        dimension: {type: categorical}
+      - name: started_monthly_365d
+        dimension: {type: categorical}
+      - name: retained_90d
+        description: "1 when the person is still an active sustainer 90 days after month_end_date, else 0 (no 30-day window). (Same for each window.)"
+        dimension: {type: categorical}
+      - name: retained_180d
+        dimension: {type: categorical}
+      - name: retained_365d
+        dimension: {type: categorical}
     metrics:
       - name: snapshot_people
         label: People at month-end
