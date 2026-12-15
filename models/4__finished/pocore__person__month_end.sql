@@ -134,9 +134,10 @@ select
     stage_tenure_columns.is_stage_entered_before_data,
 
     -- the standard segments
-    {%- for stage in ['prospect', 'new', 'active', 'lapsed', 'deep_lapsed', 'sustainer'] %}
+    {#- one per stage in pocore_engine_config__lifecycle_stages(), so a new stage can't miss its segment #}
+    {%- for stage in pocore_engine_config__lifecycle_stages() %}
     pocore__person.is_segment_population
-        and pocore_rollup__person__month_end_lookback.lifecycle_stage = '{{ stage }}'          as is_std_{{ stage }}_v1,
+        and pocore_rollup__person__month_end_lookback.lifecycle_stage = '{{ stage.id }}'          as is_std_{{ stage.id }}_v1,
     {%- endfor %}
 
     -- outcomes after month_end_date
