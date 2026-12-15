@@ -24,6 +24,17 @@
   month-end only. For giving per period use pocore__gift.
   Who the person is (region, channel): join pocore__person on person_id.
 
+  STAGE TENURE (how long in the current lifecycle stage), from the person's own month-ends:
+    previous_lifecycle_stage      the stage at the previous month-end (null at the person's first month-end)
+    stage_entered_month_end       the first month-end of the current unbroken run in this stage
+    months_since_stage_entered    0 = entered this month-end, 1 = a month ago ...
+    stage_tenure_band             months_since_stage_entered in bands (pocore_engine_config__bands)
+    is_stage_entered_before_data  the run starts at the first month-end the engine looks at and the person existed
+                                  before it: the real start is earlier and unknown (leave these out of "how long")
+  So MetricFlow can count who entered a stage at a month-end (lifecycle_stage = 'lapsed' and months_since_stage_entered = 0;
+  not previous_lifecycle_stage <> 'lapsed', which misses people at their first month-end, where previous is null),
+  where they came from (previous_lifecycle_stage), and how long people have been in it, at any month-end, any filter.
+
   Built by joining the two rollups 1:1 on (person_id, month-end): the lookahead has exactly one
   row per lookback row (its anchors are the lookback's snapshot dates), so the inner join drops
   nothing. Column lists: macro pocore_columns__person_month_end (looking back) and the KPI /
@@ -33,12 +44,70 @@
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
 {%- set long_windows = pocore_engine_config__long_windows() -%}
+{%- set bands = pocore_engine_config__bands() -%}
 
 with
 
 pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollup__person__month_end_lookback') }}),
 
-pocore_rollup__person__month_end_lookahead as (select * from {{ ref('pocore_rollup__person__month_end_lookahead') }})
+pocore_rollup__person__month_end_lookahead as (select * from {{ ref('pocore_rollup__person__month_end_lookahead') }}),
+
+pocore__person as (select * from {{ ref('pocore__person') }}),
+
+-- Each month-end with the stage at the person's previous month-end (month-ends are consecutive per person).
+stage_changes as (
+
+    select
+        person_id,
+        snapshot_date,
+        lag(lifecycle_stage) over (partition by person_id order by snapshot_date)      as previous_lifecycle_stage,
+        lifecycle_stage
+    from pocore_rollup__person__month_end_lookback
+
+),
+
+-- Number the person's unbroken runs in one stage: a new run starts whenever the stage changes.
+stage_runs as (
+
+    select
+        stage_changes.*,
+        sum(case when previous_lifecycle_stage is null or previous_lifecycle_stage <> lifecycle_stage then 1 else 0 end)
+            over (partition by person_id order by snapshot_date rows between unbounded preceding and current row) as stage_run_number
+    from stage_changes
+
+),
+
+-- The run's first month-end, and the first month-end the engine looks at.
+stage_tenure as (
+
+    select
+        stage_runs.person_id,
+        stage_runs.snapshot_date,
+        stage_runs.previous_lifecycle_stage,
+        min(stage_runs.snapshot_date) over (partition by stage_runs.person_id, stage_runs.stage_run_number) as stage_entered_month_end,
+        min(stage_runs.snapshot_date) over ()                                                             as first_month_end_date
+    from stage_runs
+
+),
+
+stage_tenure_columns as (
+
+    select
+        stage_tenure.person_id,
+        stage_tenure.snapshot_date,
+        stage_tenure.previous_lifecycle_stage,
+        stage_tenure.stage_entered_month_end,
+        {{ dbt.datediff('stage_tenure.stage_entered_month_end', 'stage_tenure.snapshot_date', 'month') }} as months_since_stage_entered,
+        -- unknown start: the run begins at the first month-end we look at, and the person may have existed before
+        -- that month (created before it, or no created date)
+        stage_tenure.stage_entered_month_end = stage_tenure.first_month_end_date
+            and not coalesce(pocore__person.created_at >= cast({{ dbt.date_trunc('month', 'stage_tenure.first_month_end_date') }} as date), false)
+                                                                                                as is_stage_entered_before_data
+    from stage_tenure
+    inner join pocore__person
+        on pocore__person.person_id = stage_tenure.person_id
+
+)
 
 select
     pocore_rollup__person__month_end_lookback.person_id,
@@ -48,6 +117,13 @@ select
     {%- for c in pocore_columns__person_month_end() %}
     pocore_rollup__person__month_end_lookback.{{ c }},
     {%- endfor %}
+
+    -- how long in the current lifecycle stage
+    stage_tenure_columns.previous_lifecycle_stage,
+    stage_tenure_columns.stage_entered_month_end,
+    stage_tenure_columns.months_since_stage_entered,
+    {{ pocore_helpers__band_case('stage_tenure_columns.months_since_stage_entered', bands.stage_tenure_band.bands, bands.stage_tenure_band.missing) }} as stage_tenure_band,
+    stage_tenure_columns.is_stage_entered_before_data,
 
     -- outcomes after month_end_date
     pocore_rollup__person__month_end_lookahead.next_gave_date,
@@ -70,3 +146,6 @@ from pocore_rollup__person__month_end_lookback
 inner join pocore_rollup__person__month_end_lookahead
     on  pocore_rollup__person__month_end_lookahead.person_id   = pocore_rollup__person__month_end_lookback.person_id
     and pocore_rollup__person__month_end_lookahead.anchor_date = pocore_rollup__person__month_end_lookback.snapshot_date
+inner join stage_tenure_columns
+    on  stage_tenure_columns.person_id     = pocore_rollup__person__month_end_lookback.person_id
+    and stage_tenure_columns.snapshot_date = pocore_rollup__person__month_end_lookback.snapshot_date

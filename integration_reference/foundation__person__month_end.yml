@@ -35,6 +35,18 @@ models:
       - name: lifecycle_stage
         description: "The person's lifecycle stage at the month-end."
         dimension: {type: categorical}
+      - name: previous_lifecycle_stage
+        description: "The lifecycle stage at the previous month-end (null at the person's first). Where people who entered a stage came from."
+        dimension: {type: categorical}
+      - name: months_since_stage_entered
+        description: "Months in the current lifecycle stage (0 = entered at this month-end: who entered a stage is lifecycle_stage = X and months_since_stage_entered = 0). A minimum when is_stage_entered_before_data."
+        dimension: {type: categorical}
+      - name: stage_tenure_band
+        description: "How long in the current lifecycle stage, in bands."
+        dimension: {type: categorical}
+      - name: is_stage_entered_before_data
+        description: "The stage began before the first month-end the engine looks at: how long is unknown (a minimum)."
+        dimension: {type: categorical}
       - name: is_new_donor
         dimension: {type: categorical}
       - name: is_reactivated

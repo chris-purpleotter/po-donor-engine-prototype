@@ -237,6 +237,7 @@ Routine recurring payments don't count. **Upgrades to an existing schedule don't
 | `gave_prior_year_not_ytd` | gifts | calendar-year LYBUNT. Depends on time of year: in February almost everyone qualifies, so it's most meaningful from about Q3 (say so in the column description). |
 | `is_recurring_active` | gifts, or `recurring_schedules` if provided | **Default:** heuristic, a recurring payment within the last N days (var, default 45). Good enough on day one because day-one KPIs don't target sustainers; its job is to keep them out of other groups. **If `recurring_schedules_model` is set:** active means `start_date <= snapshot_date` and (`cancel_date` is null or `cancel_date > snapshot_date`). Same column, more accurate. Required for sustainer KPIs. |
 | `lifecycle_stage` | the above + `donors.created_at` | exactly one of `sustainer` / `new` / `active` / `lapsed` / `deep_lapsed` / `prospect`; fixed rules (see D6) |
+| `previous_lifecycle_stage`, `stage_entered_month_end`, `months_since_stage_entered`, `stage_tenure_band`, `is_stage_entered_before_data` | the person's own earlier month-ends | how long in the current stage (unreleased): the stage at the previous month-end (null at the first), the first month-end of the current unbroken run, months since (0 = entered at this month-end), engine band, and whether the run starts at the first month-end the engine looks at for someone who existed before it (start unknown, months a minimum). Who entered a stage: `lifecycle_stage = X and months_since_stage_entered = 0` (`previous_lifecycle_stage <> X` misses people at their first month-end). |
 | `acquisition_channel`, `acquisition_theme` | donors | current value; allowed under D7 |
 | `region` | donors | current value; allowed under D7 |
 
@@ -530,9 +531,18 @@ the person entity, so `new_donor_value_by_age`, monthly-donor retention, lead co
 the person's own first gift, survival in month N, the 95% cap, payback month) stays in the engine: those need a
 window that starts at each person's own date, which MetricFlow can't do.
 
+**Stage tenure** is the worked example of a fact that needs history and every client wants, so it's standard engine
+logic: `pocore__person__month_end` carries `previous_lifecycle_stage`, `months_since_stage_entered`,
+`stage_tenure_band` and `is_stage_entered_before_data` (§5). With them MetricFlow answers "who entered lapsed each
+month, and from where" and "how long have people been lapsed" with plain filters, and a segment like "lapsed less than
+6 months" is one more `client_segments` column (`lifecycle_stage = 'lapsed' and months_since_stage_entered < 6`). The
+same applies to anything derived from the engine's columns: if the client can write it from one month-end row (plus
+person columns) it's a client column; if it needs the person's earlier rows it's engine logic.
+
 Tested (integration_tests): `standard_segments` + `client_segments` agree with the engine's segment membership row for
 row, and pocore-insights' planning numbers from them match `pocore__segment`; `client_people.first_gift_campaign`
-groups new-donor value by first-gift campaign (hand-worked).
+groups new-donor value by first-gift campaign (hand-worked); stage tenure is hand-worked for D01 / D09 / D10
+(`assert_stage_tenure`).
 
 ---
 

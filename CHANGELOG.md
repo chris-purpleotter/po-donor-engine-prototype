@@ -46,6 +46,12 @@ Less engine code. No table changes except the removed `rollup_*` columns.
   `client_segments`. The `segment_<id>` saved queries now just point at the column. SPEC §6.7 "Extending po_core":
   where a new fact goes, and the rules for a client model at an engine grain (same key, reads `foundation__*`, as of
   the month-end, downstream only); a person-grain `client_people` column groups cohort metrics the same way.
+- Stage tenure, additive (no existing number changes): `pocore__person__month_end` gains `previous_lifecycle_stage`,
+  `stage_entered_month_end`, `months_since_stage_entered`, `stage_tenure_band` (new engine band: Joined this month,
+  1 - 2 months, 3 - 5 months, 6 - 11 months, 1 - 2 years, 2 years+) and `is_stage_entered_before_data` (the stage
+  started before the first month-end the engine looks at: how long is a minimum). Count who entered a stage with
+  `months_since_stage_entered = 0`. Reference YAML gains the four as person-month dimensions; clients who copied
+  `foundation__person__month_end.yml` copy it again.
 
 ## 0.21.0
 
