@@ -1,6 +1,6 @@
 {#
   pocore_rollup__person__month_end_lookahead — what each person did AFTER each month-end (SPEC §4).
-  One row per person x anchor_date (anchors = the month-end snapshot dates). Experiment
+  One row per person x month_end_date (the lookback's month-ends; each is the anchor of its windows). Experiment
   readouts will use the same windows anchored on the client's assigned_date, in their own
   model (DESIGN §9.6), not as extra rows here. Wide: one column per KPI x window. Windows are FIXED by the engine
   (pocore_engine_config__kpi_windows(): 30/90/180/365; retained only 90/180/365), so every client gets
@@ -56,9 +56,9 @@ pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollu
 
 pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
 
-anchors as (
+month_ends as (
 
-    select person_id, snapshot_date as anchor_date
+    select person_id, month_end_date
     from pocore_rollup__person__month_end_lookback
 
 ),
@@ -84,24 +84,24 @@ eligible_gifts as (
 outcomes as (
 
     select
-        anchors.person_id,
-        anchors.anchor_date,
+        month_ends.person_id,
+        month_ends.month_end_date,
         min(case when eligible_gifts.is_qualifying
-                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', max_window, 'anchors.anchor_date') }} as date)
+                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', max_window, 'month_ends.month_end_date') }} as date)
                  then eligible_gifts.gift_date end)                             as next_gave_date,
         {%- for w in windows %}
         max(case when eligible_gifts.is_qualifying
-                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
                  then 1 else 0 end)                                            as gave_{{ w }}d,
         max(case when eligible_gifts.is_first_recurring_payment
-                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
                  then 1 else 0 end)                                            as started_monthly_{{ w }}d,
-        coalesce(sum(case when eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+        coalesce(sum(case when eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
                           then eligible_gifts.amount end), 0)                               as revenue_uncapped_{{ w }}d
         {%- if w in retained_windows %},
         max(case when eligible_gifts.is_recurring_payment
-                  and eligible_gifts.gift_date >= cast({{ dbt.dateadd('day', w - recurring_active_days, 'anchors.anchor_date') }} as date)
-                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+                  and eligible_gifts.gift_date >= cast({{ dbt.dateadd('day', w - recurring_active_days, 'month_ends.month_end_date') }} as date)
+                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
                  then 1 else 0 end)                                            as retained_{{ w }}d
         {%- endif %}
         {%- if not loop.last %},{% endif %}
@@ -110,24 +110,24 @@ outcomes as (
             must not land inside a SQL comment) #}
         {%- for w in long_windows %},
         max(case when eligible_gifts.is_qualifying
-                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
                  then 1 else 0 end)                                            as gave_{{ w }}d,
-        coalesce(sum(case when eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'anchors.anchor_date') }} as date)
+        coalesce(sum(case when eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
                           then eligible_gifts.amount end), 0)                               as revenue_uncapped_{{ w }}d
         {%- endfor %}
-    from anchors
+    from month_ends
     left join eligible_gifts
-        on  eligible_gifts.person_id  = anchors.person_id
-        and eligible_gifts.gift_date > anchors.anchor_date
-        and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', max_lookahead, 'anchors.anchor_date') }} as date)
-    group by anchors.person_id, anchors.anchor_date
+        on  eligible_gifts.person_id  = month_ends.person_id
+        and eligible_gifts.gift_date > month_ends.month_end_date
+        and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', max_lookahead, 'month_ends.month_end_date') }} as date)
+    group by month_ends.person_id, month_ends.month_end_date
 
 )
 
 -- Cap revenue (floor 0, ceiling revenue_cap) and mark which windows have fully elapsed by as_of.
 select
     person_id,
-    anchor_date,
+    month_end_date,
     next_gave_date,
     {%- for w in windows %}
     gave_{{ w }}d,
@@ -137,12 +137,12 @@ select
     {%- if w in retained_windows %}
     retained_{{ w }}d,
     {%- endif %}
-    (cast({{ dbt.dateadd('day', w, 'anchor_date') }} as date) <= {{ pocore_client_config__as_of_date() }}) as is_complete_{{ w }}d
+    (cast({{ dbt.dateadd('day', w, 'month_end_date') }} as date) <= {{ pocore_client_config__as_of_date() }}) as is_complete_{{ w }}d
     {%- if not loop.last %},{% endif %}
     {%- endfor %}
     {%- for w in long_windows %},
     gave_{{ w }}d,
     revenue_uncapped_{{ w }}d,
-    (cast({{ dbt.dateadd('day', w, 'anchor_date') }} as date) <= {{ pocore_client_config__as_of_date() }}) as is_complete_{{ w }}d
+    (cast({{ dbt.dateadd('day', w, 'month_end_date') }} as date) <= {{ pocore_client_config__as_of_date() }}) as is_complete_{{ w }}d
     {%- endfor %}
 from outcomes

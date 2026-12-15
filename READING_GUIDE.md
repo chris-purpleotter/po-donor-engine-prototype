@@ -58,7 +58,7 @@ Routine monthly payments don't count as "gave".
 **5. Who is lapsed at each month-end, looking back.**
 [pocore_rollup__person__month_end_lookback.sql](models/3__rollup/pocore_rollup__person__month_end_lookback.sql),
 read top to bottom:
-- `snapshot_dates`: the month-ends up to as_of.
+- `month_ends`: the month-ends up to as_of.
 - `donor_dates`: every person × every month-end after they were created.
 - `snapshot_gifts`: each of the person's gifts dated on or before the month-end, with `is_real` (not a refund).
 - `per_snapshot`: `last_gift_date`.
@@ -71,7 +71,7 @@ No gift after the month-end is ever used, so nothing peeks ahead.
 
 **6. Did they give in the next 180 days, looking ahead.**
 [pocore_rollup__person__month_end_lookahead.sql](models/3__rollup/pocore_rollup__person__month_end_lookahead.sql):
-- `anchors`: the same person × month-end rows as the lookback.
+- `month_ends`: the same person × month-end rows as the lookback.
 - `outcomes`: `gave_180d = 1` when a qualifying gift falls in (month-end, month-end + 180 days]. The month-end day
   itself belongs to the lookback side.
 - The final select: `is_complete_180d` is true when those 180 days are all on or before as_of. Planning only uses

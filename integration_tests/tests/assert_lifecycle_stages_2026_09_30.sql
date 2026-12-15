@@ -28,7 +28,7 @@ with expected as (
 actual as (
     select person_id, lifecycle_stage
     from {{ ref('pocore_rollup__person__month_end_lookback') }}
-    where snapshot_date = cast('2026-09-30' as date)
+    where month_end_date = cast('2026-09-30' as date)
 )
 
 select e.person_id, e.expected_stage, a.lifecycle_stage as actual_stage

@@ -628,8 +628,7 @@ groups new-donor value by first-gift campaign (hand-worked); stage tenure is han
   | name | means |
   |---|---|
   | `as_of` | data through: yesterday (D3) |
-  | `month_end_date` | the month-end a row describes (`snapshot_date` inside the lookback rollup); the latest is the last month-end on or before `as_of` |
-  | `anchor_date` | a month-end used as the start of an outcome window (lookahead rollup) |
+  | `month_end_date` | the month-end a row describes, in the rollups and finished tables alike; the latest is the last month-end on or before `as_of`. In the lookahead it is also the start (anchor) of every outcome window |
   | `outcome_window_days` / `<N>d` | the follow-up period: "did they give within N days after the month-end?" A segment's primary one is `primary_window_days` in its saved query's meta |
 
   - Package `po_core`. Every engine model and macro starts `pocore`, so none collides with a client model.

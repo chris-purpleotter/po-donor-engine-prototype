@@ -65,7 +65,7 @@ from pocore_event__gift
 -- the stage at the month-end before the gift's month (the first of the gift's month, minus one day)
 left join pocore_rollup__person__month_end_lookback
     on  pocore_rollup__person__month_end_lookback.person_id     = pocore_event__gift.person_id
-    and pocore_rollup__person__month_end_lookback.snapshot_date
+    and pocore_rollup__person__month_end_lookback.month_end_date
         = cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'pocore_event__gift.gift_date')) }} as date)
 left join client_gifts
     on cast(client_gifts.gift_id as {{ dbt.type_string() }}) = pocore_event__gift.gift_id

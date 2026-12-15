@@ -41,9 +41,9 @@
   where they came from (previous_lifecycle_stage), and how long people have been in it, at any month-end, any filter.
 
   Built by joining the two rollups 1:1 on (person_id, month-end): the lookahead has exactly one
-  row per lookback row (its anchors are the lookback's snapshot dates), so the inner join drops
+  row per lookback row (its month_ends are the lookback's snapshot dates), so the inner join drops
   nothing. Column lists: macro pocore_columns__person_month_end (looking back) and the KPI /
-  long-run windows (looking ahead); snapshot_date is renamed month_end_date here.
+  long-run windows (looking ahead). Both rollups call the date month_end_date (0.24.0).
 #}
 
 {%- set windows = pocore_engine_config__kpi_windows() -%}
@@ -64,8 +64,8 @@ stage_changes as (
 
     select
         person_id,
-        snapshot_date,
-        lag(lifecycle_stage) over (partition by person_id order by snapshot_date)      as previous_lifecycle_stage,
+        month_end_date,
+        lag(lifecycle_stage) over (partition by person_id order by month_end_date)      as previous_lifecycle_stage,
         lifecycle_stage
     from pocore_rollup__person__month_end_lookback
 
@@ -77,7 +77,7 @@ stage_runs as (
     select
         stage_changes.*,
         sum(case when previous_lifecycle_stage is null or previous_lifecycle_stage <> lifecycle_stage then 1 else 0 end)
-            over (partition by person_id order by snapshot_date rows between unbounded preceding and current row) as stage_run_number
+            over (partition by person_id order by month_end_date rows between unbounded preceding and current row) as stage_run_number
     from stage_changes
 
 ),
@@ -87,10 +87,10 @@ stage_tenure as (
 
     select
         stage_runs.person_id,
-        stage_runs.snapshot_date,
+        stage_runs.month_end_date,
         stage_runs.previous_lifecycle_stage,
-        min(stage_runs.snapshot_date) over (partition by stage_runs.person_id, stage_runs.stage_run_number) as stage_entered_month_end,
-        min(stage_runs.snapshot_date) over ()                                                             as first_month_end_date
+        min(stage_runs.month_end_date) over (partition by stage_runs.person_id, stage_runs.stage_run_number) as stage_entered_month_end,
+        min(stage_runs.month_end_date) over ()                                                             as first_month_end_date
     from stage_runs
 
 ),
@@ -99,10 +99,10 @@ stage_tenure_columns as (
 
     select
         stage_tenure.person_id,
-        stage_tenure.snapshot_date,
+        stage_tenure.month_end_date,
         stage_tenure.previous_lifecycle_stage,
         stage_tenure.stage_entered_month_end,
-        {{ dbt.datediff('stage_tenure.stage_entered_month_end', 'stage_tenure.snapshot_date', 'month') }} as months_since_stage_entered,
+        {{ dbt.datediff('stage_tenure.stage_entered_month_end', 'stage_tenure.month_end_date', 'month') }} as months_since_stage_entered,
         -- unknown start: the run begins at the first month-end we look at, and the person may have existed before
         -- that month (created before it, or no created date)
         stage_tenure.stage_entered_month_end = stage_tenure.first_month_end_date
@@ -116,7 +116,7 @@ stage_tenure_columns as (
 
 select
     pocore_rollup__person__month_end_lookback.person_id,
-    pocore_rollup__person__month_end_lookback.snapshot_date                        as month_end_date,
+    pocore_rollup__person__month_end_lookback.month_end_date,
 
     -- state as of month_end_date (looking back): the column list in macros/columns/pocore_columns__person_month_end.sql
     {%- for c in pocore_columns__person_month_end() %}
@@ -156,9 +156,9 @@ select
 from pocore_rollup__person__month_end_lookback
 inner join pocore_rollup__person__month_end_lookahead
     on  pocore_rollup__person__month_end_lookahead.person_id   = pocore_rollup__person__month_end_lookback.person_id
-    and pocore_rollup__person__month_end_lookahead.anchor_date = pocore_rollup__person__month_end_lookback.snapshot_date
+    and pocore_rollup__person__month_end_lookahead.month_end_date = pocore_rollup__person__month_end_lookback.month_end_date
 inner join stage_tenure_columns
     on  stage_tenure_columns.person_id     = pocore_rollup__person__month_end_lookback.person_id
-    and stage_tenure_columns.snapshot_date = pocore_rollup__person__month_end_lookback.snapshot_date
+    and stage_tenure_columns.month_end_date = pocore_rollup__person__month_end_lookback.month_end_date
 inner join pocore__person
     on pocore__person.person_id = pocore_rollup__person__month_end_lookback.person_id

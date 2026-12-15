@@ -32,7 +32,7 @@ bounds as (
     from (
         select min(gift_date) as first_day from pocore_event__gift
         union all
-        select cast({{ dbt.date_trunc('month', 'min(snapshot_date)') }} as date) from pocore_rollup__person__month_end_lookback
+        select cast({{ dbt.date_trunc('month', 'min(month_end_date)') }} as date) from pocore_rollup__person__month_end_lookback
         union all
         select cast(min(created_at) as date) from pocore_entity__person
     ) as candidate_starts

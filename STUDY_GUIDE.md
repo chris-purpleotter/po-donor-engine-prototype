@@ -418,7 +418,7 @@ what you'd add to the seeds to cover a downgrade.
 | Term | Meaning | Where |
 |---|---|---|
 | **as_of** | Data through: yesterday. Nothing dated after it enters the engine (gifts after it are only in reconciliation). A window is complete only if it ends by then. | `pocore_client_config__as_of_date` |
-| **Month-end** | Each of the last `snapshot_lookback_months` month-ends ≤ as_of. Called `snapshot_date` in the lookback rollup, `month_end_date` on finished tables, `anchor_date` in the lookahead. Lookback ≤ month-end, lookahead > it. | `pocore_rollup__person__month_end_lookback` / `_lookahead` |
+| **Month-end** | Each of the last `snapshot_lookback_months` month-ends ≤ as_of. Called `month_end_date` everywhere, rollups included (0.24.0). Lookback ≤ month-end, lookahead > it. | `pocore_rollup__person__month_end_lookback` / `_lookahead` |
 | **KPI-eligible** | The gift counts toward giving behaviour (conform decides, in plain SQL; suggested default `cash`, `pledge_payment`, `daf`). Ineligible gifts stay in with `exclusion_reason`. | conform (`conform_gifts`) |
 | **Qualifying gift** | Counts as "gave": eligible, not a refund, and one-time **or** the first payment of a recurring schedule. | `pocore_event__gift.is_qualifying` |
 | **Lifecycle stage** | One per person per month-end, first match wins: sustainer, new (≤ 90 days), active (≤ 365), lapsed (366-730), deep_lapsed, prospect. | lookback rollup, `pocore_engine_config__lifecycle_stages` |

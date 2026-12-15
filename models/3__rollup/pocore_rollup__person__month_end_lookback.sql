@@ -1,12 +1,12 @@
 {#
-  pocore_rollup__person__month_end_lookback — ONE ROW PER PERSON x MONTH-END (snapshot_date), from
+  pocore_rollup__person__month_end_lookback — ONE ROW PER PERSON x MONTH-END (month_end_date), from
   the first month-end on or after the person's created_at. Every value is computed AS OF that
   date, from KPI-eligible gifts dated on or before it only (SPEC §5, D6): no peeking ahead.
   This column list is the menu for segment rules (published as pocore_columns__person_month_end).
 
   Design (simple on purpose):
-    1. snapshot_dates   : the last snapshot_lookback_months month-ends up to as_of (dbt.date_spine, portable)
-    2. donor_dates      : every person x every snapshot date on or after their created_at
+    1. month_ends   : the last snapshot_lookback_months month-ends up to as_of (dbt.date_spine, portable)
+    2. person_month_ends : every person x every month-end on or after their created_at
     3. snapshot_gifts / per_snapshot : join each row to the person's gifts dated on/before the snapshot, mark each
                           gift's windows once, then aggregate
     4. with_last_gift   : add the last gift's amount and the days_since_* values
@@ -54,12 +54,12 @@ with
 
     -- Step 1: snapshot dates = month-ends on or before as_of (never a future date). If as_of is
     -- mid-month, its own month has no month-end yet and is dropped, leaving one fewer snapshot.
-    snapshot_dates as (
+    month_ends as (
 
         select
             cast(
                 {{ dbt.last_day("cast(date_month as date)", "month") }} as date
-            ) as snapshot_date
+            ) as month_end_date
         from month_starts
         where
             cast({{ dbt.last_day("cast(date_month as date)", "month") }} as date)
@@ -67,14 +67,13 @@ with
 
     ),
 
-    -- Step 2: every person at every snapshot date on or after the day their record was created.
-    -- (Named donor_dates, though it includes prospects.)
-    donor_dates as (
+    -- Step 2: every person at every month-end on or after the day their record was created.
+    person_month_ends as (
 
-        select pocore_entity__person.person_id, snapshot_dates.snapshot_date
+        select pocore_entity__person.person_id, month_ends.month_end_date
         from pocore_entity__person
-        cross join snapshot_dates
-        where pocore_entity__person.created_at <= snapshot_dates.snapshot_date
+        cross join month_ends
+        where pocore_entity__person.created_at <= month_ends.month_end_date
 
     ),
 
@@ -88,7 +87,7 @@ with
     ),
 
     -- Step 3a: each person x snapshot date with their gifts dated on or before it (people with no gifts yet keep one
-    -- row with nulls: left join), and which window each gift falls in. Windows, all ending at the snapshot_date:
+    -- row with nulls: left join), and which window each gift falls in. Windows, all ending at the month_end_date:
     --   in_12m          gift_date after the same day 12 months earlier
     --   in_ytd          same calendar year as the snapshot (not fiscal year)
     --   in_prior_year   the calendar year before the snapshot's
@@ -96,8 +95,8 @@ with
     snapshot_gifts as (
 
         select
-            donor_dates.person_id,
-            donor_dates.snapshot_date,
+            person_month_ends.person_id,
+            person_month_ends.month_end_date,
             gifts.gift_date,
             gifts.amount,
             gifts.gift_number,
@@ -105,14 +104,14 @@ with
             gifts.is_recurring_payment,
             gifts.is_reactivation_gift,
             not gifts.is_refund                                                                     as is_real,
-            gifts.gift_date > {{ dbt.dateadd("month", -12, "donor_dates.snapshot_date") }}          as in_12m,
-            extract(year from gifts.gift_date) = extract(year from donor_dates.snapshot_date)       as in_ytd,
-            extract(year from gifts.gift_date) = extract(year from donor_dates.snapshot_date) - 1   as in_prior_year
-        from donor_dates
+            gifts.gift_date > {{ dbt.dateadd("month", -12, "person_month_ends.month_end_date") }}          as in_12m,
+            extract(year from gifts.gift_date) = extract(year from person_month_ends.month_end_date)       as in_ytd,
+            extract(year from gifts.gift_date) = extract(year from person_month_ends.month_end_date) - 1   as in_prior_year
+        from person_month_ends
         left join
             gifts
-            on gifts.person_id = donor_dates.person_id
-            and gifts.gift_date <= donor_dates.snapshot_date
+            on gifts.person_id = person_month_ends.person_id
+            and gifts.gift_date <= person_month_ends.month_end_date
 
     ),
 
@@ -122,7 +121,7 @@ with
 
         select
             person_id,
-            snapshot_date,
+            month_end_date,
 
             -- the first real gift (is_first_gift: eligible, not a refund; one per person), once it has happened
             max(case when is_first_gift then gift_date end)                     as first_gift_date,
@@ -147,7 +146,7 @@ with
             coalesce(sum(case when in_prior_year then amount end), 0)           as net_giving_prior_year
 
         from snapshot_gifts
-        group by person_id, snapshot_date
+        group by person_id, month_end_date
 
     ),
 
@@ -157,13 +156,13 @@ with
         select
             per_snapshot.*,
             last_gift.amount as last_gift_amount,
-            {{ dbt.datediff("per_snapshot.last_gift_date", "per_snapshot.snapshot_date", "day") }}
+            {{ dbt.datediff("per_snapshot.last_gift_date", "per_snapshot.month_end_date", "day") }}
             as days_since_last_gift,
-            {{ dbt.datediff("per_snapshot.first_gift_date", "per_snapshot.snapshot_date", "day") }}
+            {{ dbt.datediff("per_snapshot.first_gift_date", "per_snapshot.month_end_date", "day") }}
             as days_since_first_gift,
-            {{ dbt.datediff("per_snapshot.last_recurring_date", "per_snapshot.snapshot_date", "day") }}
+            {{ dbt.datediff("per_snapshot.last_recurring_date", "per_snapshot.month_end_date", "day") }}
             as days_since_last_recurring,
-            {{ dbt.datediff("per_snapshot.last_reactivation_date", "per_snapshot.snapshot_date", "day") }}
+            {{ dbt.datediff("per_snapshot.last_reactivation_date", "per_snapshot.month_end_date", "day") }}
             as days_since_reactivation
         from per_snapshot
         -- the latest real gift: gift_number is unique per person among real gifts
@@ -200,7 +199,7 @@ with
 
 select
     flagged.person_id,
-    flagged.snapshot_date,
+    flagged.month_end_date,
 
     -- first gift
     flagged.first_gift_date,

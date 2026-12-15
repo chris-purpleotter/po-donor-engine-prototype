@@ -16,6 +16,10 @@
   left on your people model is copied as a client column and not used for cost. Copy
   `foundation__person.yml` and `foundation__person__acquisition.yml` from `integration_reference/` again.
 
+- One name for the month-end: the internal rollups' `snapshot_date` (lookback) and `anchor_date` (lookahead) are now
+  `month_end_date`, as on the finished tables. Only matters if you query `pocore_internal` directly. No number changes
+  (test project compared row for row).
+
 ## 0.23.0
 
 - **Breaking: the standard segments are engine columns.** `pocore__person__month_end` gains `is_std_prospect_v1`,
