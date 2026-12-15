@@ -29,8 +29,7 @@
   completed it, so every donor in the row contributes a whole window. Earlier donors' later gifts
   still go into their own month numbers; only the cut-off is set by the last donor.
 
-  Inputs: pocore__person__acquisition (who had a cost, and how much),
-  pocore__gift, pocore__person.
+  Inputs: pocore__person__acquisition (who had a cost, how much, first gift date), pocore__gift.
 #}
 
 {%- set max_months = 60 -%}
@@ -41,61 +40,34 @@ with
 
 pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore__person as (select * from {{ ref('pocore__person') }}),
-
 pocore__person__acquisition as (select * from {{ ref('pocore__person__acquisition') }}),
 
--- Individuals with a recruitment cost above $0 (the only donors this table is about).
-paid_donors as (
+-- One row per new donor with a recruitment cost above $0 (the only donors this table is about): channel, cost,
+-- first gift date, recruiting year. pocore__person__acquisition is individuals only, channel 'unknown' when empty.
+donors as (
 
     select
-        pocore__person__acquisition.person_id,
-        pocore__person__acquisition.acquisition_channel,
-        pocore__person__acquisition.acquisition_cost
+        person_id,
+        acquisition_channel,
+        acquisition_cost,
+        first_gift_date,
+        acquisition_year                                                    as recruiting_year
     from pocore__person__acquisition
-    inner join pocore__person
-        on pocore__person.person_id = pocore__person__acquisition.person_id
-    where pocore__person.person_type = 'individual'
-      and pocore__person__acquisition.acquisition_cost > 0
+    where acquisition_cost > 0
 
 ),
 
--- Their KPI-eligible gifts (refunds included, as negative amounts) up to as_of.
+-- Their KPI-eligible gifts (refunds included, as negative amounts).
 eligible_gifts as (
 
     select
         pocore__gift.person_id,
         pocore__gift.gift_date,
-        pocore__gift.amount,
-        pocore__gift.is_first_gift
+        pocore__gift.amount
     from pocore__gift
-    inner join paid_donors
-        on paid_donors.person_id = pocore__gift.person_id
+    inner join donors
+        on donors.person_id = pocore__gift.person_id
     where pocore__gift.is_kpi_eligible
-
-),
-
-first_gifts as (
-
-    select person_id, min(gift_date) as first_gift_date
-    from eligible_gifts
-    where is_first_gift
-    group by person_id
-
-),
-
--- One row per paid donor with a first gift by as_of: channel, cost, first gift date, recruiting year.
-donors as (
-
-    select
-        paid_donors.person_id,
-        paid_donors.acquisition_channel,
-        paid_donors.acquisition_cost,
-        first_gifts.first_gift_date,
-        {{ pocore_helpers__fiscal_year('first_gifts.first_gift_date') }}            as recruiting_year
-    from paid_donors
-    inner join first_gifts
-        on first_gifts.person_id = paid_donors.person_id
 
 ),
 

@@ -21,8 +21,8 @@
   Every donor gets a row for every age, observed or not, so a cohort's size is the same at every age.
   Individuals only, KPI-eligible gifts only, gifts on or before as_of (as everywhere else).
 
-  Inputs: pocore__gift (gifts and their flags), pocore__person (channel, type),
-  pocore__person__acquisition (cost per new donor). The cohort roll-up is
+  Inputs: pocore__person__acquisition (who the donors are: first gift, channel, cost per new donor),
+  pocore__gift (gifts and their flags). The cohort roll-up is
   pocore_cohort__first_gift__age.
 #}
 
@@ -40,27 +40,24 @@ with
 
 pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore__person as (select * from {{ ref('pocore__person') }}),
-
 pocore__person__acquisition as (select * from {{ ref('pocore__person__acquisition') }}),
 
--- Individuals only, with their channel and acquisition cost. The cost comes from
--- pocore__person__acquisition: the client's per-person cost, or else the channel's
--- spend that fiscal year / its new donors that year.
-people as (
+-- One row per donor (an individual with a first gift), from pocore__person__acquisition: first gift date (the cohort
+-- they belong to), its fiscal year, channel ('unknown' when empty) and acquisition cost (null without cost data: the
+-- client's per-person cost, or else the channel's spend that fiscal year / its new donors that year).
+donors as (
 
     select
-        pocore__person.person_id,
-        coalesce(pocore__person.acquisition_channel, 'unknown')  as acquisition_channel,
-        pocore__person__acquisition.acquisition_cost            as acquisition_cost  -- null without cost data
-    from pocore__person
-    left join pocore__person__acquisition
-        on pocore__person__acquisition.person_id = pocore__person.person_id
-    where pocore__person.person_type = 'individual'
+        person_id,
+        first_gift_date,
+        acquisition_year                                                    as cohort_year,
+        acquisition_channel,
+        acquisition_cost
+    from pocore__person__acquisition
 
 ),
 
--- KPI-eligible gifts (refunds included, as negative amounts) of those individuals, up to as_of.
+-- Their KPI-eligible gifts (refunds included, as negative amounts).
 eligible_gifts as (
 
     select
@@ -70,19 +67,9 @@ eligible_gifts as (
         pocore__gift.is_qualifying,
         pocore__gift.is_first_gift
     from pocore__gift
-    inner join people
-        on people.person_id = pocore__gift.person_id
+    inner join donors
+        on donors.person_id = pocore__gift.person_id
     where pocore__gift.is_kpi_eligible
-
-),
-
--- One row per donor: the date of their first gift (the cohort they belong to).
-first_gifts as (
-
-    select person_id, min(gift_date) as first_gift_date
-    from eligible_gifts
-    where is_first_gift
-    group by person_id
 
 ),
 
@@ -102,11 +89,10 @@ horizons as (
 person_ages as (
 
     select
-        first_gifts.person_id,
-        first_gifts.first_gift_date,
+        donors.*,
         horizons.age_months,
-        cast({{ dbt.dateadd('month', 'horizons.age_months', 'first_gifts.first_gift_date') }} as date) as window_end
-    from first_gifts
+        cast({{ dbt.dateadd('month', 'horizons.age_months', 'donors.first_gift_date') }} as date) as window_end
+    from donors
     cross join horizons
 
 ),
@@ -136,7 +122,7 @@ donor_ages as (
 select
     person_ages.person_id,
     person_ages.first_gift_date,
-    {{ pocore_helpers__fiscal_year('person_ages.first_gift_date') }}                             as cohort_year,
+    person_ages.cohort_year,
     person_ages.age_months,
     person_ages.window_end,
     coalesce(window_totals.given_to_date, 0)                                                    as given_to_date,
@@ -145,11 +131,9 @@ select
     -- written as window_end <= as_of + 1 day
     person_ages.window_end
         <= cast({{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }} as date)       as is_observed,
-    people.acquisition_channel,
-    people.acquisition_cost
+    person_ages.acquisition_channel,
+    person_ages.acquisition_cost
 from person_ages
-inner join people
-    on people.person_id = person_ages.person_id
 left join window_totals
     on  window_totals.person_id  = person_ages.person_id
     and window_totals.age_months = person_ages.age_months
