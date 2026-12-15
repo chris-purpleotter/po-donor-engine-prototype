@@ -11,13 +11,16 @@
       started_monthly_<N>d (signed up to a new monthly plan),
       revenue_<N>d (capped), revenue_uncapped_<N>d, retained_<N>d, and is_complete_<N>d
       (false while the window hasn't fully happened yet: never treat those as final), and
-      next_gave_date (the first qualifying gift in the 365 days after; null if none).
+      next_gave_date / days_to_next_gift (the first qualifying gift in the 1095 days after; null if none) with
+      days_observed (how long we have watched, at most 1095 days), so a null reads "not in days_observed days".
     LONG-RUN (v0.11.0): gave_730d / gave_1095d, revenue_uncapped_730d / _1095d and is_complete_730d /
       _1095d: did they give, and how much, within 2 and 3 years. Same definitions as the 365-day
       columns; not test windows (no baselines or power are built for them).
 
-  This is the table every engine baseline is built from, and a leakage-safe training set
-  for prediction models (features as of each month-end, outcomes after it).
+  This is the table every engine baseline is built from, and a training set for prediction models
+  IF features and targets are kept apart: features are the looking-back columns; targets are the
+  looking-ahead ones (every *_<N>d column, is_complete_*, next_gave_date, days_to_next_gift,
+  days_observed). Using a looking-ahead column as a feature leaks the answer.
 
   Not summable across month-ends: lifetime, 12-month, year-to-date and prior-year values are
   running totals as of each month-end, and outcome windows overlap. Sum across PEOPLE at one
@@ -138,6 +141,8 @@ select
 
     -- outcomes after month_end_date
     pocore_rollup__person__month_end_lookahead.next_gave_date,
+    pocore_rollup__person__month_end_lookahead.days_to_next_gift,
+    pocore_rollup__person__month_end_lookahead.days_observed,
     {%- for w in windows %}
     pocore_rollup__person__month_end_lookahead.gave_{{ w }}d,
     pocore_rollup__person__month_end_lookahead.started_monthly_{{ w }}d,

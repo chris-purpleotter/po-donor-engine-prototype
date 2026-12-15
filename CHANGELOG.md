@@ -16,6 +16,12 @@
   left on your people model is copied as a client column and not used for cost. Copy
   `foundation__person.yml` and `foundation__person__acquisition.yml` from `integration_reference/` again.
 
+- The next gift as survival data. `next_gave_date` now looks 1095 days ahead (it stopped at 365 for the report's old
+  "When they gave" bars, removed in 0.11.0), and `pocore__person__month_end` gains `days_to_next_gift` and
+  `days_observed` (days to as_of, at most 1095): time to the event plus how long we watched, so a null means "not in
+  days_observed days". Rows whose next gift is 366-1095 days away now have a `next_gave_date` (43 rows on the test
+  project); nothing else changes. The month-end descriptions now say which columns are features and which are
+  targets (leakage).
 - One name for the month-end: the internal rollups' `snapshot_date` (lookback) and `anchor_date` (lookahead) are now
   `month_end_date`, as on the finished tables. Only matters if you query `pocore_internal` directly. No number changes
   (test project compared row for row).

@@ -29,10 +29,13 @@
                 so there is no retained_30d.
     is_complete_Nd  the whole window has elapsed by as_of. Incomplete windows are
                     partial and must never be treated as final.
-    next_gave_date  the date of the first QUALIFYING gift in the longest KPI window (365 days) after
-                    the month-end; null if none. The same gifts gave_Nd counts, so
-                    gave_Nd = 1 exactly when next_gave_date <= anchor + N days. It says WHEN the
-                    segment's people gave (the report's "when they gave" bars, by calendar month).
+    next_gave_date  the date of the first QUALIFYING gift in the 1095 days after the month-end (the
+                    longest window); null if none. The same gifts gave_Nd counts, so gave_Nd = 1
+                    exactly when next_gave_date <= anchor + N days.
+    days_to_next_gift   days from the month-end to next_gave_date; null if none.
+    days_observed   days from the month-end to as_of, at most 1095: how long we have watched. A null
+                    days_to_next_gift means "no gift in days_observed days", never "never gave"
+                    (survival data: the time to the event plus how long we watched).
 
   LONG-RUN windows (pocore_engine_config__long_windows(): 730, 1095 days; v0.11.0): gave_Nd,
   revenue_uncapped_Nd and is_complete_Nd only, with the same definitions. Not KPI windows: no
@@ -42,8 +45,7 @@
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
 {%- set long_windows = pocore_engine_config__long_windows() -%}
-{%- set max_window = windows | max -%}          {#- longest KPI window (365): bounds next_gave_date -#}
-{%- set max_lookahead = long_windows | max -%}  {#- longest window of all (1095): bounds the gift join -#}
+{%- set max_lookahead = long_windows | max -%}  {#- longest window of all (1095): bounds the gift join, next_gave_date and days_observed -#}
 {%- set revenue_cap = var('revenue_cap') -%}
 {%- if revenue_cap is none -%}
     {{ exceptions.raise_compiler_error("po_core: revenue_cap must be a number (it caps per-person revenue so outliers don't swamp means); null is not allowed") }}
@@ -86,9 +88,7 @@ outcomes as (
     select
         month_ends.person_id,
         month_ends.month_end_date,
-        min(case when eligible_gifts.is_qualifying
-                  and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', max_window, 'month_ends.month_end_date') }} as date)
-                 then eligible_gifts.gift_date end)                             as next_gave_date,
+        min(case when eligible_gifts.is_qualifying then eligible_gifts.gift_date end)    as next_gave_date,  -- the join stops at 1095 days
         {%- for w in windows %}
         max(case when eligible_gifts.is_qualifying
                   and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
@@ -129,6 +129,8 @@ select
     person_id,
     month_end_date,
     next_gave_date,
+    {{ dbt.datediff('month_end_date', 'next_gave_date', 'day') }}                         as days_to_next_gift,
+    least({{ dbt.datediff('month_end_date', pocore_client_config__as_of_date(), 'day') }}, {{ max_lookahead }}) as days_observed,
     {%- for w in windows %}
     gave_{{ w }}d,
     started_monthly_{{ w }}d,

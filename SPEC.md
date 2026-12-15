@@ -195,8 +195,11 @@ report, never in power or results.
 **The window is part of the column name, fixed by the engine:** 30 / 90 / 180 / 365 days (`retained`: 90 / 180 /
 365), so every client gets the same columns on `pocore__person__month_end`: `gave_<N>d`, `started_monthly_<N>d`,
 `retained_<N>d`, `revenue_<N>d` (capped), `revenue_uncapped_<N>d`, `is_complete_<N>d`. Long-run columns at 730 and
-1095 days (`gave`, `revenue_uncapped`, `is_complete`) are descriptive only. Only the window agreed before launch
-counts as a test result.
+1095 days (`gave`, `revenue_uncapped`, `is_complete`) are descriptive only, and so is the next gift as survival data:
+`next_gave_date` / `days_to_next_gift` (the first qualifying gift within 1095 days) with `days_observed` (days to
+`as_of`, at most 1095), so a null reads "no gift in `days_observed` days", never "never gave". Only the window agreed
+before launch counts as a test result. Every looking-ahead column is a target: in a prediction model, features come
+from the looking-back columns only.
 
 | kpi | type | typical segment / framing |
 |---|---|---|
