@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking: the macro `pocore_engine_config__default_kpi_eligible` is gone.** Which gifts count is conform's
+  decision, so conform now writes `is_kpi_eligible` and `exclusion_reason` as plain SQL. The contract doesn't change.
+  To move, replace the macro call with the condition it stood for, `gift_category in ('cash', 'pledge_payment', 'daf')`
+  (the suggested default, SPEC §6.2), plus your own rules. If you passed a literal such as `'cash'`, the call was
+  always true: write `true`, or the condition on your `gift_category`.
+
 ## 0.23.0
 
 - **Breaking: the standard segments are engine columns.** `pocore__person__month_end` gains `is_std_prospect_v1`,

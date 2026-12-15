@@ -104,7 +104,7 @@ models:
                 values: ['cash', 'pledge_payment', 'matching', 'daf', 'grant', 'bequest', 'in_kind', 'other']
       - name: is_kpi_eligible
         data_type: boolean
-        description: "Conform's decision (default via pocore_engine_config__default_kpi_eligible + client rules)."
+        description: "Conform's decision, in plain SQL: the suggested default (cash, pledge_payment, daf count) plus the client's own rules (SPEC §6.2)."
         data_tests: [not_null]
       - name: exclusion_reason
         data_type: string

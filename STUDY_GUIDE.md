@@ -87,7 +87,7 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 1. `README.md`, then `VISION.md` (the frame), then SPEC §1, §2, §6.0-§6.2.
 2. `dbt_project.yml`: the folder → schema / tag mapping and the commented `vars: po_core:` block (every client setting with its default).
 3. `macros/client_config/pocore_client_config__module.sql` (module defaults, unknown keys rejected, the migration guard) and `pocore_client_config__module_enabled.sql`.
-4. `macros/engine_config/`: `pocore_engine_config__kpi_windows`, `__active_days`, `__lifecycle_stages`, `__measures`, `__bands`, `__default_kpi_eligible`, `__version`.
+4. `macros/engine_config/`: `pocore_engine_config__kpi_windows`, `__active_days`, `__lifecycle_stages`, `__measures`, `__bands`, `__version`.
 5. `models/1__input/pocore_input__people.sql`, `pocore_input__gifts.sql`, `pocore_input__spend.sql`, and `_pocore_input.yml` (contract tests; generic tests in `tests/generic/`). Then `macros/client_config/pocore_client_config__client_columns.sql` (the client's own columns).
 6. The conform layers side by side: `integration_tests/models/conform/*.sql` (small, hand-made) and `demo-client/models/conform/*.sql`.
 
@@ -419,7 +419,7 @@ what you'd add to the seeds to cover a downgrade.
 |---|---|---|
 | **as_of** | Data through: yesterday. Nothing dated after it enters the engine (gifts after it are only in reconciliation). A window is complete only if it ends by then. | `pocore_client_config__as_of_date` |
 | **Month-end** | Each of the last `snapshot_lookback_months` month-ends ≤ as_of. Called `snapshot_date` in the lookback rollup, `month_end_date` on finished tables, `anchor_date` in the lookahead. Lookback ≤ month-end, lookahead > it. | `pocore_rollup__person__month_end_lookback` / `_lookahead` |
-| **KPI-eligible** | The gift counts toward giving behaviour (conform decides; engine default `cash`, `pledge_payment`, `daf`). Ineligible gifts stay in with `exclusion_reason`. | `pocore_engine_config__default_kpi_eligible`, conform |
+| **KPI-eligible** | The gift counts toward giving behaviour (conform decides, in plain SQL; suggested default `cash`, `pledge_payment`, `daf`). Ineligible gifts stay in with `exclusion_reason`. | conform (`conform_gifts`) |
 | **Qualifying gift** | Counts as "gave": eligible, not a refund, and one-time **or** the first payment of a recurring schedule. | `pocore_event__gift.is_qualifying` |
 | **Lifecycle stage** | One per person per month-end, first match wins: sustainer, new (≤ 90 days), active (≤ 365), lapsed (366-730), deep_lapsed, prospect. | lookback rollup, `pocore_engine_config__lifecycle_stages` |
 | **Stage tenure** | Months in the current stage's unbroken run; 0 = entered at this month-end. Start unknown when the run starts at the first month-end the engine sees. | `pocore__person__month_end` |

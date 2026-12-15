@@ -30,7 +30,8 @@ the 180 days after it** (stops 4, 6). Everything else counts and labels.
 where meaning lives. For this number it decides:
 - which rows are gifts (Closed Won, not pledges or failed payments);
 - `gift_type` (one-time or recurring) and `recurring_schedule_id` (which monthly series an instalment belongs to);
-- `is_refund`, and `is_kpi_eligible` (here every gift is `'cash'`, eligible by the engine's default macro);
+- `is_refund`, and `is_kpi_eligible` with its `exclusion_reason`, written as plain SQL (here every gift is cash, so
+  every gift counts);
 - `person_type` and `is_deceased`.
 
 If a number looks wrong, look here first.

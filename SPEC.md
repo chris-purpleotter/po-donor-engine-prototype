@@ -366,15 +366,19 @@ or lifecycle stage (see D7). The engine derives those from `gifts`.
 - Soft credits are the one exception: they aren't revenue rows, and including them would double-count.
 - Client-specific rules ("exclude the capital campaign", "event tickets above fair market value only") set `is_kpi_eligible = false` with an `exclusion_reason`. They never delete the row.
 
-The engine ships the default as a macro, which conform calls and extends:
+The suggested default is that `cash`, `pledge_payment` and `daf` count. Conform writes both columns as plain SQL, the
+default plus the client's own rules, and keeps them in agreement:
 
 ```sql
-{{ po_core.pocore_engine_config__default_kpi_eligible('gift_category') }}   -- cash, pledge_payment, daf
-    and campaign_code != 'CAPITAL-2026'                        -- client rule
-    as is_kpi_eligible
+gift_category in ('cash', 'pledge_payment', 'daf')
+    and coalesce(campaign_code, '') != 'CAPITAL-2026'          as is_kpi_eligible,   -- client rule
+case
+    when gift_category not in ('cash', 'pledge_payment', 'daf') then 'category_' || gift_category
+    when campaign_code = 'CAPITAL-2026'                         then 'capital_campaign'
+end                                                             as exclusion_reason
 ```
 
-`is_kpi_eligible` is client-specific by design. Cross-client benchmarks recompute eligibility from `gift_category` with the default rule and ignore the flag.
+`is_kpi_eligible` is client-specific by design. Cross-client benchmarks recompute eligibility from `gift_category` with the suggested default and ignore the flag.
 
 **Unlinked recurring payments (known gap, partly covered).** If a recurring payment arrives without its `recurring_schedule_id`, conform may label it `one_time`. No contract rule is broken, but the routine payment then counts as "gave again" and inflates the `gave` KPI. Three layers of defence:
 
