@@ -135,8 +135,9 @@ Tests: engine logic is checked by dbt tests on the fixture; the saved queries' r
 
 ### 3.1 Test planning (pocore-insights `planning.py`, from the `segment_<id>` saved queries)
 
-For each segment, one MetricFlow query of the month-end metrics (people, finished people, successes and revenue in
-the window) by month-end, filtered to the segment's column; the rest is plain Python. A month-end whose window hasn't
+One MetricFlow query for all segments: the month-end metrics (people, finished people and revenue in each window) by
+month-end, grouped by every segment column and KPI flag; each segment adds up the rows where its column is true (one
+grouped query costs about what one segment did). The rest is plain Python. A month-end whose window hasn't
 finished is never pooled. Three rates, each pooled over finished month-ends (Σ successes ÷ Σ people):
 
 | rate | month-ends | use |
