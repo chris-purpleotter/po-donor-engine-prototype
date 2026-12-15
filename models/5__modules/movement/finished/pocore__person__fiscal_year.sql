@@ -60,10 +60,10 @@ fiscal_year_ends as (
     group by fiscal_year
 ),
 
--- Individuals and the attributes shown on every row.
+-- Individuals (who they are: the person entity).
 people as (
 
-    select person_id, created_at, is_deceased, region, acquisition_channel, acquisition_theme
+    select person_id, created_at
     from pocore__person
     where person_type = 'individual'
 
@@ -224,10 +224,6 @@ select
     with_giving.person_id,
     with_giving.fiscal_year,
     with_giving.cohort_year,
-    people.is_deceased,
-    people.region,
-    people.acquisition_channel,
-    people.acquisition_theme,
     with_giving.gave,
     with_giving.gifts,
     with_giving.amount_given,
@@ -265,8 +261,6 @@ select
     with_giving.is_partial_year
 from with_giving
 cross join bounds
-inner join people
-    on people.person_id = with_giving.person_id
 inner join fiscal_year_ends
     on fiscal_year_ends.fiscal_year = with_giving.fiscal_year
 left join year_dates

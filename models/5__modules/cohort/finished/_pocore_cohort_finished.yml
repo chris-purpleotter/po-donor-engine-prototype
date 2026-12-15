@@ -93,7 +93,6 @@ models:
       - name: created_date
         data_tests: [not_null]
       - name: signup_year
-      - name: acquisition_channel
       - name: age_months
       - name: window_end
       - name: first_gift_date

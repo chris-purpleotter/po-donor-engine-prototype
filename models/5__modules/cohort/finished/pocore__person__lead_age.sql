@@ -10,7 +10,6 @@
 
     created_date      the person's created date (people.created_at): the sign-up
     signup_year       fiscal year of created_date
-    acquisition_channel  people.acquisition_channel ('unknown' when empty)
     age_months        3, 6, 12, 24, 36 or 60 (fixed: the benchmark reports 12, 24 and 60)
     window_end        created_date + age_months: the window is [created_date, window_end)
     first_gift_date   their first gift (pocore__person__acquisition), null if they never gave
@@ -21,7 +20,7 @@
                       unknown (report conversion with has_gift_history = true)
 
   Every lead gets a row for every age, observed or not, so a sign-up year's size is the same at every age.
-  Individuals only, like every cohort table.
+  Individuals only, like every cohort table. Who the lead is (channel, region): the person entity.
 #}
 
 {%- set ages = [3, 6, 12, 24, 36, 60] -%}
@@ -46,7 +45,6 @@ leads as (
     select
         pocore__person.person_id,
         pocore__person.created_at                                    as created_date,
-        coalesce(pocore__person.acquisition_channel, 'unknown')      as acquisition_channel,
         pocore__person__acquisition.first_gift_date
     from pocore__person
     left join pocore__person__acquisition
@@ -76,7 +74,6 @@ lead_ages as (
     select
         leads.person_id,
         leads.created_date,
-        leads.acquisition_channel,
         leads.first_gift_date,
         ages.age_months,
         cast({{ dbt.dateadd('month', 'ages.age_months', 'leads.created_date') }} as date) as window_end,
@@ -91,7 +88,6 @@ select
     lead_ages.person_id,
     lead_ages.created_date,
     {{ pocore_helpers__fiscal_year('lead_ages.created_date') }}                                  as signup_year,
-    lead_ages.acquisition_channel,
     lead_ages.age_months,
     lead_ages.window_end,
     lead_ages.first_gift_date,

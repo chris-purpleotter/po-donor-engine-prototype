@@ -21,8 +21,9 @@
   Every donor gets a row for every age, observed or not, so a cohort's size is the same at every age.
   Individuals only, KPI-eligible gifts only, gifts on or before as_of (as everywhere else).
 
-  Inputs: pocore__person__acquisition (who the donors are: first gift, channel, cost per new donor),
-  pocore__gift (gifts and their flags). The cohort roll-up is
+  Who the donor is (channel, cost per new donor): the person entity and pocore__person__acquisition.
+
+  Inputs: pocore__person__acquisition (who the donors are, and their first gift), pocore__gift (gifts and flags). The cohort roll-up is
   pocore_cohort__first_gift__age.
 #}
 
@@ -30,8 +31,6 @@
 {%- if horizons | length == 0 or horizons != horizons | sort or horizons[0] < 1 -%}
     {{ exceptions.raise_compiler_error("po_core: module__cohort.value_horizons_months must be whole months in increasing order, the first at least 1 (e.g. [3, 6, 12, 24, 36]); got " ~ horizons) }}
 {%- endif -%}
-{#- Cost exists when the client gives a per-person acquisition_cost column or a spend_model.
-    Without either, acquisition_cost is a typed null so the output columns never change. -#}
 {%- set float = dbt.type_float() -%}
 {#- one big gift shouldn't make a cohort look rich: values above the cohort's 95th percentile are capped -#}
 {%- set cap_percentile = 95 -%}
@@ -43,16 +42,13 @@ pocore__gift as (select * from {{ ref('pocore__gift') }}),
 pocore__person__acquisition as (select * from {{ ref('pocore__person__acquisition') }}),
 
 -- One row per donor (an individual with a first gift), from pocore__person__acquisition: first gift date (the cohort
--- they belong to), its fiscal year, channel ('unknown' when empty) and acquisition cost (null without cost data: the
--- client's per-person cost, or else the channel's spend that fiscal year / its new donors that year).
+-- they belong to) and its fiscal year.
 donors as (
 
     select
         person_id,
         first_gift_date,
-        acquisition_year                                                    as cohort_year,
-        acquisition_channel,
-        acquisition_cost
+        acquisition_year                                                    as cohort_year
     from pocore__person__acquisition
 
 ),
@@ -130,9 +126,7 @@ select
     -- observed = the window's last day (window_end - 1) is on or before as_of,
     -- written as window_end <= as_of + 1 day
     person_ages.window_end
-        <= cast({{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }} as date)       as is_observed,
-    person_ages.acquisition_channel,
-    person_ages.acquisition_cost
+        <= cast({{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }} as date)       as is_observed
 from person_ages
 left join window_totals
     on  window_totals.person_id  = person_ages.person_id
