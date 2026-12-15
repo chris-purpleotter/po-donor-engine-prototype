@@ -227,7 +227,7 @@
     - [2026, 60, 1, 0, 0, null]
 
 # Monthly donors: the only one, D05 (Face to Face), paid $20 on Jul 1, Aug 1 and Sep 1 2026. Month 4 (Oct)
-# hasn't started. D01 has an acquisition cost but never paid monthly: not a monthly donor.
+# hasn't started. D01 never paid monthly: not a monthly donor.
 - saved_query: monthly_donor_retention
   sql: >-
     select person_sustainer_month__start_month__month as start_month,

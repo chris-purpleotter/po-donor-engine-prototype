@@ -35,8 +35,6 @@ models:
         dimension: {type: categorical}
       - name: acquisition_theme
         dimension: {type: categorical}
-      - name: acquisition_cost
-        description: "The client's own per-person recruitment cost (optional contract column; null when not given). Cost per new donor: pocore__person__acquisition."
       - name: source_system
         description: "Lineage: the system this person record came from."
         dimension: {type: categorical}

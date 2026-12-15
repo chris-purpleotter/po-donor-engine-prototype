@@ -337,7 +337,6 @@ credits only.
 | `acquisition_channel` | string | nullable | | person dimension; spend and payback join on it |
 | `acquisition_theme` | string | nullable | | person dimension |
 | `source_system`, `source_record_id` | string | nullable | not_null (warn) | lineage: trace any row back to the source |
-| `acquisition_cost` | money | optional | | cost per new donor, when known per person (§6.5) |
 
 `people` includes contacts with zero gifts (prospects). `created_at` is required so that a prospect never appears at
 month-ends before they existed. Any other column is the client's own (§6.5).
@@ -451,8 +450,10 @@ configure, no `attr_` prefix:
 - **MetricFlow:** a `dimension:` line in the client's copy of the reference `foundation__person` or `foundation__gift` YAML makes the
   column a dimension (`person__<column>`, `gift__<column>`). The semantic layer is the client's copy of the
   reference project's files, not part of the package; see `DESIGN_foundation_semantic.md`, "Revision 2026-12-14".
-- **`acquisition_cost`** is an optional contract column on people (the client's own per-person recruitment cost); null
-  when their model doesn't have it.
+- **No per-person cost** (removed in 0.24.0): cost per new donor is always the channel's fiscal-year spend ÷ its new
+  donors (`pocore__person__acquisition`). Clients rarely know cost per person, and mixing the two over-allocated spend.
+  A vendor paid per sign-up is loaded as spend. An `acquisition_cost` column on the people model is now just a client
+  column.
 - **D7 applies:** current values only, so person columns must not change *because of* giving (fine: board member,
   volunteer, screened wealth rating; never: donor status, major-donor flags).
 - Removed: `people_extra_columns`, `gifts_extra_columns`, `acquisition_channel_bands` (0.20; since 0.21.1 setting
@@ -463,7 +464,7 @@ configure, no `attr_` prefix:
 | tier | what's missing | engine behaviour |
 |---|---|---|
 | Required contract | `people` or `gifts` can't be produced | No engine. Closing this gap *is* the conform work. |
-| Optional column | e.g. `acquisition_cost` (contract, optional) | Everything runs; cost per new donor falls back to the spend allocation (null without spend). |
+| Optional column | e.g. `region`, `acquisition_theme` (nullable contract columns) | Everything runs; that dimension is empty. |
 | Optional module | a whole area is absent or untrustworthy | Switch the module off; its models aren't built, so its tables don't exist (better than empty tables a BI tool or LLM reads as zeros). |
 
 Client switch: `vars: {po_core: {module__insights: {enabled: false}}}` (the rest of the block can stay). Engine models

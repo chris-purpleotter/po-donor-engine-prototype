@@ -2,20 +2,19 @@
 -- seeds/raw_spend.csv: Web 2025 $200 + $100 (no vendor), Direct Mail 2023 $80, Face to Face 2026 $500,
 -- Event 2022 $100 (no new Event donors that year -> not allocated).
 --   D02 DM 2023: 80 / 1 = 80          D04, D06 Web 2025: 300 / 2 = 150 each
---   D01 Web 2023: no Web spend in 2023, own cost 10 -> 10
---   D05 F2F 2026: allocated 500 / 1, but its own cost 30 wins -> 30
---   D03, D09, D10: no spend for their channel-year, no own cost -> null
--- v0.16.0: the same cost is used for monthly-donor cohorts (no separate monthly cost).
+--   D05 F2F 2026: 500 / 1 = 500
+--   D01, D03, D09, D10: no spend for their channel-year -> null
+-- Always spend / new donors: 0.24.0 removed the per-person cost (D01's 10 and D05's 30 used to win).
 
 with expected as (
-    select 'D01' as person_id, cast(null as double) as allocated, 10.0 as cost union all
-    select 'D02', 80.0,  80.0 union all
-    select 'D03', null,  null union all
-    select 'D04', 150.0, 150.0 union all
-    select 'D05', 500.0, 30.0 union all
-    select 'D06', 150.0, 150.0 union all
-    select 'D09', null,  null union all
-    select 'D10', null,  null
+    select 'D01' as person_id, cast(null as double) as cost union all
+    select 'D02', 80.0 union all
+    select 'D03', null union all
+    select 'D04', 150.0 union all
+    select 'D05', 500.0 union all
+    select 'D06', 150.0 union all
+    select 'D09', null union all
+    select 'D10', null
 ),
 
 actual as (select * from {{ ref('pocore__person__acquisition') }}),
@@ -25,15 +24,13 @@ differs as (
     from expected
     full outer join actual on actual.person_id = expected.person_id
     where expected.person_id is null or actual.person_id is null
-       or (actual.allocated_cost is null) != (expected.allocated is null)
-       or abs(coalesce(actual.allocated_cost, 0) - coalesce(expected.allocated, 0)) > 0.001
        or (actual.acquisition_cost is null) != (expected.cost is null)
        or abs(coalesce(actual.acquisition_cost, 0) - coalesce(expected.cost, 0)) > 0.001
 ),
 
 -- every allocated dollar is real spend: per channel-year, allocated = spend (where there were new donors)
 allocated as (
-    select acquisition_year, acquisition_channel, sum(allocated_cost) as allocated
+    select acquisition_year, acquisition_channel, sum(acquisition_cost) as allocated
     from actual group by acquisition_year, acquisition_channel
 ),
 

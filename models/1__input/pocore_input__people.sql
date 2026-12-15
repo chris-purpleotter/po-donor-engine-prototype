@@ -12,11 +12,5 @@ select
     -- lineage (v0.4.0): where this person record came from, e.g. 'salesforce' /
     -- '0035e00000AbCdE'
     cast(source_system as {{ dbt.type_string() }}) as source_system,
-    cast(source_record_id as {{ dbt.type_string() }}) as source_record_id,
-    -- optional (step 4): the client's own per-person recruitment cost, when their model has the column
-    {%- if 'acquisition_cost' in pocore_client_config__input_columns('people') %}
-    cast(acquisition_cost as {{ pocore_helpers__type_money() }}) as acquisition_cost
-    {%- else %}
-    cast(null as {{ pocore_helpers__type_money() }}) as acquisition_cost
-    {%- endif %}
+    cast(source_record_id as {{ dbt.type_string() }}) as source_record_id
 from {{ pocore_client_config__input_model("people") }}

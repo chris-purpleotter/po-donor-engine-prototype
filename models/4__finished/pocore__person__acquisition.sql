@@ -1,7 +1,7 @@
 {#
   pocore__person__acquisition — ONE ROW PER NEW DONOR (v0.13.0): what it cost to recruit
   them. Every cost number in the cohort tables comes from here. Always built (no module): without
-  spend or a client cost, the cost columns are null.
+  spend, the cost columns are null.
 
     first_gift_date          date of the donor's first gift (the semantic model's time)
     acquisition_year         fiscal year of the donor's first gift
@@ -18,11 +18,11 @@
                              days_to_first_gift may be too long (an earlier gift isn't in the data).
     acquisition_channel      people.acquisition_channel ('unknown' when empty)
     started_monthly          the first gift was a recurring payment
-    allocated_cost           from spend (spend_model): the channel's spend in that fiscal year /
+    acquisition_cost         from spend (spend_model): the channel's spend in that fiscal year /
                              the channel's new donors that year. Null without spend for that channel-year.
-    acquisition_cost         the client's own per-person cost (people.acquisition_cost, when given)
-                             or else allocated_cost. Used by every cohort, first-gift and monthly
-                             (v0.16.0: one cost per new donor, no special rule for monthly donors).
+                             Always this arithmetic (0.24.0 removed the per-person cost: clients rarely know
+                             it, and mixing the two over-allocated spend). A vendor paid per sign-up is loaded
+                             as spend. Used by every cohort, first-gift and monthly.
 
   By fiscal year, not month: spend and first payments often fall in different months (sign up in
   March, first payment in April). Spend for a channel-year with no new donors is not allocated
@@ -65,7 +65,6 @@ new_donors as (
         coalesce(pocore__person.acquisition_channel, 'unknown')       as acquisition_channel,
         (pocore__gift.gift_type = 'recurring')                         as started_monthly,
         {{ dbt.datediff('pocore__person.created_at', 'pocore__gift.gift_date', 'day') }} as days_to_first_gift,
-        cast(pocore__person.acquisition_cost as {{ float }})         as given_cost,
         pocore__person.created_at
     from pocore__gift
     inner join pocore__person
@@ -102,9 +101,9 @@ costed as (
     select
         new_donors.*,
         {%- if has_spend %}
-        cast(spend_years.spend as {{ float }}) / nullif(channel_years.new_donors, 0)   as allocated_cost
+        cast(spend_years.spend as {{ float }}) / nullif(channel_years.new_donors, 0)   as acquisition_cost
         {%- else %}
-        cast(null as {{ float }})                                                      as allocated_cost
+        cast(null as {{ float }})                                                      as acquisition_cost
         {%- endif %}
     from new_donors
     inner join channel_years
@@ -127,9 +126,8 @@ select
     costed.started_monthly,
     sustainer_starts.first_monthly_month,
     sustainer_starts.first_monthly_year,
-    costed.allocated_cost,
-    coalesce(costed.given_cost, costed.allocated_cost)                              as acquisition_cost,
-    coalesce(coalesce(costed.given_cost, costed.allocated_cost) > 0, false)          as is_paid_acquisition,
+    costed.acquisition_cost,
+    coalesce(costed.acquisition_cost > 0, false)                                     as is_paid_acquisition,
     costed.days_to_first_gift,
     coalesce(costed.created_at >= min(costed.first_gift_date) over (), false)        as has_gift_history,
     {{ pocore_helpers__band_case('costed.days_to_first_gift', bands.time_to_first_gift_band.bands, bands.time_to_first_gift_band.missing) }} as time_to_first_gift_band

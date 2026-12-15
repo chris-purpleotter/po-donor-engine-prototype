@@ -34,8 +34,6 @@ models:
       - name: acquisition_channel
         description: "How the person was recruited, in the client's own words (one per person)."
       - name: acquisition_theme
-      - name: acquisition_cost
-        description: "The client's own per-person recruitment cost (optional contract column; null when not given). Cost per new donor: pocore__person__acquisition."
       - name: source_system
         description: "Lineage: the system this person record came from."
       - name: source_record_id
@@ -173,10 +171,9 @@ models:
   - name: pocore__person__acquisition
     description: >
       One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost number in the
-      cohort tables. allocated_cost = the channel's spend in the donor's acquisition fiscal year / the channel's
-      new donors that year (spend_model). acquisition_cost = the client's own per-person cost (people.acquisition_cost)
-      when given, else allocated_cost. Used by every cohort, first-gift and monthly (v0.16.0 removed the separate
-      monthly-donor cost).
+      cohort tables. acquisition_cost = the channel's spend in the donor's acquisition fiscal year / the channel's
+      new donors that year (spend_model); null without spend for that channel-year. Always this arithmetic: there
+      is no per-person cost (removed in 0.24.0). Used by every cohort, first-gift and monthly.
     data_tests:
       - pocore_unique_combination:
           arguments:

@@ -14,9 +14,8 @@ select
     coalesce(Deceased, false)            as is_deceased,
     -- the client's own column: segment rules and the report name it directly
     coalesce(BoardMember, false)         as is_board_member,
-    -- optional contract column: the client's own per-person recruitment cost
-    cast(AcquisitionCost as double)      as acquisition_cost,
-    -- the client's own band, written here (no engine config)
+    -- the client's own band from a CRM field, written here (no engine config). Just a label: the engine's
+    -- cost per new donor always comes from spend (0.24.0 removed the per-person cost).
     case
         when AcquisitionCost is null then 'Not recorded'
         when AcquisitionCost < 20 then 'Under $20'

@@ -64,7 +64,6 @@ the engine never needs them.
 | `acquisition_channel` | string | no | how they were first recruited |
 | `acquisition_theme` | string | no | the cause or campaign theme that recruited them |
 | `source_system`, `source_record_id` | string | column yes, value may be empty (warned) | where the record came from, e.g. `salesforce` / `0035e00000AbC` |
-| `acquisition_cost` | number | no (the column can be left out) | what it cost to recruit them, when you know it per person |
 
 Your own extra columns (age band, giving capacity, volunteer status ...) go in your conform model. The engine copies
 them into `pocore__person` (gift columns into `pocore__gift`) with their own names; your segment columns and the report name
@@ -112,7 +111,6 @@ Each one unlocks more, and nothing breaks without it:
 | input | unlocks | status |
 |---|---|---|
 | `finance_totals` (fiscal year, revenue) | reconciliation against finance | available |
-| `people.acquisition_cost` (as an extra column) | cost per new monthly donor, LTV:CPA | available |
 | `recurring_schedules` (plan id, person, start, cancel date, cancel reason) | exact monthly-giver status, plan-based lapse and restart | planned: today monthly-giver status is inferred from recurring payments |
 
 The diagram shows where `recurring_schedules` will sit once it's built.

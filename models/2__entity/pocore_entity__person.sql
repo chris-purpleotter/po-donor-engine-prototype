@@ -26,7 +26,6 @@ select
     pocore_input__people.region,
     pocore_input__people.acquisition_channel,
     pocore_input__people.acquisition_theme,
-    pocore_input__people.acquisition_cost,
     pocore_input__people.source_system,
     pocore_input__people.source_record_id,
     pocore_input__people.person_type = 'individual' and not pocore_input__people.is_deceased       as is_segment_population

@@ -286,7 +286,7 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 **Read, in order**
 1. `models/5__modules/cohort/finished/pocore__person__donor_age.sql` (windows `[first_gift_date, +N months)`, `is_observed`, `cap_amount`).
 2. `pocore__person__sustainer_month.sql` (month 1 = the first recurring payment's month) and `pocore__person__lead_age.sql`.
-3. `models/4__finished/pocore__person__acquisition.sql` (spend ÷ new donors per channel × fiscal year; the client's own `acquisition_cost` wins) and `cohort/finished/pocore__channel__payback.sql`.
+3. `models/4__finished/pocore__person__acquisition.sql` (spend ÷ new donors per channel × fiscal year; always that arithmetic, no per-person cost) and `cohort/finished/pocore__channel__payback.sql`.
 4. The saved queries `new_donor_value_by_age`, `monthly_donor_retention_by_year`, `channel_payback`.
 5. Tests: `assert_spend_allocation.sql`, `assert_channel_payback.sql`.
 
@@ -296,12 +296,12 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 - Spend for a channel-year with no new donors isn't allocated; spend channel names must match `people.acquisition_channel` exactly.
 
 **Self-check**
-1. D05's cost is $30, not the allocated spend. Why?
+1. D05's cost is $500 and D01 has none. Why?
 2. Why does `pocore__channel__payback` show null instead of a partial number?
 
 <details><summary>Answers</summary>
 
-1. The client gave a per-person `acquisition_cost` (an optional contract column), and it wins over allocation.
+1. Cost is the channel's fiscal-year spend ÷ its new donors: D05 is Face to Face 2026's only new donor ($500 of spend), and there is no Web spend in 2023, so D01 has no cost. There is no per-person cost (removed in 0.24.0).
 2. "Finished numbers only": a value must cover every donor in the row; otherwise the report says "not yet".
 </details>
 

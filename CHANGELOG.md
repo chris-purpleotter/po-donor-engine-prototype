@@ -7,6 +7,14 @@
   To move, replace the macro call with the condition it stood for, `gift_category in ('cash', 'pledge_payment', 'daf')`
   (the suggested default, SPEC §6.2), plus your own rules. If you passed a literal such as `'cash'`, the call was
   always true: write `true`, or the condition on your `gift_category`.
+- **Breaking: no per-person `acquisition_cost`.** Cost per new donor is always the channel's fiscal-year spend ÷ its
+  new donors that year. Clients rarely know cost per person, and when some people in a channel had their own cost
+  the spend was still shared over all of them, so a channel's costs added up to more than it spent. Removed:
+  `acquisition_cost` from the `people` contract, `pocore_entity__person` and `pocore__person`, and
+  `pocore__person__acquisition.allocated_cost` (`acquisition_cost` there is now the allocation). To move: load a
+  vendor paid per sign-up as spend (rate × sign-ups for that channel and fiscal year). An `acquisition_cost` column
+  left on your people model is copied as a client column and not used for cost. Copy
+  `foundation__person.yml` and `foundation__person__acquisition.yml` from `integration_reference/` again.
 
 ## 0.23.0
 
