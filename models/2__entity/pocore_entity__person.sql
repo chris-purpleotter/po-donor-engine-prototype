@@ -1,8 +1,8 @@
 {#
   pocore_entity__person — ONE ROW PER PERSON: everyone in the `people` contract, with or without
   gifts. ENTITY layer: one row per thing that exists, with its attributes as they are now
-  (contract columns and lineage).  The client's own columns stay on their people model
-  (pocore_client_config__client_columns), never copied here. Everything downstream
+  (contract columns and lineage). The client's own columns are added after this, on pocore__person
+  (pocore_client_config__client_columns). Everything downstream
   reads people from here, never from pocore_input__*.
 
   DATA THROUGH: a person enters the engine once they exist by as_of: created on or before it, or with

@@ -7,7 +7,7 @@
   "what was true at a month-end" lives on pocore__person__month_end; "what happened
   in a period" on pocore__gift; join on person_id.
 
-  Columns: pocore_entity__person (macro pocore_columns__person), then the client's own columns: every
+  Columns: pocore_entity__person's, then the client's own columns: every
   non-contract column of their people model, copied with its own name (0.21.0), so their foundation__person
   carries it for SQL and MetricFlow alike. A client column with an engine column's name stops the build.
 #}

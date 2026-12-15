@@ -14,9 +14,8 @@ where lifecycle_stage not in ({% for id in stage_ids %}'{{ id }}'{% if not loop.
 
 
 -- (a segment's primary_kpi, in its saved query's config.meta, is checked by pocore-insights planning.py)
--- each measure is worded, and adds_up is right for the ones we know
-{%- for m in measures if ('{days}' not in m.phrase) or not m.name
-                           or (m.id in ['gave', 'started_monthly'] and not m.adds_up) or (m.id == 'retained' and m.adds_up) %}
+-- each measure is worded with its window
+{%- for m in measures if '{days}' not in m.phrase %}
 union all
-select '{{ m.id }}', 'measure wording or adds_up wrong'
+select '{{ m.id }}', 'measure wording has no {days}'
 {%- endfor %}

@@ -1,24 +1,19 @@
 {#
-  The engine's segment measures (a segment's `primary_kpi`): the ONE list. Adding a measure means
-  adding it here, computing its {id}_{N}d outcome columns in pocore_rollup__person__month_end_lookahead, and
-  carrying them through pocore__person__month_end; everything else reads this list.
+  The engine's yes/no outcome measures: the ONE list. Adding a measure means adding it here, computing its
+  {id}_{N}d outcome columns in pocore_rollup__person__month_end_lookahead, and carrying them through
+  pocore__person__month_end; experiments (module__experiment measure) and the report's wording read this list.
 
-    id       the kpi_id used in config (primary_kpi) and in column names ({id}_rate_90d ...)
-    name     how it reads in text: "1,234 people gave"
+    id       the measure id used in config and in column names (gave_90d ...)
     phrase   how it reads with a window ({days} is replaced): "gave within 90 days"
-    adds_up  true when a longer window always includes a shorter one (anyone who gave within
-             30 days also gave within 90). False for retained ("still paying at the end of the
-             window"): someone retained at 90 days can be gone by 180. Reports may only say
-             "each bar includes the ones above it" when this is true.
 
   Windows per measure come from pocore_engine_config__kpi_windows(id). Revenue (revenue_per_donor) is not a
-  segment measure: it is reported alongside every measure.
+  yes/no measure: it is reported alongside every measure.
 #}
 
 {% macro pocore_engine_config__measures() %}
     {{ return([
-        {'id': 'gave',            'name': 'gave',                   'phrase': 'gave within {days} days',                'adds_up': true},
-        {'id': 'started_monthly', 'name': 'started monthly giving', 'phrase': 'started monthly giving within {days} days', 'adds_up': true},
-        {'id': 'retained',        'name': 'still giving monthly',   'phrase': 'still giving monthly after {days} days',   'adds_up': false}
+        {'id': 'gave',            'phrase': 'gave within {days} days'},
+        {'id': 'started_monthly', 'phrase': 'started monthly giving within {days} days'},
+        {'id': 'retained',        'phrase': 'still giving monthly after {days} days'}
     ]) }}
 {% endmacro %}

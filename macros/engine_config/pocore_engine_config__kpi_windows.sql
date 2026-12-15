@@ -21,7 +21,7 @@
             {{ exceptions.raise_compiler_error("po_core: recurring_active_days (" ~ var('recurring_active_days') ~ ") must be less than the shortest retained window (" ~ retained_windows | min ~ " days)") }}
         {%- endif -%}
         {{ return(retained_windows) }}
-    {%- elif kpi is none or kpi in pocore_engine_config__measure_ids() or kpi in ('revenue', 'revenue_per_donor') -%}
+    {%- elif kpi is none or kpi in pocore_engine_config__measure_ids() -%}
         {{ return(all_windows) }}
     {%- else -%}
         {{ exceptions.raise_compiler_error("po_core: pocore_engine_config__kpi_windows called with unknown kpi '" ~ kpi ~ "'") }}

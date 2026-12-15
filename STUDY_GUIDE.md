@@ -197,7 +197,7 @@ semantic layer sit on top.
 
 1. The month-end that includes the gift already reflects it (a first gift would show as "new"). The stage before the gift is the leakage-safe "who gave".
 2. No. It is a rolling total. Use `giving_by_month` (gifts by date).
-3. Engine-wide: `pocore_entity__person`, then `pocore_columns__person`, a test, a MINOR release. Client-only: a column on their conform people model (raw) or in `client_people` (worked out from the foundation), plus a `dimension:` line.
+3. Engine-wide: `pocore_entity__person`, a test, a MINOR release. Client-only: a column on their conform people model (raw) or in `client_people` (worked out from the foundation), plus a `dimension:` line.
 </details>
 
 **Exercise.** Predict `stage_at_gift` for G007 (D05's first monthly payment, 2026-07-01; D05 was created 2024-02-20

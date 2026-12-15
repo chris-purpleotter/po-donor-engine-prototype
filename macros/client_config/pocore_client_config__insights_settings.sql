@@ -35,7 +35,6 @@
 {% macro pocore_client_config__insights_settings() %}
     {%- set settings = pocore_client_config__module('insights') -%}
     {%- set band_columns = pocore_engine_config__bands() -%}
-    {%- set person_columns = pocore_columns__person() -%}
 
     {%- if settings.dimensions | length > 8 -%}
         {{ exceptions.raise_compiler_error("po_core: module__insights.dimensions has " ~ settings.dimensions | length ~ " entries; at most 8 (every dimension multiplies the report's data)") }}
