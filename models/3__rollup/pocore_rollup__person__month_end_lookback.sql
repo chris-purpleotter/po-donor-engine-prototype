@@ -7,7 +7,8 @@
   Design (simple on purpose):
     1. snapshot_dates   : the last snapshot_lookback_months month-ends up to as_of (dbt.date_spine, portable)
     2. donor_dates      : every person x every snapshot date on or after their created_at
-    3. per_snapshot     : join each row to the person's gifts dated on/before the snapshot; aggregate
+    3. snapshot_gifts / per_snapshot : join each row to the person's gifts dated on/before the snapshot, mark each
+                          gift's windows once, then aggregate
     4. with_last_gift   : add the last gift's amount and the days_since_* values
     5. flagged          : D6 flags (sustainer, new, reactivated)
     6. final select     : bands and lifecycle stage (who the person is lives on pocore__person)
@@ -86,124 +87,67 @@ with
 
     ),
 
-    -- Step 3: everything about each person's giving up to each snapshot date (D6 refund rule
-    -- above). People with no gifts yet keep their row (left join): counts 0, sums 0, dates null.
-    -- Windows, all ending at the snapshot_date:
-    --   12m          gift_date after the same day 12 months earlier
-    --   ytd          same calendar year as the snapshot (not fiscal year)
-    --   prior_year   the calendar year before the snapshot's
-    per_snapshot as (
+    -- Step 3a: each person x snapshot date with their gifts dated on or before it (people with no gifts yet keep one
+    -- row with nulls: left join), and which window each gift falls in. Windows, all ending at the snapshot_date:
+    --   in_12m          gift_date after the same day 12 months earlier
+    --   in_ytd          same calendar year as the snapshot (not fiscal year)
+    --   in_prior_year   the calendar year before the snapshot's
+    -- is_real: not a refund (D6: counts, recency and largest gift use real gifts; amounts are net of refunds).
+    snapshot_gifts as (
 
         select
             donor_dates.person_id,
             donor_dates.snapshot_date,
-
-            -- the first real gift (is_first_gift: eligible, not a refund; one per person), once it has happened
-            max(case when gifts.is_first_gift then gifts.gift_date end) as first_gift_date,
-            max(case when gifts.is_first_gift then gifts.amount end) as first_gift_amount,
-            max(
-                case when not gifts.is_refund then gifts.gift_date end
-            ) as last_gift_date,
-            max(
-                case
-                    when gifts.is_recurring_payment
-                    then gifts.gift_date
-                end
-            ) as last_recurring_date,
-            max(
-                case when gifts.is_reactivation_gift then gifts.gift_date end
-            ) as last_reactivation_date,
-            count(
-                case when gifts.is_reactivation_gift then 1 end
-            ) as reactivations_lifetime,
-
-            -- largest gift, and the number of the latest one (looked up in step 4; refunds ignored)
-            max(case when not gifts.is_refund then gifts.amount end) as largest_gift_lifetime,
-            max(
-                case
-                    when
-                        not gifts.is_refund
-                        and gifts.gift_date
-                        > {{ dbt.dateadd("month", -12, "donor_dates.snapshot_date") }}
-                    then gifts.amount
-                end
-            ) as largest_gift_12m,
-            max(
-                case when not gifts.is_refund then gifts.gift_number end
-            ) as last_gift_number,
-
-            count(case when not gifts.is_refund then 1 end) as gift_count_lifetime,
-            coalesce(sum(gifts.amount), 0) as net_giving_lifetime,
-
-            count(
-                case
-                    when
-                        not gifts.is_refund
-                        and gifts.gift_date
-                        > {{ dbt.dateadd("month", -12, "donor_dates.snapshot_date") }}
-                    then 1
-                end
-            ) as gift_count_12m,
-            coalesce(
-                sum(
-                    case
-                        when
-                            gifts.gift_date
-                            > {{ dbt.dateadd("month", -12, "donor_dates.snapshot_date") }}
-                        then gifts.amount
-                    end
-                ),
-                0
-            ) as net_giving_12m,
-
-            coalesce(
-                sum(
-                    case
-                        when
-                            extract(year from gifts.gift_date)
-                            = extract(year from donor_dates.snapshot_date)
-                        then gifts.amount
-                    end
-                ),
-                0
-            ) as net_giving_ytd,
-            count(
-                case
-                    when
-                        not gifts.is_refund
-                        and extract(year from gifts.gift_date)
-                        = extract(year from donor_dates.snapshot_date)
-                    then 1
-                end
-            ) as gift_count_ytd,
-
-            coalesce(
-                sum(
-                    case
-                        when
-                            extract(year from gifts.gift_date)
-                            = extract(year from donor_dates.snapshot_date) - 1
-                        then gifts.amount
-                    end
-                ),
-                0
-            ) as net_giving_prior_year,
-            count(
-                case
-                    when
-                        not gifts.is_refund
-                        and extract(year from gifts.gift_date)
-                        = extract(year from donor_dates.snapshot_date) - 1
-                    then 1
-                end
-            ) as gift_count_prior_year
-
+            gifts.gift_date,
+            gifts.amount,
+            gifts.gift_number,
+            gifts.is_first_gift,
+            gifts.is_recurring_payment,
+            gifts.is_reactivation_gift,
+            not gifts.is_refund                                                                     as is_real,
+            gifts.gift_date > {{ dbt.dateadd("month", -12, "donor_dates.snapshot_date") }}          as in_12m,
+            extract(year from gifts.gift_date) = extract(year from donor_dates.snapshot_date)       as in_ytd,
+            extract(year from gifts.gift_date) = extract(year from donor_dates.snapshot_date) - 1   as in_prior_year
         from donor_dates
         left join
             gifts
             on gifts.person_id = donor_dates.person_id
             and gifts.gift_date <= donor_dates.snapshot_date
-        group by donor_dates.person_id, donor_dates.snapshot_date
+
+    ),
+
+    -- Step 3b: everything about each person's giving up to each snapshot date. No gifts yet: counts 0, sums 0,
+    -- dates null.
+    per_snapshot as (
+
+        select
+            person_id,
+            snapshot_date,
+
+            -- the first real gift (is_first_gift: eligible, not a refund; one per person), once it has happened
+            max(case when is_first_gift then gift_date end)                     as first_gift_date,
+            max(case when is_first_gift then amount end)                        as first_gift_amount,
+            max(case when is_real then gift_date end)                           as last_gift_date,
+            max(case when is_recurring_payment then gift_date end)              as last_recurring_date,
+            max(case when is_reactivation_gift then gift_date end)              as last_reactivation_date,
+            count(case when is_reactivation_gift then 1 end)                    as reactivations_lifetime,
+
+            -- largest gift, and the number of the latest one (looked up in step 4)
+            max(case when is_real then amount end)                              as largest_gift_lifetime,
+            max(case when is_real and in_12m then amount end)                   as largest_gift_12m,
+            max(case when is_real then gift_number end)                         as last_gift_number,
+
+            count(case when is_real then 1 end)                                 as gift_count_lifetime,
+            coalesce(sum(amount), 0)                                            as net_giving_lifetime,
+            count(case when is_real and in_12m then 1 end)                      as gift_count_12m,
+            coalesce(sum(case when in_12m then amount end), 0)                  as net_giving_12m,
+            count(case when is_real and in_ytd then 1 end)                      as gift_count_ytd,
+            coalesce(sum(case when in_ytd then amount end), 0)                  as net_giving_ytd,
+            count(case when is_real and in_prior_year then 1 end)               as gift_count_prior_year,
+            coalesce(sum(case when in_prior_year then amount end), 0)           as net_giving_prior_year
+
+        from snapshot_gifts
+        group by person_id, snapshot_date
 
     ),
 
