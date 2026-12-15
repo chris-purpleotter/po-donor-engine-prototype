@@ -8,9 +8,9 @@
     1. snapshot_dates   : the last snapshot_lookback_months month-ends up to as_of (dbt.date_spine, portable)
     2. donor_dates      : every person x every snapshot date on or after their created_at
     3. per_snapshot     : join each row to the person's gifts dated on/before the snapshot; aggregate
-    4. with_first_and_last_gift : add first gift, last gift amount and the days_since_* values
+    4. with_last_gift   : add the last gift's amount and the days_since_* values
     5. flagged          : D6 flags (sustainer, new, reactivated)
-    6. final select     : person attributes, bands and lifecycle stage
+    6. final select     : bands and lifecycle stage (who the person is lives on pocore__person)
 
   D6 refund rule, used throughout: counts and recency ignore refunds (a refund isn't a gift);
   amounts (net_giving_*) are net of them (refunds are negative).
@@ -26,10 +26,6 @@
 
   Vars: snapshot_lookback_months, recurring_active_days (as_of: yesterday, or var as_of in the tests).
 #}
-{#- Migration guard (0.21.1; remove in the next release). -#}
-{%- if var('rollups', none) -%}
-    {{ exceptions.raise_compiler_error("po_core: custom rollups (var `rollups`) were removed in 0.21.1: no client used them. Delete the setting. For a giving-based segment rule, use a standard column (gift_count_12m, net_giving_12m, largest_gift_lifetime, ...); if you need one that doesn't exist, ask for it to be added to the engine.") }}
-{%- endif -%}
 {%- set lookback_months = var("snapshot_lookback_months") | int -%}
 {%- set recurring_active_days = var("recurring_active_days") | int -%}
 {%- set bands = pocore_engine_config__bands() -%}
@@ -90,16 +86,6 @@ with
 
     ),
 
-    -- Each person's first real gift (is_first_gift: eligible, not a refund). Joined without a date
-    -- condition, so with_first_and_last_gift hides it at snapshots before it happened.
-    first_gift as (
-
-        select person_id, gift_date as first_gift_date, amount as first_gift_amount
-        from gifts
-        where is_first_gift
-
-    ),
-
     -- Step 3: everything about each person's giving up to each snapshot date (D6 refund rule
     -- above). People with no gifts yet keep their row (left join): counts 0, sums 0, dates null.
     -- Windows, all ending at the snapshot_date:
@@ -112,6 +98,9 @@ with
             donor_dates.person_id,
             donor_dates.snapshot_date,
 
+            -- the first real gift (is_first_gift: eligible, not a refund; one per person), once it has happened
+            max(case when gifts.is_first_gift then gifts.gift_date end) as first_gift_date,
+            max(case when gifts.is_first_gift then gifts.amount end) as first_gift_amount,
             max(
                 case when not gifts.is_refund then gifts.gift_date end
             ) as last_gift_date,
@@ -218,33 +207,21 @@ with
 
     ),
 
-    -- Step 4: first gift (only once it has happened), the latest gift's amount, and days since
-    -- each key date (null when that date is null).
-    with_first_and_last_gift as (
+    -- Step 4: the latest gift's amount, and days since each key date (null when that date is null).
+    with_last_gift as (
 
         select
             per_snapshot.*,
-            case
-                when first_gift.first_gift_date <= per_snapshot.snapshot_date
-                then first_gift.first_gift_date
-            end as first_gift_date,
-            case
-                when first_gift.first_gift_date <= per_snapshot.snapshot_date
-                then first_gift.first_gift_amount
-            end as first_gift_amount,
             last_gift.amount as last_gift_amount,
             {{ dbt.datediff("per_snapshot.last_gift_date", "per_snapshot.snapshot_date", "day") }}
             as days_since_last_gift,
-            case
-                when first_gift.first_gift_date <= per_snapshot.snapshot_date  -- null until the first gift happens
-                then {{ dbt.datediff("first_gift.first_gift_date", "per_snapshot.snapshot_date", "day") }}
-            end as days_since_first_gift,
+            {{ dbt.datediff("per_snapshot.first_gift_date", "per_snapshot.snapshot_date", "day") }}
+            as days_since_first_gift,
             {{ dbt.datediff("per_snapshot.last_recurring_date", "per_snapshot.snapshot_date", "day") }}
             as days_since_last_recurring,
             {{ dbt.datediff("per_snapshot.last_reactivation_date", "per_snapshot.snapshot_date", "day") }}
             as days_since_reactivation
         from per_snapshot
-        left join first_gift on first_gift.person_id = per_snapshot.person_id
         -- the latest real gift: gift_number is unique per person among real gifts
         left join
             gifts as last_gift
@@ -260,34 +237,26 @@ with
     flagged as (
 
         select
-            with_first_and_last_gift.*,
+            with_last_gift.*,
             (
-                with_first_and_last_gift.days_since_last_recurring is not null
-                and with_first_and_last_gift.days_since_last_recurring <= {{ recurring_active_days }}
+                with_last_gift.days_since_last_recurring is not null
+                and with_last_gift.days_since_last_recurring <= {{ recurring_active_days }}
             ) as is_recurring_active,
             (
-                with_first_and_last_gift.first_gift_date is not null
-                and with_first_and_last_gift.days_since_first_gift <= 90
+                with_last_gift.first_gift_date is not null
+                and with_last_gift.days_since_first_gift <= 90
             ) as is_new_donor,
             (
-                with_first_and_last_gift.days_since_reactivation is not null
-                and with_first_and_last_gift.days_since_reactivation <= {{ pocore_engine_config__active_days() }}
+                with_last_gift.days_since_reactivation is not null
+                and with_last_gift.days_since_reactivation <= {{ pocore_engine_config__active_days() }}
             ) as is_reactivated
-        from with_first_and_last_gift
+        from with_last_gift
 
     )
 
 select
     flagged.person_id,
     flagged.snapshot_date,
-
-    -- donor attributes (current values, allowed under D7)
-    pocore_entity__person.created_at,
-    pocore_entity__person.person_type,
-    pocore_entity__person.is_deceased,
-    pocore_entity__person.region,
-    pocore_entity__person.acquisition_channel,
-    pocore_entity__person.acquisition_theme,
 
     -- first gift
     flagged.first_gift_date,
@@ -345,4 +314,3 @@ select
     end as lifecycle_stage
 
 from flagged
-inner join pocore_entity__person on pocore_entity__person.person_id = flagged.person_id
