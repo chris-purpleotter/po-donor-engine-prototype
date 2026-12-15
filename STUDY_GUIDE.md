@@ -250,10 +250,9 @@ Detectable lift ≈ 2.8016 × sqrt(0.09 × (1/8500 + 1/1500)) ≈ 0.0235, i.e. 1
 **Goal:** be able to rebuild the Scoreboard by hand.
 
 **Read, in order**
-1. `models/5__modules/movement/pocore_movement__person__year.sql` (status rules, same-period columns).
-2. `models/5__modules/movement/finished/pocore__person__fiscal_year.sql` (one row per person × fiscal year: `movement_status`, `amount_given`, last year's, `is_partial_year`).
-3. The saved queries `donor_file_by_year` and `donor_movement_by_year` in `integration_reference/_foundation__saved_queries.yml`, and `_years` in `pocore-insights/src/pocore_insights/data.py`.
-4. `macros/helpers/pocore_helpers__fiscal_year.sql`; then the RECIPES.md "Scoreboard" section.
+1. `models/5__modules/movement/finished/pocore__person__fiscal_year.sql` (status rules in the header and the `giving_years` / `giving` CTEs, same-period columns; one row per person × fiscal year: `movement_status`, `amount_given`, last year's, `is_partial_year`).
+2. The saved queries `donor_file_by_year` and `donor_movement_by_year` in `integration_reference/_foundation__saved_queries.yml`, and `_years` in `pocore-insights/src/pocore_insights/data.py`.
+3. `macros/helpers/pocore_helpers__fiscal_year.sql`; then the RECIPES.md "Scoreboard" section.
 
 **What to look for**
 - The identity: `revenue = last_year_revenue + upgrade − downgrade − lost + new + reactivated`. Convince yourself it must hold.

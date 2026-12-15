@@ -33,15 +33,20 @@
   Clicking a flow gives the people behind it. Movement: counts by movement_status for one
   year match pocore__year (tested).
 
-  Inputs: pocore_movement__person__year (status in each year they gave), pocore__person,
-  pocore__person__month_end (lifecycle stage at each month-end).
+  How a year they gave gets its status: look back at the person's previous giving year (prev_year) and the one
+  before that (prev_prev_year), counting only years they gave (at least one real, non-refund gift). The gap between
+  giving years decides this year's status (1 = gave last year too; 2-4 = Reactivated; 5+ or none = New); when they
+  also gave last year, the gap before LAST year decides Second year (after New), Reactivated - second year (after
+  Reactivated) or Continuing.
+
+  Inputs: pocore__gift, pocore__person, pocore__person__month_end (lifecycle stage at each month-end), pocore__date.
 #}
 
 with
 
-pocore__person as (select * from {{ ref('pocore__person') }}),
+pocore__gift as (select * from {{ ref('pocore__gift') }}),
 
-pocore_movement__person__year as (select * from {{ ref('pocore_movement__person__year') }}),
+pocore__person as (select * from {{ ref('pocore__person') }}),
 
 pocore__person__month_end as (select * from {{ ref('pocore__person__month_end') }}),
 
@@ -64,12 +69,63 @@ people as (
 
 ),
 
--- The years each person gave, with their donor_status in that year.
+-- Their KPI-eligible gifts and refunds, with the gift's fiscal year and same_period_end_date: as_of moved into that
+-- fiscal year (as_of itself in the current year; a Feb 29 as_of becomes Feb 28 in other years).
+gifts as (
+
+    select
+        pocore__gift.person_id,
+        pocore__gift.gift_date,
+        pocore__gift.amount,
+        pocore__gift.is_refund,
+        {{ pocore_helpers__fiscal_year('pocore__gift.gift_date') }}      as fiscal_year,
+        cast({{ dbt.dateadd('year',
+                 '(' ~ pocore_helpers__fiscal_year('pocore__gift.gift_date') ~ ' - ' ~ pocore_helpers__fiscal_year(pocore_client_config__as_of_date()) ~ ')',
+                 pocore_client_config__as_of_date()) }} as date)          as same_period_end_date
+    from pocore__gift
+    inner join people
+        on people.person_id = pocore__gift.person_id
+    where pocore__gift.is_kpi_eligible
+
+),
+
+-- One row per person x fiscal year they gave in (at least one real, non-refund gift), with the person's previous two
+-- GIVING years (not calendar years: gaps are skipped).
+giving_years as (
+
+    select
+        person_id,
+        fiscal_year,
+        count(case when not is_refund then 1 end)                                       as gifts,
+        sum(amount)                                                                     as amount_given,
+        coalesce(sum(case when gift_date <= same_period_end_date then amount end), 0)   as amount_given_same_period,
+        count(case when not is_refund and gift_date <= same_period_end_date then 1 end) > 0 as gave_same_period,
+        lag(fiscal_year, 1) over (partition by person_id order by fiscal_year)          as prev_year,
+        lag(fiscal_year, 2) over (partition by person_id order by fiscal_year)          as prev_prev_year
+    from gifts
+    group by person_id, fiscal_year
+    having count(case when not is_refund then 1 end) > 0
+
+),
+
+-- The years each person gave, with their donor_status in that year (rules in the header).
 giving as (
 
-    select person_id, giving_year as fiscal_year, cohort_year, gifts, amount_given, donor_status,
-           amount_given_same_period, gave_same_period
-    from pocore_movement__person__year
+    select
+        person_id,
+        fiscal_year,
+        gifts,
+        amount_given,
+        amount_given_same_period,
+        gave_same_period,
+        case
+            when prev_year is null or fiscal_year - prev_year >= 5            then 'New'
+            when fiscal_year - prev_year between 2 and 4                      then 'Reactivated'
+            when prev_prev_year is null or prev_year - prev_prev_year >= 5    then 'Second year'
+            when prev_year - prev_prev_year between 2 and 4                   then 'Reactivated - second year'
+            else 'Continuing'
+        end                                                                     as donor_status
+    from giving_years
 
 ),
 
