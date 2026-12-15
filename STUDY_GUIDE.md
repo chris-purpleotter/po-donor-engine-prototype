@@ -368,7 +368,7 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 <details><summary>Answers</summary>
 
 1. `donor_file_by_year` (read in `_years`), the picked fiscal year.
-2. See sharp edge 9: check `planning.py` (`plan`) and `renderBuild` in `template.html`.
+2. Yes, on both since pocore-insights `report-settings`: planning.py's `is_testable` and `renderBuild` (`M.max_relative_lift`) read the same setting. Before that the page hard-coded 0.5 (sharp edge 9).
 3. `pocore_report__settings`: z(1 − alpha/2) + z(power), via `pocore_helpers__z`. 2.801585 at the defaults.
 </details>
 
@@ -462,7 +462,7 @@ from the code, not run on a real warehouse. Decide for each one: fix, document o
 6. **Refunds and donor counts.** A fully refunded donor counts as a donor that year with $0 (D06 is "New" in 2025) and is "lapsed" rather than "prospect". A refund after an outcome window leaves "gave" at 1 (D4). Confirm these are the definitions you'd defend to a client.
 7. **The experiment module reads input directly** (`pocore__person__experiment` refs `pocore_input__experiment_assignment`), unlike every other module. The interval uses a pooled SE (fine for a test of no difference; unpooled is more usual for an interval); the balance check is a significance test (about 1 in 20 fair splits will "fail"); and the experiment population isn't filtered to individuals who aren't deceased.
 8. **`is_partial_year` on the fiscal year-end.** It is `fiscal_year = FY(as_of)`, so a run on the year's last day still marks it partial.
-9. **The report recomputes some maths in the browser.** "Try a different segment" (`renderBuild`) recomputes rates, the revenue gap, value per point and test size from the cube; it hard-codes the testable threshold at `0.5` where planning uses `max_plausible_relative_lift`, and `data.py`'s cube hard-codes "recent = the last 3 finished month-ends" where planning uses `baseline_recent_anchors`. A client who changes either setting gets two answers. The copied rule snippet escapes apostrophes by doubling them (`''`), SPEC D10 trap 7 on BigQuery.
+9. **The report recomputes some maths in the browser.** "Try a different segment" (`renderBuild`) recomputes rates, the revenue gap, value per point and test size from the cube, beside planning.py's Python. Until pocore-insights branch `report-settings`, the page and the cube had their own copies of `baseline_recent_anchors` (3), `max_plausible_relative_lift` (0.5) and `baseline_instability_threshold` (25%); they now come from `DATA.meta`. Still open: the cube's same season is fixed at 11-13 months in both places (a constant, not a setting), and the copied rule snippet escapes apostrophes by doubling them (`''`), SPEC D10 trap 7 on BigQuery.
 10. **Warehouse portability.** Column names like `month` (spend), `value`, `period` are fine on DuckDB / BigQuery; check Snowflake, Databricks and SQL Server reserved words before claiming portability. `dbt.type_float()` is 4 bytes on DuckDB (pocore-insights' `segment_planning` uses double there). Verify on each target.
 11. **Channel definitions.** Spend allocation needs spend channel names to match `people.acquisition_channel` exactly; unmatched spend is silently unallocated (VISION wants a failing check; not built).
 12. **`pocore-insights tables` on DuckDB doesn't replace an existing table** (dbt-duckdb's `create_table_as`), unlike BigQuery. A second run on DuckDB needs the tables dropped first.
