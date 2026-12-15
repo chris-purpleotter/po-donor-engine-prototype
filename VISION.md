@@ -24,7 +24,7 @@ Every standard report belongs to one section, and each section answers one quest
 | **Act** | Exactly who should we contact? |
 
 Sections are our map of the questions, not tab names. Supporter Insights names its tabs for what is on them:
-Scoreboard, Acquire, Retain, Test planning (with "Try a different group"), Test results (Plan and its readout).
+Scoreboard, Acquire, Retain, Test planning (with "Try a different segment"), Test results (Plan and its readout).
 
 ## Three ideas
 
@@ -57,9 +57,9 @@ analyst SQL or chat.
 
 | Level | Who | What | Built on |
 |---|---|---|---|
-| 1. Standard suite | everyone | the eight sections, whole organisation | certified tables |
-| 2. Named segments | every client | the same sections filtered to one of 5-10 agreed segments | segment rules in client config, versioned |
-| 3. Ad hoc | analysts | any question, in SQL or chat | certified tables |
+| 1. Standard suite | everyone | the eight sections, whole organisation | saved queries over the foundation (MetricFlow) |
+| 2. Named segments | every client | the same sections filtered to one of 5-10 agreed segments | segment columns in the client's project, versioned (SPEC §6.7) |
+| 3. Ad hoc | analysts | any question, in SQL or chat | the foundation and its semantic layer |
 
 A filter worth seeing every month becomes a named segment. A one-off question is level 3.
 
@@ -68,8 +68,8 @@ A filter worth seeing every month becomes a named segment. A one-off question is
 ```
 client data -> munging + conform (per client: meaning)
             -> po_core run (same for everyone: maths and logic, all joins done once)
-            -> certified tables
-            -> standard dashboards
+            -> finished tables -> the client's foundation + semantic layer (MetricFlow)
+            -> standard dashboards (saved queries)
 ```
 
 Every report should leave the client with one of two conclusions: **"I need to change something about my
@@ -83,17 +83,17 @@ for every client.
 - **The engine** is mechanics plus standard definitions (lapsed = 13+ months, how cost is allocated,
   value-level bands). Same for every client. It checks that the inputs are consistent with the contract and never
   interprets them. A definition that's wrong is a versioned change for every client, never a patch for one.
-- **Dashboards** read certified tables only.
+- **Dashboards** read saved queries only, so an analyst can rerun any number.
 
-**Every certified column says where it came from.**
+**Every foundation column says where it came from** (aim; see next design work 1).
 - **Engine-defined** columns state their formula and logic in plain words.
-- **As provided** columns (`attr_*`, channel values, custom group rules and labels, spend) say "this is what
+- **As provided** columns (the client's own columns, channel values, custom segment rules and labels, spend) say "this is what
   your data said".
 - Each column carries `meta: {origin: engine | provided}`, and engine columns also carry `formula`. A test fails
   the engine build when either is missing.
 
-**Customisation is deliberately small:** a handful of config-driven custom groups (the named segments) and a few
-settings with defaults (value-level thresholds, fiscal year start). Anything more is conform or ad hoc SQL. A group is
+**Customisation is deliberately small:** a handful of custom segments (the named segments) and a few
+settings with defaults (value-level thresholds, fiscal year start). Anything more is conform or ad hoc SQL. A segment is
 one rule: no splits, no tiers (removed in engine v0.14.0). The only fixed split is recruiting channel in Acquire and
 Retain.
 
@@ -105,7 +105,7 @@ Retain.
 | 1 | recurring schedules, if there is a monthly programme | the monthly track (wedge, still giving, why they stopped) | monthly track off |
 | 2 | acquisition channel | channel rows in Acquire and Retain | whole organisation only |
 | 2 | spend (+ channel) | cost per new donor, money back per $1 | no cost numbers |
-| 3 | client fields (`attr_*`), later engagement | custom groups, ad hoc SQL and chat | nothing |
+| 3 | client fields (their own conform columns), later engagement | custom segments, ad hoc SQL and chat | nothing |
 
 Tier 3 never feeds an engine definition or a standard dashboard card.
 
@@ -154,20 +154,20 @@ sources in each client project.
 
 | Section | Question | Answered by | For | Status |
 |---|---|---|---|---|
-| Scoreboard | Up or down against the same point last year? | `pocore__year` same-period columns | board, fundraising lead | built |
-| Scoreboard | Where did this year's money come from? | `pocore__year` dollar bridge | board, fundraising lead | built |
-| Acquire | What is a new donor worth over 1-3 years? | `pocore__cohort__age` (first_gift) | fundraising lead | built |
-| Acquire | Which channels bring the most valuable donors, at what return? | `pocore__cohort__age__breakdown` | fundraising lead | built |
-| Convert | Do new donors give a second time? | `second_gift_rate`; new-donor group | fundraising lead | built |
+| Scoreboard | Up or down against the same point last year? | `donor_file_by_year` same-period metrics | board, fundraising lead | built |
+| Scoreboard | Where did this year's money come from? | `donor_movement_by_year` dollar bridge | board, fundraising lead | built |
+| Acquire | What is a new donor worth over 1-3 years? | `new_donor_value_by_age` | fundraising lead | built |
+| Acquire | Which channels bring the most valuable donors, at what return? | `new_donor_value_by_age_and_channel`, `channel_payback` | fundraising lead | built |
+| Convert | Do new donors give a second time? | `second_gift_rate`; new-donor segment | fundraising lead | built |
 | Convert | Do one-time donors become monthly? | `started_monthly` measure | fundraising lead | partial |
-| Retain | Are monthly donors staying? | `pocore__cohort_month__age` | fundraising lead | built |
-| Retain | Are one-time donors coming back each year? | `pocore__cohort__year` (`first_one_time`) | fundraising lead | built |
+| Retain | Are monthly donors staying? | `monthly_donor_retention` | fundraising lead | built |
+| Retain | Are one-time donors coming back each year? | `one_time_donors_by_cohort_year` | fundraising lead | built |
 | Upgrade | Who is major or mid-level, and who's moving? | value levels | fundraising lead, gift officer | gap |
 | Upgrade | Who could be major? | scores input | gift officer | later |
-| Reactivate | Are lapsed donors coming back? | lapsed groups | fundraising lead | built |
-| Plan | Where is a point of improvement worth most? Is a test worth running? | `pocore__group`, `pocore__group__test_option` | fundraising lead | built |
-| Plan | Did the test work? | `pocore__experiment` (DESIGN §9.6, v0.18.0) | fundraising lead | built |
-| Act | Who exactly should we contact? | `pocore__person__group` | gift officer, fundraising staff | built |
+| Reactivate | Are lapsed donors coming back? | lapsed segments, stage tenure | fundraising lead | built |
+| Plan | Where is a point of improvement worth most? Is a test worth running? | `segment_<id>` saved queries → pocore-insights `planning.py` | fundraising lead | built |
+| Plan | Did the test work? | `experiment_results` (`pocore__experiment`) | fundraising lead | built |
+| Act | Who exactly should we contact? | a segment's column at the latest month-end, joined to `foundation__person` (no roster table) | gift officer, fundraising staff | built (a query) |
 
 ## Not in scope (for now)
 
@@ -176,14 +176,15 @@ accepts scores as an input; it doesn't make them).
 
 ## Next design work, in order
 
-1. Origin and formula meta on every certified column, with the test (above), so everything after is born
+1. Origin and formula meta on every foundation column, with the test (above), so everything after is born
    explainable.
 2. Contract checks and the data-health view.
 3. Recurring schedules input: the first interval-lane source.
 4. Value levels and track as attributes (track is currently a stage, which mixes the two). This fills Upgrade
    and gives the programme views (monthly, mid-level, major, core).
-5. Segment tables for the sections, keeping DESIGN rule 10 (at most three grain levels) by splitting tables by
-   kind, e.g. first-gift and monthly-donor cohort tables, so a segment fits as the third level.
+5. ~~Segment tables for the sections.~~ Superseded 2026-12-14: segments are true / false columns, and a "who they
+   are" segment is a person column (`client_people`), so every saved query that reaches the person can filter or
+   group by it (SPEC §6.7).
 6. One-time to monthly conversion.
 7. Experiment readout: built in v0.18.0 (ahead of order), test / control since v0.19.0. Still to do: did control
    people get the test treatment anyway (needs contact history).
