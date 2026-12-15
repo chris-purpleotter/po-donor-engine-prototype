@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.22.0
 
-Less engine code. No table changes except the removed `rollup_*` columns.
+Less engine code, segments move to the client's project, and new additive columns. **Breaking:** the segment module
+is retired (last entry) and the `rollup_*` columns are removed.
 - Removed the unused macro `pocore_helpers__check_bands`.
 - Removed migration guards from before 0.21: `split_by`, `module__segment.standard_splits` / `group_sets`,
   `kpi_windows_days`, `baseline_breakdowns`, `people_extra_columns`, `gifts_extra_columns`,
@@ -72,7 +73,9 @@ Less engine code. No table changes except the removed `rollup_*` columns.
   - `pocore_admin__health` loses the `empty_segments` row (pocore-insights warns instead).
   - `foundation__experiment.segment_id` is a plain dimension (there's no segment entity any more).
   - The analyses `pocore_segment_explorer` and `pocore_segment_at_a_time` are gone.
-  - Needs pocore-insights from branch `retire-segment-module` (it reads the new settings and the boxes from meta).
+  - Needs pocore-insights 0.20.0 or later (it reads the new settings and the boxes from meta).
+- Docs match the engine: SPEC, STUDY_GUIDE (nine sessions), MEASURES, VISION and the explore steps rewritten for
+  segments as columns, saved queries and the retired segment module.
 
 ## 0.21.0
 
