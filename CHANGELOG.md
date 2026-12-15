@@ -15,6 +15,15 @@
      `people.is_segment_population` (the test project's `client_segments.sql` shows how).
 - Test planning is one MetricFlow query for all segments (pocore-insights `planning-one-query`); SPEC §3.1 says so,
   and a segment's `where` must be exactly `{{ Dimension('person_month__<column>') }} = true`.
+- Simpler engine, no number changes (every table compared row for row on the test project):
+  - Removed columns nothing read: `pocore__person__fiscal_year` loses `is_deceased`, `region`, `acquisition_channel`,
+    `acquisition_theme`; `pocore__person__donor_age` loses `acquisition_channel`, `acquisition_cost`;
+    `pocore__person__lead_age` loses `acquisition_channel` (reach them through the person entity, as the saved queries
+    do). The internal lookback loses its six person attribute columns.
+  - `pocore_movement__person__year` is folded into `pocore__person__fiscal_year` (drop the table from your warehouse).
+  - Payback and donor age read their donors from `pocore__person__acquisition`; the lookback marks each gift's windows
+    once (348 -> 260 lines); repeated `as_of` filters, dead macro branches (`pocore_columns__person`, measure `name` /
+    `adds_up`, text-value bands, open-ended clamp) and the 0.21.1 `rollups` guard are gone.
 
 ## 0.22.0
 
