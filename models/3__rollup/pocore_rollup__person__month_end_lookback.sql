@@ -70,7 +70,11 @@ with
     -- Step 2: every person at every month-end on or after the day their record was created.
     person_month_ends as (
 
-        select pocore_entity__person.person_id, month_ends.month_end_date
+        select
+            pocore_entity__person.person_id,
+            month_ends.month_end_date,
+            -- file age: days since the person's record was created (people.created_at), as of the month-end
+            {{ dbt.datediff('pocore_entity__person.created_at', 'month_ends.month_end_date', 'day') }} as days_since_created
         from pocore_entity__person
         cross join month_ends
         where pocore_entity__person.created_at <= month_ends.month_end_date
@@ -97,6 +101,7 @@ with
         select
             person_month_ends.person_id,
             person_month_ends.month_end_date,
+            person_month_ends.days_since_created,
             gifts.gift_date,
             gifts.amount,
             gifts.gift_number,
@@ -122,6 +127,7 @@ with
         select
             person_id,
             month_end_date,
+            days_since_created,
 
             -- the first real gift (is_first_gift: eligible, not a refund; one per person), once it has happened
             max(case when is_first_gift then gift_date end)                     as first_gift_date,
@@ -146,7 +152,7 @@ with
             coalesce(sum(case when in_prior_year then amount end), 0)           as net_giving_prior_year
 
         from snapshot_gifts
-        group by person_id, month_end_date
+        group by person_id, month_end_date, days_since_created
 
     ),
 
@@ -200,6 +206,9 @@ with
 select
     flagged.person_id,
     flagged.month_end_date,
+
+    -- file age (prospects: how long they have been in the file without giving)
+    flagged.days_since_created,
 
     -- first gift
     flagged.first_gift_date,

@@ -104,6 +104,9 @@ models:
       - name: last_gift_year
         description: "Calendar year of the latest gift on or before the month-end."
         dimension: {type: categorical}
+      - name: days_since_created
+        description: "Days from the person's created date to the month-end: file age (prospects: how long in the file without giving). Only meaningful where created_at is a real sign-up date."
+        dimension: {type: categorical}
       - name: days_since_first_gift
         description: "Days from the first gift to the month-end."
         dimension: {type: categorical}

@@ -15,7 +15,7 @@
         'lifecycle_stage', 'is_new_donor', 'is_reactivated', 'is_recurring_active', 'gave_prior_year_not_ytd',
         'first_gift_date', 'first_gift_amount', 'first_gift_band', 'first_gift_year',
         'last_gift_date', 'last_gift_year',
-        'days_since_first_gift', 'days_since_last_gift', 'days_since_last_recurring',
+        'days_since_created', 'days_since_first_gift', 'days_since_last_gift', 'days_since_last_recurring',
         'days_since_reactivation', 'reactivations_lifetime',
         'gift_count_12m', 'net_giving_12m', 'gift_count_lifetime', 'net_giving_lifetime', 'lifetime_giving_band',
         'net_giving_ytd', 'net_giving_prior_year',

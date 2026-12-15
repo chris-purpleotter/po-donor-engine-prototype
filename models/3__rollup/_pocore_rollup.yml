@@ -25,6 +25,9 @@ models:
                 values: ['sustainer', 'new', 'active', 'lapsed', 'deep_lapsed', 'prospect']
       - name: days_since_last_gift
         description: "Days from the last positive eligible gift to month_end_date. Null for prospects."
+      - name: days_since_created
+        description: "Days from the person's created date (people.created_at) to month_end_date: file age. For prospects, how long they have been in the file without giving (e.g. new prospects: lifecycle_stage = 'prospect' and days_since_created <= 90). Only meaningful where created_at is a real sign-up date, not the day a first gift was entered."
+        data_tests: [not_null]
       - name: days_since_first_gift
         description: "Days from the first positive eligible gift to month_end_date. Building block for custom 'new' definitions, e.g. `days_since_first_gift <= 180`. Null for prospects."
       - name: days_since_last_recurring
