@@ -1,9 +1,9 @@
 # po_core
 
 A dbt package that turns two standard tables, **people** and **gifts**, into tested donor analytics:
-the engine's tested tables (`pocore__*`: people, gifts, month-end snapshots, segments, cohorts, test planning), and
+the engine's tested tables (`pocore__*`: people, gifts, month-end snapshots, cohorts, tests), and
 a reference semantic layer in `integration_reference/` that you copy to get your foundation (`foundation__*` views),
-MetricFlow metrics, saved queries and the Supporter Insights report.
+segments (true / false columns), MetricFlow metrics, saved queries and the Supporter Insights report.
 
 The engine is the same for every organisation. What differs is the **conform**: the client's own dbt
 models that reshape their sources into the two contract tables. Everything client-specific lives in
@@ -28,7 +28,7 @@ flowchart LR
     end
 
     subgraph engine["po_core"]
-        F["pocore__*<br/>person, gift, person x month,<br/>segments, cohorts ..."]
+        F["pocore__*<br/>person, gift, person x month,<br/>cohorts ..."]
     end
 
     subgraph client["Your foundation (copied from integration_reference/)"]
@@ -67,7 +67,7 @@ the engine never needs them.
 | `acquisition_cost` | number | no (the column can be left out) | what it cost to recruit them, when you know it per person |
 
 Your own extra columns (age band, giving capacity, volunteer status ...) go in your conform model. The engine copies
-them into `pocore__person` (gift columns into `pocore__gift`) with their own names; segment rules and the report name
+them into `pocore__person` (gift columns into `pocore__gift`) with their own names; your segment columns and the report name
 them directly, and a `dimension:` line at the end of your `foundation__person.yml` makes them MetricFlow dimensions.
 
 | person_id | created_at | person_type | is_deceased | region | acquisition_channel | acquisition_theme |
