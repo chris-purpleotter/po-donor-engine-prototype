@@ -1,7 +1,7 @@
 {#
-  pocore__gift — ONE ROW PER GIFT: every gift and refund in the `gifts` contract,
-  eligible or not, so totals tie exactly to the input (nothing is filtered; the sign-off totals
-  per category and eligibility are in pocore_admin__reconciliation).
+  pocore__gift — ONE ROW PER GIFT: every gift and refund in the `gifts` contract dated on or before as_of,
+  eligible or not, so totals tie exactly to the input (nothing else is filtered; the sign-off totals
+  per category and eligibility, including gifts after as_of, are in pocore_admin__reconciliation).
 
   The contract columns and what only the engine knows
   (pocore_event__gift, the only gift source): whether the gift counts as "gave", its number in the person's

@@ -1,35 +1,28 @@
-# po-donor-engine — Day-One Spec
+# po_core: spec
 
-Status: **draft** · 2026-11-10 · dbt package name: `po_donor_engine`
-
-> **v0.2.0 (branch `v0.2.0`):** the package is now `po_core` (prefix `pocore_`), the entity `donor` is `person`, and the serving layer is replaced by **foundation** and **certified** tables. **`DESIGN_v0.2.0.md` supersedes** this spec's §3 (serving outputs), D13 (naming) and the layer table, and adds the new rules. Model and macro names below still use the old `pode_` prefix; read them as `pocore_`. A full fold-in of the design into this spec is still to do.
-
-> **2026-12-12:** §3 is rewritten for the semantic layer (MetricFlow over the foundation; no summary tables).
-
-> **Status 2026-12-04 (engine v0.19.0):** this is still the day-one spec, and much of it is out of date (old
-> `pode_` names, removed features such as baseline breakdowns). Up to date: **§6.0 Conform requirements**, §5's band
-> columns, §6.5, §10. For everything else read `DESIGN_v0.2.0.md` (version records), `VISION.md` (scope),
-> `MEASURES.md` (every measure) and `STUDY_GUIDE.md` (how the code fits together). A full rewrite is planned as part
-> of a 1.0 contract freeze.
+Status: **current as of 2026-12-15** (engine after 0.21.0, branch `docs-pass`). This is the contract and the rules;
+version-by-version history is in `CHANGELOG.md` and `DESIGN_v0.2.0.md`, scope in `VISION.md`, every measure in
+`MEASURES.md`, how the code fits together in `STUDY_GUIDE.md`. §7's decisions date from day one (2026-11-10) and are
+kept with their reasoning; names in them are current.
 
 ---
 
 ## 1. Purpose and scope
 
-`po_donor_engine` is a reusable dbt package. Each client project:
+`po_core` is a reusable dbt package. Each client project:
 
-1. Builds its own **conform** models (raw → the canonical shape).
+1. Builds its own **conform** models (raw → the contract shape, §6).
 2. Points the engine at them with vars.
-3. Gets features, groups, KPIs and serving models without changing any engine code.
+3. Gets tested facts about people and gifts (the `pocore__*` tables) without changing any engine code.
+4. Copies the **reference project** (`integration_reference/`): the `foundation__*` views over those tables, the
+   MetricFlow semantic models, metrics and saved queries, and the standard segments. The client owns the copy.
 
-**This spec covers day one only.** Day one means the outputs available from the two required inputs, `donors` and `gifts`:
+The engine ships SQL only. Numbers come out through MetricFlow over the client's foundation (§3): a report, a BI
+tool or an agent runs a saved query, so an analyst can rerun it and read its SQL. The line between engine,
+client and MetricFlow is §6.7.
 
-- **Group baselines:** how big each group is and how it historically performs on each KPI.
-- **Group power:** what lift an experiment on that group could detect, and how long it would take.
-
-Experiments (assignment, treatment lists, results, compliance) get their own spec later. They must not require changes to this contract, only optional additions.
-
-**Method:** work backwards, from serving outputs to KPIs to features to the contract. **Every contract column must be used by at least one feature or KPI.** If nothing uses a column, it doesn't go in the contract.
+**Method:** every contract column must be used by at least one fact or measure. If nothing uses a column, it doesn't
+go in the contract.
 
 ---
 
@@ -38,84 +31,93 @@ Experiments (assignment, treatment lists, results, compliance) get their own spe
 ```yaml
 # client dbt_project.yml
 vars:
-  po_donor_engine:
-    donors_model: conform_donors   # default: donors
+  po_core:
+    people_model: conform_people   # default: people
     gifts_model:  conform_gifts    # default: gifts
 ```
 
-- The engine owns `pode_can__donors` and `pode_can__gifts`. Each is a passthrough that selects explicit columns from `{{ pode_input_model('gifts') }}`, with the contract enforced and tests attached.
-- **`pode_input_model(input)`** resolves `var('<input>_model')` to `ref(project_name, <model>)`. `project_name` is the root (client) project, and the two-argument `ref` makes the engine → client dependency explicit. Verified on DuckDB in step A: correct build order and no "package depends on root project" warning. A future `<input>_package` var (a MINOR change) would allow conform to come from a shared package.
+- The engine owns `pocore_input__people` and `pocore_input__gifts`: views that select the contract columns from the
+  client's model, with the contract enforced and tests attached. `pocore_client_config__input_model(input)` resolves
+  `var('<input>_model')` to `ref(project_name, <model>)` (the root project), which makes the engine → client
+  dependency explicit.
 - Vars map model **names**, not paths. Client conform models can live in any folder.
-- Engine models are tagged `pode` (plus per-layer tags), so they can be selected regardless of folder layout (`--select tag:pode`).
+- Engine models are tagged `pocore` (plus one tag per layer: `pocore_input`, `pocore_entity`, `pocore_event`,
+  `pocore_rollup`, `pocore_finished`, `pocore_admin`, and per module), so `--select tag:pocore` works regardless of
+  folder layout.
 - When contract or tests fail, everything downstream in the engine is skipped (`dbt build`).
-- **Rules are tests, not `constraints:`.** Constraints are ignored on views (the canonical models are views) and are informational-only on some warehouses.
-- Still to verify in step B: BigQuery `data_type` spellings in the contract, package schema naming alongside the client's `generate_schema_name`, and Lightdash picking up package models.
+- **Rules are tests, not `constraints:`.** Constraints are ignored on views and informational-only on some warehouses.
+- Every setting and its default: the engine's `dbt_project.yml` `vars: po_core:` block (foundation, modules,
+  admin), and for modules `macros/client_config/pocore_client_config__module.sql`.
+
+**Layers** (each reads only the ones above it):
+
+| folder | schema | what |
+|---|---|---|
+| `1__input` | `pocore_internal` | the contract: views over the client's conform models, typed and tested |
+| `2__entity`, `2__event` | `pocore_internal` | one row per person; one row per gift, with the engine's definitions |
+| `3__rollup` | `pocore_internal` | person × month-end, looking back (stage, totals) and ahead (outcomes) |
+| `4__finished` | `pocore` | `pocore__person`, `__gift`, `__date`, `__spend`, `__person__month_end`, `__person__acquisition` |
+| `5__modules/<module>` | `pocore_internal`; `finished/` in `pocore` | movement, cohort, experiment |
+| `9__admin` | `pocore` | `pocore_admin__reconciliation`, `pocore_admin__health` (§6.4) |
+
+The client reads `pocore` through their own `foundation__*` views, never `pocore_internal` (visible, unsupported,
+may change in any release).
 
 ### 2a. Client control and extension
 
-**Where tables land:** the client's warehouse, through the client's dbt connection. By default the schema is `<client target schema>_pode` (e.g. `analytics_pode`, `dbt_chris_pode`). dbt always uses the **client's** `generate_schema_name` macro, including for engine models, so a client's custom schema scheme applies to the engine as well.
+**Where tables land:** the client's warehouse, through the client's dbt connection, in `<target schema>_pocore` and
+`<target schema>_pocore_internal`. dbt always uses the **client's** `generate_schema_name`, so a client's schema
+scheme applies to engine models too. Table name = model name.
 
-**Names:** table name = model name (`pode_srv__group_summary`, …). Canonical models are views; everything else is tables.
+**Clients control all of it** from their own `dbt_project.yml` (`models: po_core: ...`: `+schema`, `+alias`,
+`+materialized`, `+database`, `+enabled`). Engine model files have no `config()` for schema, alias or
+materialization, because in-file config would override the client's project.
 
-**Clients control all of it** from their own `dbt_project.yml`:
-
-```yaml
-models:
-  po_donor_engine:
-    +schema: donor_engine        # instead of 'pode'
-    can:
-      +materialized: table       # instead of view
-    srv:
-      +schema: reporting
-      pode_srv__group_summary:
-        +alias: group_summary  # rename one table
-```
-
-They can also override `generate_schema_name` / `generate_alias_name`, set `+database`, or disable parts with `+enabled: false`.
-
-**Extending the engine:**
+**Extending the engine** (where a new fact goes: §6.7):
 
 | Extension | How | Supported? |
 |---|---|---|
-| Own models on top | `ref('pode_srv__…')` from the client project | Yes, the normal way |
-| Custom groups | YAML `cust_*_vN` rules (§5a) | Yes |
-| Own Lightdash views | YAML on their own downstream models | Yes |
+| Own models on top | the client's models over their `foundation__*` views | Yes, the normal way |
+| Own segments, cohort labels | client models at an engine grain (§6.7) | Yes |
+| Own metrics and saved queries | their copy of the reference semantic YAML | Yes |
 | Edit an engine model | Not possible: `dbt deps` overwrites package files | No |
 | Replace an engine model | `+enabled: false` plus their own model | Discouraged: it leaves the engine's guarantees and may break on upgrade |
 | Something generally useful | Contribute it to the engine (MINOR release) | Preferred |
 
 ---
 
-## 3. Outputs (rewritten 2026-12-12, step 4 of `DESIGN_foundation_semantic.md`)
+## 3. Outputs
 
-Numbers come out through **MetricFlow**: the engine's metrics and saved queries over the foundation tables. There are
+Numbers come out through **MetricFlow**: metrics and saved queries over the client's foundation views. There are
 no summary tables. A report, a BI tool or the agent runs a saved query (or a metric query), and can name it, so an
 analyst can rerun it, read its SQL (`mf query ... --explain`) or add it up from the foundation by hand.
 
-**Foundation** (schema `pocore_foundation`; every table has a semantic model; keys and `relationships` tested):
+**Foundation:** the engine's finished tables (schema `pocore`), each read by a one-line `foundation__*` view in the
+client's project (copied from `integration_reference/`) with its semantic model; keys and `relationships` tested:
 
-| table | grain |
+| engine table | grain |
 |---|---|
-| `pocore_foundation__person` | person |
-| `pocore_foundation__person__acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
-| `pocore_foundation__gift` | gift |
-| `pocore_foundation__date` | day (time spine, fiscal periods, `is_complete_month`) |
-| `pocore_foundation__spend` | month × channel × vendor (no rows without `spend_model`) |
-| `pocore_foundation__person__month_end` | person × month-end |
-| `pocore_foundation__person__fiscal_year` | person × fiscal year (movement status, own last year, same period) |
-| `pocore_foundation__person__sustainer_month` | monthly donor × month since start |
-| `pocore_foundation__person__donor_age` | new donor × age checkpoint (value to date, capped value) |
-| `pocore_foundation__person__lead_age` | lead (signed up before giving) × months since sign-up (converted, observed) |
-| `pocore_foundation__channel__payback` | channel × recruiting year (no rows without cost) |
-| `pocore_foundation__person__experiment` | person × test (experiment module) |
-| `pocore_foundation__experiment` | test: the readout (experiment module) |
+| `pocore__person` | person (with the client's own people columns, §6.5) |
+| `pocore__person__acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
+| `pocore__gift` | gift (with the client's own gift columns) |
+| `pocore__date` | day (time spine, fiscal periods, `is_complete_month`) |
+| `pocore__spend` | month × channel × vendor (no rows without `spend_model`) |
+| `pocore__person__month_end` | person × month-end: as-of facts (§5) and outcomes after it (§4) |
+| `pocore__person__fiscal_year` | person × fiscal year (movement status, own last year, same period) |
+| `pocore__person__sustainer_month` | monthly donor × month since start |
+| `pocore__person__donor_age` | new donor × age checkpoint (value to date, capped value) |
+| `pocore__person__lead_age` | lead (signed up before giving) × months since sign-up (converted, observed) |
+| `pocore__channel__payback` | channel × recruiting year (no rows without cost) |
+| `pocore__person__experiment` | person × test (experiment module) |
+| `pocore__experiment` | test: the readout (experiment module) |
 
-**Saved queries** (`models/6__semantic/_pocore_saved_queries.yml`): `giving_by_month(_and_channel)`,
+**Saved queries** (`integration_reference/_foundation__saved_queries.yml`, and `experiment_results` in
+`foundation__experiment.yml`): `giving_by_month(_and_channel)`,
 `donor_file_by_year(_and_channel)`, `donor_movement_by_year`, `monthly_donor_retention(_by_year,
 _by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value_by_channel_all_years`, `time_to_first_gift_by_year`,
 `lead_conversion_by_age`, `one_time_donors_by_cohort_year`,
 `lifecycle_by_month_end`, `people_by_signup_month`, `acquisition_spend_by_month`, `channel_payback`,
-`experiment_results`. Values worked out per group, test or channel (is testable, the readout, the payback month) are
+`experiment_results`. Values worked out per segment, test or channel (is testable, the readout, the payback month) are
 dimensions of that entity, never metrics: shown or grouped by, not added up.
 
 **Segments** are not engine tables (the segment module retired): true / false columns in the client's project
@@ -164,34 +166,45 @@ didn't, recent month-ends): what each +1 point on the measure is worth; the head
 | `module__insights.holdout_pct` | 15 |
 | `module__insights.baseline_typical_months`, `baseline_recent_anchors` | 12, 3 |
 
-- These are planning settings. The values a client actually tests with are recorded in their `experiments` input before launch (pre-registration, §10).
+- These are planning settings. The values a client actually tests with are recorded in `module__experiment.tests` before launch (pre-registration, §10).
 - Results always use the pre-registered values. Changing them after seeing data means a new experiment, never a re-read.
 
 Day-one deliverable phrased for the client: *"A 15% holdout on lapsed donors detects a 3-point reactivation lift, readable by May."*
 
-### 3.2 Sustainer LTV (`pocore_foundation__person__sustainer_month` → saved query `monthly_donor_retention_by_year`)
+### 3.2 Sustainer LTV (`pocore__person__sustainer_month` → saved query `monthly_donor_retention_by_year`)
 
 - Month 1 = month of the donor's first recurring payment (donor-level: restarts keep the original start). Revenue = recurring payments only.
 - Survival at month N and LTV through month N divide by sustainers who have **reached** month N; null until someone has. Never extrapolated. (The demo's spreadsheet method divides by all starters; the two agree exactly for cohorts that have all reached N.)
-- Cost: cost per new donor and payback by channel are `pocore_foundation__person__acquisition` and `pocore_foundation__channel__payback`. The sustainer CPA and LTV:CPA columns went with the cohort summary tables in step 4 (no report used them); a metric on the foundation when someone asks.
-- Vars: `sustainer_survival_months` [2, 6, 12, 24], `sustainer_ltv_horizons_months` [12, 24, 60].
+- Cost: cost per new donor and payback by channel are `pocore__person__acquisition` and `pocore__channel__payback`. The sustainer CPA and LTV:CPA columns went with the cohort summary tables in step 4 (no report used them); a metric on the foundation when someone asks.
+- Settings: `module__cohort.survival_months` [2, 6, 12, 24], `module__cohort.ltv_horizons_months` [12, 24, 60].
 - Attribution modelling (how cost is allocated) stays in the client's conform, not the engine.
 
 ---
 
-## 4. KPIs
+## 4. KPIs (outcomes after each month-end)
 
-**General form:** for donors in group S on anchor date A, the outcome happens in `(A, A + window]`. The denominator is every member of S on A. Experiments reuse the same definition with A = experiment start date, which keeps the baseline you sold and the metric you report identical.
+**General form:** for people in segment S at month-end A, the outcome happens in `(A, A + N days]`. The denominator
+is everyone in S at A. Experiments use the same definition with A = the test's `assigned_date`, so the baseline you
+planned with and the result you report mean the same thing.
 
-**The KPI rule:** every experiment KPI has **one donor per denominator unit** (group members or assigned donors) and is either a **rate** or a **capped mean**. Anything else (ratio metrics like average gift size, medians, survival curves) is **descriptive only**. It can appear in baselines or Lightdash, but never in power or results.
+**The KPI rule:** every experiment KPI has **one person per denominator unit** and is either a **rate** or a
+**capped mean**. Anything else (average gift size, medians, survival curves) is **descriptive only**: fine in a
+report, never in power or results.
 
-**The window is a column, not part of the name.** One KPI at several `outcome_window_days` gives a cumulative curve (30 / 60 / 90 …). Only the window agreed before launch counts as the result. Earlier windows are labelled interim.
+**The window is part of the column name, fixed by the engine:** 30 / 90 / 180 / 365 days (`retained`: 90 / 180 /
+365), so every client gets the same columns on `pocore__person__month_end`: `gave_<N>d`, `started_monthly_<N>d`,
+`retained_<N>d`, `revenue_<N>d` (capped), `revenue_uncapped_<N>d`, `is_complete_<N>d`. Long-run columns at 730 and
+1095 days (`gave`, `revenue_uncapped`, `is_complete`) are descriptive only. Only the window agreed before launch
+counts as a test result.
 
-| kpi_id | metric_type | typical group / framing | default windows |
-|---|---|---|---|
-| `gave` | rate | new donors ("second gift"), lapsed ("reactivation"), active one-time ("retention") | 90 / 180 / 365 |
-| `retained` | rate | sustainers ("still giving monthly N days later"): a recurring payment in the `recurring_active_days` (45) up to day A + N, the same rule as the sustainer group | 90 / 180 / 365 |
-| `revenue_per_donor` | mean (capped) | any | 90 / 180 / 365 |
+| kpi | type | typical segment / framing |
+|---|---|---|
+| `gave` | rate | new donors ("second gift"), lapsed ("reactivation"), active one-time ("retention") |
+| `started_monthly` | rate | one-time donors and prospects ("converted to monthly giving"): the first payment of a new recurring schedule |
+| `retained` | rate | sustainers ("still giving monthly N days later"): a recurring payment in the `recurring_active_days` (45) up to day A + N, the same rule as the sustainer stage |
+| `revenue_per_donor` | mean (capped) | any: `revenue_<N>d` |
+
+An incomplete window (`is_complete_<N>d = false`) is partial and never pooled or reported as final.
 
 **Qualifying gift** (counts for `gave`): a non-refund gift with `is_kpi_eligible = true` where either
 - `gift_type = 'one_time'`, or
@@ -199,54 +212,59 @@ Day-one deliverable phrased for the client: *"A 15% holdout on lapsed donors det
 
 Routine recurring payments don't count. **Upgrades to an existing schedule don't count on day one.** They become their own KPI once `recurring_schedules` is available.
 
-**Revenue cap:** `revenue_per_donor` caps each donor's net revenue in the window at `var('revenue_cap')` (default $1,000; revisit per client, e.g. 99th percentile). The uncapped value is reported descriptively, so finance totals stay recognisable. The spec and the client deliverables must say clearly that experiment revenue is capped.
+**Revenue cap:** `revenue_<N>d` is each person's net revenue in the window, floored at 0 and capped at `var('revenue_cap')` (default $1,000; revisit per client, e.g. 99th percentile). `revenue_uncapped_<N>d` is reported descriptively, so finance totals stay recognisable. The spec and the client deliverables must say clearly that experiment revenue is capped.
 
 **Deferred:**
-- Schedule-level recurring churn (needs `recurring_schedules`). Donor-level retention is covered by `retained`.
+- Schedule-level recurring churn (needs `recurring_schedules`). Person-level retention is covered by `retained`.
 - Upgrades (needs `recurring_schedules`).
 - Unsubscribe guardrail (needs `contactability_events`).
 
 ---
 
-## 5. Features — `pode_ftr__donor_snapshot`
+## 5. As-of facts: `pocore__person__month_end`
 
-**Grain:** `donor_id × snapshot_date`. Every value is computed only from gifts with `gift_date <= snapshot_date` **and `is_kpi_eligible = true`**. A donor appears only from their `created_at`.
+**Grain:** `person_id × month_end_date`. Every as-of value uses only gifts with `gift_date <= month_end_date`
+**and `is_kpi_eligible = true`**. A person appears from the first month-end on or after their `created_at`. The outcome
+columns on the same row (§4) look forward and are never used in segment rules.
 
-**Default group filter** (applied unless a group explicitly overrides it): `donor_type = 'individual' and not is_deceased`.
-
-**As-of dates (snapshots):** month-ends for the last `snapshot_lookback_months` (default **72**, i.e. 6 years) up to `var('as_of')`. Not daily. (Experiment readouts anchor on the client's `assigned_date` in their own model, §10.)
-- **This limits snapshot dates, not history.** Features at every snapshot still use all past gifts (lifetime giving, first gift date, …).
-- **Validation:** the build fails if `snapshot_lookback_months < max(baseline_lookback_months) + max(KPI window in months)` (currently 24 + 12 = 36). Below that, power can't be computed.
-- **Size check:** about donors × 72 rows. For 200k donors that's ~14M rows, which is fine as a full rebuild on BigQuery or Snowflake.
-- **Built design (simple on purpose):** each donor × snapshot date joins that donor's gifts dated on or before it, aggregated with plain conditional sums. About 5s / 3.1M rows on BigQuery for the 77k-donor synthetic data. Optimization path for large clients (around 1M donors), in order; none changes outputs (PATCH releases):
-  1. partition / cluster the `ftr` and `seg` tables by `snapshot_date` (then `group_id`);
-  2. incremental snapshot (new month-ends plus a reprocessed trailing window), required to match `--full-refresh` exactly (tested);
-  3. shorter `snapshot_lookback_months` (minimum 36);
+**Month-ends:** the last `snapshot_lookback_months` (default **72**, i.e. 6 years) up to as_of. Not daily.
+(Experiment readouts anchor on the client's `assigned_date`, §10.)
+- **This limits month-end rows, not history.** Lifetime values and first gift dates use all past gifts.
+- **Size:** about people × 72 rows; 200k people is ~14M rows, fine as a full rebuild on BigQuery or Snowflake.
+- **Built design (simple on purpose):** each person × month-end joins that person's gifts dated on or before it,
+  aggregated with plain conditional sums (`pocore_rollup__person__month_end_lookback`). About 5s / 3.1M rows on
+  BigQuery for 77k people. Optimization path for large clients (around 1M people), in order; none changes outputs
+  (PATCH releases):
+  1. partition / cluster by `month_end_date`;
+  2. incremental (new month-ends plus a reprocessed trailing window, e.g. 3 months, because late gifts change
+     recent month-ends), required to match `--full-refresh` exactly (tested), or it breaks D9;
+  3. shorter `snapshot_lookback_months`;
   4. a windowed running-total design.
-- **Possible later optimization:** build incrementally. Any incremental version must **reprocess a trailing window** (e.g. the last 3 months), because late-arriving gifts change recent snapshots. Without that, an incremental build would give different results from a full rebuild, which breaks D9.
+
+The list of as-of columns is `macros/columns/pocore_columns__person_month_end.sql`; the main ones:
 
 | feature | derived from | notes |
 |---|---|---|
 | `first_gift_date`, `first_gift_amount`, `first_gift_band` | gifts | engine bands (v0.19.0): `Under $25`, `$25 - $99`, `$100 - $249`, `$250 - $999`, `$1,000+`, `No gift yet` |
 | `lifetime_giving_band` | gifts | engine bands (v0.19.0): `$0`, `$1 - $99`, `$100 - $249`, `$250 - $999`, `$1,000+` |
 | `last_gift_date`, `days_since_last_gift` | gifts | |
-| `gift_count_12m`, `net_giving_12m` | gifts | refunds netted, dated by refund date |
-| `gift_count_lifetime`, `net_giving_lifetime` | gifts | |
+| `gift_count_12m`, `net_giving_12m`, `largest_gift_12m` | gifts | refunds netted, dated by refund date |
+| `gift_count_lifetime`, `net_giving_lifetime`, `largest_gift_lifetime` | gifts | |
 | `is_new_donor` | gifts | first gift ≤ 90 days ago. A flag, so it can combine with other stages (e.g. new monthly donors = `is_new_donor and is_recurring_active`). |
 | `is_reactivated` | gifts | gave in the last 365 days, after a gap of more than 365 days before that |
 | `first_gift_year`, `last_gift_year` | gifts | calendar year |
-| `net_giving_ytd` | gifts | net eligible giving, Jan 1 to `snapshot_date` |
+| `net_giving_ytd` | gifts | net eligible giving, Jan 1 to the month-end (calendar year, not fiscal) |
 | `net_giving_prior_year` | gifts | net eligible giving in the full previous calendar year |
 | `gave_prior_year_not_ytd` | gifts | calendar-year LYBUNT. Depends on time of year: in February almost everyone qualifies, so it's most meaningful from about Q3 (say so in the column description). |
-| `is_recurring_active` | gifts, or `recurring_schedules` if provided | **Default:** heuristic, a recurring payment within the last N days (var, default 45). Good enough on day one because day-one KPIs don't target sustainers; its job is to keep them out of other groups. **If `recurring_schedules_model` is set:** active means `start_date <= snapshot_date` and (`cancel_date` is null or `cancel_date > snapshot_date`). Same column, more accurate. Required for sustainer KPIs. |
-| `lifecycle_stage` | the above + `donors.created_at` | exactly one of `sustainer` / `new` / `active` / `lapsed` / `deep_lapsed` / `prospect`; fixed rules (see D6) |
-| `previous_lifecycle_stage`, `stage_entered_month_end`, `months_since_stage_entered`, `stage_tenure_band`, `is_stage_entered_before_data` | the person's own earlier month-ends | how long in the current stage (unreleased): the stage at the previous month-end (null at the first), the first month-end of the current unbroken run, months since (0 = entered at this month-end), engine band, and whether the run starts at the first month-end the engine looks at for someone who existed before it (start unknown, months a minimum). Who entered a stage: `lifecycle_stage = X and months_since_stage_entered = 0` (`previous_lifecycle_stage <> X` misses people at their first month-end). |
-| `acquisition_channel`, `acquisition_theme` | donors | current value; allowed under D7 |
-| `region` | donors | current value; allowed under D7 |
+| `is_recurring_active` | gifts | a recurring payment within the last `recurring_active_days` (default 45). Its job is to keep sustainers out of the other stages. A future `recurring_schedules` input (§6.3) would replace the heuristic with dated schedules: same column, more accurate. |
+| `lifecycle_stage` | the above + `people.created_at` | exactly one of `sustainer` / `new` / `active` / `lapsed` / `deep_lapsed` / `prospect`; fixed rules (see D6) |
+| `previous_lifecycle_stage`, `stage_entered_month_end`, `months_since_stage_entered`, `stage_tenure_band`, `is_stage_entered_before_data` | the person's own earlier month-ends | how long in the current stage: the stage at the previous month-end (null at the first), the first month-end of the current unbroken run, months since (0 = entered at this month-end), engine band, and whether the run starts at the first month-end the engine looks at for someone who existed before it (start unknown, months a minimum). Who entered a stage: `lifecycle_stage = X and months_since_stage_entered = 0` (`previous_lifecycle_stage <> X` misses people at their first month-end). |
+| `acquisition_channel`, `acquisition_theme`, `region` | people | current value, allowed under D7; on `pocore__person`, reached through the person entity |
 
-Not on day one: reachable channels (needs `contactability_events`).
+Not built: reachable channels (needs `contactability_events`).
 
-The `pode_ftr__donor_snapshot` column list is the **menu for group rules**. It must be documented clearly (column descriptions in YAML).
+These columns (plus person columns) are the **menu for segment rules**; each has a description in
+`models/4__finished/_pocore_finished.yml`.
 
 ---
 
@@ -286,7 +304,7 @@ Conform is where each client's meaning is settled; the engine does the same math
 receives. Four rules every conform project must meet:
 
 1. **One kind of person per client.** The contract's `person_id` is the unit everything is counted in: retention,
-   cohorts, groups, tests. Conform chooses it once per client: individuals (hard credit), or households
+   cohorts, segments, tests. Conform chooses it once per client: individuals (hard credit), or households
    (`person_id` = household id), or individuals with some gifts reassigned (e.g. a donor-advised fund or matching
    gift credited to the advisor or employee). A gift belongs to exactly one person.
 2. **Both views = two runs, never one mixed table.** A client who wants individual and household views gets the
@@ -302,40 +320,45 @@ receives. Four rules every conform project must meet:
 
 **The seam that keeps rule 3 possible:** person-level logic reads gifts only through the event layer
 (`pocore_event__gift`), never from the input or foundation gift tables directly. "Money" (revenue, the waterfall,
-finance sign-off) and "credit" (who gave: retention, cohorts, groups) are separate ideas even though today they are
+finance sign-off) and "credit" (who gave: retention, cohorts, segments) are separate ideas even though today they are
 the same column. Soft credits, if ever added, enter there as credit-only rows, and money totals keep counting hard
 credits only.
 
-### 6.1 `donors`
+### 6.1 `people`
 
-| column | type | required | constraints / tests | used by |
+| column | type | required | tests | used by |
 |---|---|---|---|---|
-| `donor_id` | string | yes | not_null, unique | everything |
-| `created_at` | date | yes | not_null; `<= as_of` (warn) | when a prospect exists; `prospect` stage |
-| `donor_type` | string | yes | accepted: `individual`, `organization` | default group filter; reconciliation breakdown |
-| `is_deceased` | boolean | yes | not_null | default group filter (never in a treatment list) |
-| `region` | string | nullable | — | feature `region` |
-| `acquisition_channel` | string | nullable | — | feature `acquisition_channel` |
-| `acquisition_theme` | string | nullable | — | feature `acquisition_theme` |
+| `person_id` | string | yes | not_null, unique | everything |
+| `created_at` | date | yes | not_null | when a prospect exists; `prospect` stage |
+| `person_type` | string | yes | accepted: `individual`, `organization` | segment population; reconciliation breakdown |
+| `is_deceased` | boolean | yes | not_null | segment population (never in a treatment list) |
+| `region` | string | nullable | | person dimension |
+| `acquisition_channel` | string | nullable | | person dimension; spend and payback join on it |
+| `acquisition_theme` | string | nullable | | person dimension |
+| `source_system`, `source_record_id` | string | nullable | not_null (warn) | lineage: trace any row back to the source |
+| `acquisition_cost` | money | optional | | cost per new donor, when known per person (§6.5) |
 
-`donors` includes contacts with zero gifts (prospects). `created_at` is required so that a prospect never appears in snapshots dated before they existed.
+`people` includes contacts with zero gifts (prospects). `created_at` is required so that a prospect never appears at
+month-ends before they existed. Any other column is the client's own (§6.5).
 
-**Do not add** to `donors` any client field that changes *because of* giving, such as donor status, major-donor flag or lifecycle stage (see D7). The engine derives those from `gifts`.
+**Do not add** to `people` any client field that changes *because of* giving, such as donor status, major-donor flag
+or lifecycle stage (see D7). The engine derives those from `gifts`.
 
 ### 6.2 `gifts`
 
 | column | type | required | constraints / tests | used by |
 |---|---|---|---|---|
 | `gift_id` | string | yes | not_null, unique | tests |
-| `donor_id` | string | yes | not_null, relationships → `donors` | everything |
-| `gift_date` | date | yes | not_null; `<= as_of` (warn); **freshness:** warn if `max(gift_date)` is more than `freshness_warn_days` (default 7) before `as_of` | features, KPIs |
+| `person_id` | string | yes | not_null, relationships → `people` | everything |
+| `gift_date` | date | yes | not_null; client-local date (D5). Gifts after as_of are kept in reconciliation, not used; stale data shows in health (§6.4) | as-of facts, KPIs |
 | `amount` | numeric | yes | not_null; refunds negative, others positive | giving features |
 | `gift_type` | string | yes | accepted: `one_time`, `recurring` | qualifying-gift rule, `is_recurring_active` |
 | `recurring_schedule_id` | string | conditional | not_null when `gift_type = 'recurring'` | qualifying-gift rule |
 | `is_refund` | boolean | yes | `is_refund ⇒ amount < 0` | netting |
 | `gift_category` | string | yes | accepted: `cash`, `pledge_payment`, `matching`, `daf`, `grant`, `bequest`, `in_kind`, `other` | default eligibility rule; reconciliation; cross-client benchmarks |
-| `is_kpi_eligible` | boolean | yes | not_null | features and KPIs use only eligible gifts |
+| `is_kpi_eligible` | boolean | yes | not_null | as-of facts and KPIs use only eligible gifts |
 | `exclusion_reason` | string | conditional | null ⇔ `is_kpi_eligible`; free text, e.g. `capital_campaign`, `event_fmv` | reconciliation breakdown |
+| `source_system`, `source_record_id` | string | nullable | not_null (warn) | lineage |
 
 **Conform labels; it never drops revenue.**
 - Every hard-credit revenue row goes into `gifts`.
@@ -345,7 +368,7 @@ credits only.
 The engine ships the default as a macro, which conform calls and extends:
 
 ```sql
-{{ po_donor_engine.pode_default_kpi_eligible('gift_category') }}   -- cash, pledge_payment, daf
+{{ po_core.pocore_engine_config__default_kpi_eligible('gift_category') }}   -- cash, pledge_payment, daf
     and campaign_code != 'CAPITAL-2026'                        -- client rule
     as is_kpi_eligible
 ```
@@ -355,8 +378,8 @@ The engine ships the default as a macro, which conform calls and extends:
 **Unlinked recurring payments (known gap, partly covered).** If a recurring payment arrives without its `recurring_schedule_id`, conform may label it `one_time`. No contract rule is broken, but the routine payment then counts as "gave again" and inflates the `gave` KPI. Three layers of defence:
 
 1. **Conform guidance:** derive `gift_type` from the most reliable signal the CRM has (in NPSP, the recurring-donation lookup *and* the payment or record type), not from schedule-id presence alone. Where two signals exist, add a client-side test comparing them.
-2. **Engine test `pode_suspected_unlinked_recurring` (severity `warn`).** It flags non-refund `one_time` gifts that look recurring:
-   - **Partial pattern:** same donor and amount as one of that donor's recurring gifts, 25–35 days apart.
+2. **Engine test `pocore_suspected_unlinked_recurring` (severity `warn`).** It flags non-refund `one_time` gifts that look recurring:
+   - **Partial pattern:** same person and amount as one of that person's recurring gifts, 25–35 days apart.
    - **Full pattern:** 3+ `one_time` gifts of the identical amount at 25–35 day intervals.
 
    It's `warn` because some genuine donors give the same one-time amount monthly. The warning prompts a review; it doesn't block.
@@ -364,7 +387,10 @@ The engine ships the default as a macro, which conform calls and extends:
 
 Not caught: unlinked payments with irregular amounts, or non-monthly (quarterly/annual) schedules. Accepted.
 
-### 6.3 Optional inputs (preview)
+### 6.3 Optional inputs
+
+Built: `spend_model` (acquisition spend: cost per new donor and payback) and `experiment_assignments_model` (§10);
+columns in `models/1__input/_pocore_input.yml`. Proposed, not built: the two below.
 
 Optional inputs never change required columns or outputs. When one is present, a feature gets more accurate or a KPI becomes available.
 
@@ -373,21 +399,21 @@ Optional inputs never change required columns or outputs. When one is present, a
 | column | type | required | constraints / tests |
 |---|---|---|---|
 | `recurring_schedule_id` | string | yes | not_null, unique; every `gifts.recurring_schedule_id` must match one |
-| `donor_id` | string | yes | relationships → `donors` |
+| `person_id` | string | yes | relationships → `people` |
 | `start_date` | date | yes | not_null |
 | `cancel_date` | date | nullable | null = still active; `>= start_date` |
 | `amount`, `frequency` | numeric, string | yes | for later upgrade and churn KPIs |
 
 A table with only a current status (no dates) **does not qualify**. Applying today's status to past snapshots leaks the future (D7), which is worse than the heuristic.
 
-**`donor_attribute_history`** (future): slowly changing dimension (SCD Type 2) history (`donor_id`, `attribute`, `value`, `valid_from`, `valid_to`). When present, attributes like `region` use the value that was valid on each `snapshot_date`. When absent, the current value is used.
+**`person_attribute_history`** (future): slowly changing dimension (SCD Type 2) history (`person_id`, `attribute`, `value`, `valid_from`, `valid_to`). When present, attributes like `region` use the value that was valid at each month-end. When absent, the current value is used.
 
 ### 6.4 Reconciliation and project health (engine-provided, human sign-off)
 
-Two serving tables (in `pode_srv`, D13: client and consultant both read them):
+Two tables in schema `pocore` (client and consultant both read them):
 
-- **`pode_srv__reconciliation`**: one row per month × `gift_category` × `donor_type` × eligibility / `exclusion_reason` × `gift_type` × refund × `is_after_as_of`; `gifts` and `net_amount`. Every canonical gift counted once, nothing dropped. Additive, so any grouping is correct: "$4.2M = $3.9M eligible + $180K capital campaign + $120K event fair market value", or recurring share by month. No distinct-donor counts (not additive).
-- **`pode_srv__project_health`**: one row per check (`finance_match`: one per year), `value` vs `threshold`, `status` ok / warn / info, plus run context (`as_of`, fiscal year start, modules on). Covers what is *allowed but needs a human*; the dbt tests already stop the build on broken data and aren't repeated.
+- **`pocore_admin__reconciliation`**: one row per month × `gift_category` × `person_type` × eligibility / `exclusion_reason` × `gift_type` × refund × `is_after_as_of`; `gifts` and `net_amount`. Every gift in the input counted once, nothing dropped. Additive, so any grouping is correct: "$4.2M = $3.9M eligible + $180K capital campaign + $120K event fair market value", or recurring share by month. No distinct-person counts (not additive).
+- **`pocore_admin__health`**: one row per check (`finance_match`: one per year), `value` vs `threshold`, `status` ok / warn / info, plus run context (`as_of`, fiscal year start, modules on). Covers what is *allowed but needs a human*; the dbt tests already stop the build on broken data and aren't repeated.
 
 | check | warns when |
 |---|---|
@@ -397,29 +423,26 @@ Two serving tables (in `pode_srv`, D13: client and consultant both read them):
 | `recurring_share_drop` | latest complete month's recurring share < half the prior 12 months' |
 | `suspected_unlinked_recurring` | any (same logic as the warn test, shared macro) |
 | `eligible_share_12m`, `active_donors_12m`, `donors_total`, `gifts_total` | info |
-| `empty_groups` | any group has no donors at the latest month-end |
 | `finance_match` (per year) | engine net revenue (all gifts) differs from finance by more than `finance_tolerance_pct` (default 1) |
 
-**Finance totals (optional input):** the client points `finance_totals_model` at a model or seed with `(giving_year, finance_revenue)`, the finance-reported (usually audited) revenue. Not set: one `finance_match` row says "not supplied". **Phase 1 is finished when `finance_match` is ok for the agreed years**, not when the tests pass; when it warns, `pode_srv__reconciliation` shows where the gap is.
+**Finance totals (optional input):** the client points `finance_totals_model` at a model or seed with `(giving_year, finance_revenue)`, the finance-reported (usually audited) revenue. Not set: one `finance_match` row says "not supplied". **Phase 1 is finished when `finance_match` is ok for the agreed years**, not when the tests pass; when it warns, `pocore_admin__reconciliation` shows where the gap is.
 
-Thresholds are fixed numbers until a client needs different ones. The check list grows only when a real conform surprises us. Data-quality judgments (are the regions right?) belong in the group profile review (§5a), not here.
+Thresholds are fixed numbers until a client needs different ones. The check list grows only when a real conform surprises us. Data-quality judgments (are the regions right?) belong in the segment sign-off (§5a), not here. A segment with nobody in it: pocore-insights warns when it builds the report.
 
-### 6.5 The client's own columns (step 4, 2026-12-12; revised 2026-12-14)
+### 6.5 The client's own columns
 
 Any column of the client's conform people or gifts model that isn't a contract column is the client's own. Nothing to
 configure, no `attr_` prefix:
 
-- **Segment rules** name the client's person columns directly (`rule: "is_board_member"`);
-  **`module__insights.dimensions`** lists them too. Client gift columns are copied onto `pocore__gift`.
-  The engine reads the column list from the warehouse when it runs. A client column that reuses an engine column
-  name stops the build (a rule naming it would be ambiguous).
+- **Copied onto the finished tables:** the engine copies every client column, unchanged, onto `pocore__person` /
+  `pocore__gift`, so the client's `foundation__person` / `foundation__gift` views carry it, and nowhere else. The
+  engine reads the column list from the warehouse when it runs. A client column with an engine column's name stops
+  the build (a segment rule naming it would be ambiguous).
+- **Segment columns** (`client_segments`) and **`module__insights.dimensions`** name client person columns directly
+  (`is_board_member`).
 - **Bands** on client data are a `case` in the conform model, a column like any other. The engine bands only what it
-  works out per month-end from gifts (`first_gift_band`, `lifetime_giving_band`). The report lists a client column's
+  works out (`first_gift_band`, `lifetime_giving_band`, `stage_tenure_band`). The report lists a client column's
   values alphabetically.
-- **Copied into the foundation (revision 2026-12-14, to be built):** the engine copies every client column into
-  the engine's `pocore__person` / `pocore__gift` (today `pocore_foundation__*`) with its own name, so the client's
-  `foundation__person` / `foundation__gift` views carry it for SQL and MetricFlow alike. A name clash with an engine
-  column stops the build.
 - **MetricFlow:** a `dimension:` line in the client's copy of the reference `foundation__person` or `foundation__gift` YAML makes the
   column a dimension (`person__<column>`, `gift__<column>`). The semantic layer is the client's copy of the
   reference project's files, not part of the package; see `DESIGN_foundation_semantic.md`, "Revision 2026-12-14".
@@ -434,21 +457,24 @@ configure, no `attr_` prefix:
 
 | tier | what's missing | engine behaviour |
 |---|---|---|
-| Required contract | `donors` or `gifts` can't be produced | No engine. Closing this gap *is* the conform work. |
-| Optional column | e.g. `acquisition_cost` (contract, optional) | Everything runs; dependent columns are null (CPA, LTV:CPA). |
-| Optional module | a whole area is absent or untrustworthy (e.g. no recurring giving) | Switch the module off; its models aren't built, so its srv tables don't exist (better than empty tables a BI tool or LLM reads as zeros). |
+| Required contract | `people` or `gifts` can't be produced | No engine. Closing this gap *is* the conform work. |
+| Optional column | e.g. `acquisition_cost` (contract, optional) | Everything runs; cost per new donor falls back to the spend allocation (null without spend). |
+| Optional module | a whole area is absent or untrustworthy | Switch the module off; its models aren't built, so its tables don't exist (better than empty tables a BI tool or LLM reads as zeros). |
 
-Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Modules default to on; an unknown module name is an error. Engine models opt in with `{{ config(enabled=pode_module_enabled('<module>')) }}`.
+Client switch: `vars: {po_core: {module__insights: {enabled: false}}}` (the rest of the block can stay). Engine models
+opt in with `{{ config(enabled=pocore_client_config__module_enabled('<module>')) }}`.
 
-| module | models | needs |
-|---|---|---|
-| core (always on) | can, snapshot, outcomes, groups, baselines, power, summary, trend, roster, test planning, movement, cohorts | donors + gifts |
-| `sustainers` | `pode_mtr__sustainer_month`, `pode_srv__sustainer_ltv` | recurring gifts (cost optional) |
-| future | experiments, upgrades, contact guardrails | `experiments` + `experiment_assignments` (§10), `recurring_schedules`, contactability (§6.3) |
+| module | models | needs | switch |
+|---|---|---|---|
+| core | input, entity, event, rollups, `4__finished`, admin | people + gifts | always on |
+| `movement` | `pocore__person__fiscal_year` | people + gifts | always on |
+| `cohort` | `pocore__person__sustainer_month`, `__donor_age`, `__lead_age`, `pocore__channel__payback` | people + gifts (spend optional) | always on (`sustainer_month` has no rows without monthly donors, `payback` none without cost) |
+| `experiment` | `pocore__person__experiment`, `pocore__experiment` | `experiment_assignments_model` (§10) | off without the input |
+| `insights` | no tables: the report's settings (`pocore_report__settings`) | | on |
 
 - **Engine rule:** nothing outside a module may `ref()` a model inside it (dbt fails at parse time when the module is off).
-- **Switching a module off later doesn't drop its old tables:** dbt never drops models it no longer builds. Drop them by hand (or in the client's deploy script) so stale tables don't linger in `pode_srv`.
-- Tested: the DuckDB integration project builds with every module on, and with `--vars '{modules: {sustainers: false}}'`.
+- A setting a module doesn't have (a typo) stops the build and lists the real ones.
+- **Switching a module off later doesn't drop its old tables:** dbt never drops models it no longer builds. Drop them by hand (or in the client's deploy script).
 
 ### 6.7 Extending po_core: where a new fact goes (2026-12-14)
 
@@ -512,7 +538,7 @@ groups new-donor value by first-gift campaign (hand-worked); stage tenure is han
 
 ---
 
-## 7. Decisions (proposed — confirm or change)
+## 7. Decisions
 
 - **D1 Gift definition: conform labels, the engine uses the labels.**
   - `gifts` contains all hard-credit revenue, each row labelled with a `gift_category`. Pledges themselves are not gifts; their payments are (`pledge_payment`).
@@ -520,7 +546,7 @@ groups new-donor value by first-gift campaign (hand-worked); stage tenure is han
   - Matching gifts stay with the matching organization, not the employee.
   - DAF gifts are attributed to the recommending individual, not the fund.
   - Default KPI eligibility: `cash`, `pledge_payment`, `daf`. Client exceptions go through `is_kpi_eligible` / `exclusion_reason` (see §6.2).
-- **D2 Donor identity:** `donor_id` = the unit you communicate with, so that randomization never splits a household across arms (contamination).
+- **D2 Person identity:** `person_id` = the unit you communicate with, so that randomization never splits a household across arms (contamination).
   - Default is the **household** for clients that use direct mail; contacts are acceptable for email-only programs.
   - One grain per client, chosen in conform, documented, and not changed.
   - The engine doesn't know which grain it is.
@@ -529,29 +555,30 @@ groups new-donor value by first-gift campaign (hand-worked); stage tenure is han
 - **D5 Currency and timezone:**
   - A single reporting currency; multi-currency is out of scope.
   - `gift_date` is the client's **local** date. Conform converts timestamps before truncating, so a gift at 11pm Pacific on Dec 31 stays in the right fiscal year and year-end campaign.
-- **D6 Lifecycle thresholds: fixed in the engine, not overridable per client.** Standard groups are built on `lifecycle_stage`, so they must mean the same thing everywhere. A client who wants different thresholds writes a custom group on the raw features (e.g. `days_since_last_gift between 548 and 1095`).
-  - **Exactly one stage per donor.** Rules are checked in this order, and the first match wins. Gifts used: eligible, positive (non-refund), `gift_date <= snapshot_date`.
+- **D6 Lifecycle thresholds: fixed in the engine, not overridable per client.** Standard segments are built on `lifecycle_stage`, so they must mean the same thing everywhere. A client who wants different thresholds writes a custom segment on the as-of columns (e.g. `days_since_last_gift between 548 and 1095`).
+  - **Exactly one stage per person per month-end.** Rules are checked in this order, and the first match wins. Gifts used: eligible, positive (non-refund), on or before the month-end.
 
-    | order | stage | rule (days = `snapshot_date − date`) |
+    | order | stage | rule (days = month-end − date) |
     |---|---|---|
     | 1 | `sustainer` | `is_recurring_active` |
     | 2 | `new` | first gift ≤ 90 days ago |
     | 3 | `active` | last gift ≤ 365 days ago |
     | 4 | `lapsed` | last gift 366–730 days ago |
     | 5 | `deep_lapsed` | last gift > 730 days ago |
-    | 6 | `prospect` | `created_at <= snapshot_date`, no gifts |
+    | 6 | `prospect` | created on or before the month-end, no gifts |
 
-  - **Days, not months:** exact and the same on every warehouse. Month, year and fiscal-year *features* are derived from the stored dates (calendar-year features on day one; months and fiscal year later, via a cross-warehouse macro).
+  - **Days, not months:** exact and the same on every warehouse. Month, year and fiscal-year columns are derived from the stored dates (`pocore_helpers__fiscal_year` for fiscal years).
   - **Combinations use flags, not stages:** `is_new_donor`, `is_recurring_active`, `is_reactivated` (§5).
-  - **Refunds and recency (option a):** recency ignores refunds, so a donor whose only gift was refunded stays `new`/`active`. The count of affected donors appears in the group profile. Upgrade path: an optional `original_gift_id` on refund rows.
+  - **Refunds and recency (option a):** recency ignores refunds, so a person whose only gift was refunded stays `new`/`active`. Upgrade path: an optional `original_gift_id` on refund rows.
   - **Exact edges:** 365 days = `active`, 366 = `lapsed`; 730 = `lapsed`, 731 = `deep_lapsed`. Tests check these dates.
-  - **Changing thresholds is a breaking (major) engine release.** Adding features or flags is not.
+  - **Changing thresholds is a breaking (major) engine release.** Adding columns or flags is not.
+  - **How long in the stage** is engine logic (it needs earlier month-ends): the stage tenure columns, §5.
 - **D7 Current-value attributes:**
   - Allowed without history when they change rarely and not because of giving (region, acquisition channel or theme). The small leakage is documented.
   - Never accepted when they change *because of* giving (status, major-donor flags, client lifecycle fields).
-  - Upgrade path: the optional `donor_attribute_history` input (§6.3). This is non-breaking.
-  - Recommended for every client from day one: a dbt snapshot of the donors conform model. History can only be collected going forward, so it's cheap insurance even before the engine uses it.
-- **D8 Group config:** custom group rules live in YAML (vars), not seeds. YAML is read at compile time with no warehouse round-trip, and it is versioned in git. Details are in §5a.
+  - Upgrade path: the optional `person_attribute_history` input (§6.3). This is non-breaking.
+  - Recommended for every client from day one: a dbt snapshot of the people conform model. History can only be collected going forward, so it's cheap insurance even before the engine uses it.
+- **D8 Segment definitions** (revised 2026-12-14; was: rules as YAML vars read by an engine module): a segment is a true / false SQL column in the client's project and a `segment_<id>` saved query (§5a, §6.7). Versioned in git, tested like any model, and every number about it goes through MetricFlow. The engine has no segment settings.
 - **D9 The engine is always idempotent.** Same inputs on the same day give the same outputs (finished windows don't change from day to day), and any model can be fully rebuilt at any time. Real-world events (experiment launches, sends) come in as **inputs**, never as stateful models.
 - **D10 Warehouses:**
   - **BigQuery** (demo/dev) and **DuckDB/MotherDuck** are first-class from day one. `integration_tests/` run on local DuckDB: fast, free, no credentials, and it keeps the SQL portable.
@@ -560,105 +587,92 @@ groups new-donor value by first-gift campaign (hand-worked); stage tenure is han
   - **Passing on DuckDB is not proof of portability.** DuckDB accepts SQL that BigQuery rejects, so every engine change is also built on BigQuery before release. Known traps (all hit during step C):
     1. Duplicate column names, e.g. `select x.*, y.col` where `x.*` already has `col` (DuckDB silently renames).
     2. `GROUP BY` on a literal (`group by 'all'`): just omit the literal.
-    3. Parameterized types in `CAST` (`cast(x as numeric(18,2))`): use `pode_type_money()`.
+    3. Parameterized types in `CAST` (`cast(x as numeric(18,2))`): use `pocore_helpers__type_money()`.
     4. A CTE with the same name as its column (`select current_year from current_year` is a struct on BigQuery).
     5. `dbt.generate_series` yields decimals on BigQuery: cast to `dbt.type_int()` when used as a year or count.
     6. Jinja: a SQL `--` comment right before a `{%-` block can swallow the following SQL (whitespace trimming).
-    7. Doubled-quote escapes in string literals (`'month''s'`): BigQuery reads two adjacent literals. Reword fixed text; quote config values (e.g. group labels) with `pode_string_literal()`.
-    8. `least()` / `greatest()`: NULL handling differs (BigQuery, Snowflake and Databricks return NULL if any argument is NULL; Postgres, Redshift and DuckDB ignore NULLs), and SQL Server only has them from 2022. Use `pocore_helpers__clamp(expr, low, high)` (a plain `case`). Found in v0.2.0: `greatest(NULL, 0)` in group power returned 0 on DuckDB and NULL on BigQuery.
-- **D11 Z-values for power** come from a lookup table in the engine macro `pode_z()` (probability → z). SQL has no inverse-normal function and dbt Jinja has no `math` module. An α or power value not in the table fails the build clearly; add a row to support it. (Originally specified as a seed; a macro is simpler, with no seed loading or column-type issues.)
+    7. Doubled-quote escapes in string literals (`'month''s'`): BigQuery reads two adjacent literals. Reword fixed text; quote config values (e.g. test labels) with `pocore_helpers__string_literal()`.
+    8. `least()` / `greatest()`: NULL handling differs (BigQuery, Snowflake and Databricks return NULL if any argument is NULL; Postgres, Redshift and DuckDB ignore NULLs), and SQL Server only has them from 2022. Use `pocore_helpers__clamp(expr, low, high)` (a plain `case`). Found in v0.2.0: `greatest(NULL, 0)` in power returned 0 on DuckDB and NULL on BigQuery.
+- **D11 Z-values** (test planning, the experiment readout) come from a lookup table in the engine macro `pocore_helpers__z()` (probability → z); the report gets `test_z` from `pocore_report__settings`. SQL has no inverse-normal function and dbt Jinja has no `math` module. An α or power value not in the table fails the build clearly; add a row to support it. (Originally specified as a seed; a macro is simpler, with no seed loading or column-type issues.)
 - **D12 Versioning (semantic versioning: MAJOR.MINOR.PATCH):**
 
   | bump | when | examples |
   |---|---|---|
-  | MAJOR | existing outputs change meaning or value, or something breaks | threshold change; feature calculated differently; standard group redefined; new **required** contract column; renamed or removed output column; **any bug fix that changes output numbers** |
-  | MINOR | additions only; existing numbers unchanged | new feature, flag, KPI, standard group, optional input, serving model |
+  | MAJOR | existing outputs change meaning or value, or something breaks | threshold change; a column calculated differently; standard segment redefined; new **required** contract column; renamed or removed output column; **any bug fix that changes output numbers** |
+  | MINOR | additions only; existing numbers unchanged | new column, flag, KPI, standard segment, optional input, finished table |
   | PATCH | no output value changes | docs, performance, crash fixes, a new warehouse's dispatch macro |
 
   - Clients pin an **exact tag** in `packages.yml` (`revision: v1.3.0`), never a branch or a range. Upgrades are deliberate.
-  - `CHANGELOG.md` has a "numbers that will change" section on every MAJOR release.
+  - `CHANGELOG.md` says which numbers change on every breaking release.
   - The contract is versioned with the engine, not separately.
   - **`0.x` until the first real client;** breaking changes are free before then. **`1.0.0` = the first client's phase 1 starts.**
-- **D13 Model naming and Lightdash exposure:**
+- **D13 Naming** (revised for v0.2.0 and the semantic layer; was: `pode_<layer>__<name>` with a serving layer):
 
-  **Format:** `pode_<layer>__<name>`. `pode_` (po donor engine) namespaces every engine model and macro, so they can't collide with client models. Layer codes are all 3 letters, so names line up.
-
-  | layer code | layer | models | in Lightdash? |
-  |---|---|---|---|
-  | `can` | canonical: checks inputs that conform has already standardized (contract, casts, tests) | `pode_can__donors`, `pode_can__gifts` | no |
-  | `ftr` | features | `pode_ftr__donor_snapshot`, `pode_ftr__kpi_outcomes` | `pode_ftr__donor_snapshot` for exploration |
-  | `seg` | groups | `pode_seg__membership`, `pode_seg__profile` | `pode_seg__profile` |
-  | `mtr` | internal metrics: full calculation tables (all KPIs, windows, slices, lookbacks, holdouts) | `pode_mtr__group_baselines`, `pode_mtr__group_power` | no |
-  | `srv` | **serving: the only exposed layer, in its own schema (`pode_srv`)** | `pode_srv__group_summary`, `pode_srv__group_summary_by_slice`, `pode_srv__group_trend`, `pode_srv__test_planning`, `pode_srv__group_roster` | yes, all |
+  | kind | format | examples |
+  |---|---|---|
+  | finished table (what clients read, schema `pocore`) | `pocore__<grain>` | `pocore__person`, `pocore__person__month_end` |
+  | internal step (schema `pocore_internal`) | `pocore_<layer>__<grain>` | `pocore_input__gifts`, `pocore_rollup__person__month_end_lookback` |
+  | admin | `pocore_admin__<name>` | `pocore_admin__health` |
+  | macro | `pocore_<kind>__<name>` | `pocore_client_config__module`, `pocore_helpers__clamp` |
+  | client view over a finished table | `foundation__<grain>` | `foundation__person__month_end` |
+  | reference files the client copies whole | `standard_<thing>` | `standard_segments` |
+  | the client's own model at an engine grain | `client_<thing>` | `client_segments`, `client_people` |
 
   **Date naming (one term, one meaning):**
 
   | name | means |
   |---|---|
   | `as_of` | data through: yesterday (D3) |
-  | `snapshot_date` | the month-end a row describes; the latest one is the last month-end on or before `as_of` |
-  | `anchor_date` | a snapshot date used as the start of a KPI window (outcomes, internal metrics) |
-  | `donors_at_snapshot` | donors in the group on `snapshot_date` |
-  | `outcome_window_days` | the follow-up period a KPI is measured over: "did they give within N days after the snapshot/anchor date?" Each group has a primary one (new 90, lapsed 180, others 365; custom via `primary_window_days`) |
+  | `month_end_date` | the month-end a row describes (`snapshot_date` inside the lookback rollup); the latest is the last month-end on or before `as_of` |
+  | `anchor_date` | a month-end used as the start of an outcome window (lookahead rollup) |
+  | `outcome_window_days` / `<N>d` | the follow-up period: "did they give within N days after the month-end?" A segment's primary one is `primary_window_days` in its saved query's meta |
 
-  **Serving rule:** every `srv` row is a final answer at its stated grain, and the table's obvious grouping is correct. Each description starts with "One row per …". All logic lives in SQL; BI metadata is labels only (physical-first: works the same in any BI tool or LLM). **Client workflow:** conform to the contract → run the engine → point BI tools and LLMs at the `pode_srv` schema only.
-  | `exp` / `sim` | future: experiments / demo simulation | — | — |
-
-  - Package name stays `po_donor_engine` (descriptive in `packages.yml`). Macros are `pode_*` (e.g. `pode_default_kpi_eligible`).
-  - Lightdash shows friendly labels via YAML, so the prefixes only need to be clear to whoever maintains the code.
-  - Everything without Lightdash metadata stays hidden.
-  - **No `config()` blocks in engine model files** for schema, alias or materialization. In-file `config()` overrides the client's `dbt_project.yml`, which would take control away from clients. Set these in the engine's `dbt_project.yml`, where clients can override them.
-  - **Conform vs canonical:** conform (client side) *does* the standardizing; canonical (engine side) only *checks* the result and rejects anything that doesn't fit.---
-
-## 8. Open questions
-
-### Resolved
-
-1. **Zero-gift contacts:** included as prospects. `created_at` is required again, and a `prospect` stage is added.
-2. **Qualifying gift:** one-time gifts plus the first payment of a new schedule. Upgrades don't count on day one.
-3. **Revenue per donor:** added as a capped-mean KPI. The serving shape is generalized to `metric_type` / `value` / `variance`.
-4. **Group config:** YAML (D8).
-5. **Statistical settings:** defaults α = 0.05 two-sided, power = 0.8, holdout grid 10/15/20/30. Vars for planning; the values actually used are pre-registered in the client's `experiments` input (§10).
-6. **Baseline:** trailing 12 complete anchors by default, pooled (weighted by n). It's a lever, and the power table also shows 24 months for comparison (§3.2).
-7. **Current-value attributes:** accept the small error for region and acquisition; giving-driven fields are banned. SCD history is a future optional input (D7, §6.3).
-8. **Sustainer detection:** the gift heuristic by default. The optional `recurring_schedules` input replaces it when the client has a dated schedule table, and it's required for sustainer KPIs (§5, §6.3).
-
-### Still open
-
-- ~~**Client-specific features in group rules.**~~ **Resolved (§6.5):** the client's own conform columns are usable by name (no `attr_`). Donor attributes become snapshot columns usable in group rules and breakdowns. Still open: turning **gift** attributes (campaign, appeal, payment method) into donor-level features, and time-aware (`valid_from`/`valid_to`) attributes.
+  - Package `po_core`. Every engine model and macro starts `pocore`, so none collides with a client model.
+  - **No `config()` blocks in engine model files** for schema, alias or materialization (§2a).
+  - **Conform vs input:** conform (client side) *does* the standardizing; input (engine side) only *checks* the result and rejects anything that doesn't fit.
 
 ---
 
-## 9. Out of scope for day one
+## 8. Open questions
 
-- Assignment, treatment lists, simulation (sim) layer, experiment results, compliance checks.
-- Optional inputs: `recurring_schedules`, `contactability_events`, `sends`.
-- Identity resolution beyond the client's chosen `donor_id`.
-- Multi-currency, source-system conform templates (e.g. NPSP package).
-- Detailed Lightdash YAML (metric definitions come after the serving models are stable).
+Settled ones are in §7 and the CHANGELOG. Still open:
+
+- Turning **gift** attributes (campaign, appeal, payment method) into person-level facts beyond what a client column
+  or `client_people` can do, and time-aware (`valid_from` / `valid_to`) attributes (§6.3).
+- Two runs for individual and household views (§6.0 rule 2): build when a client asks.
+- The review list in `STUDY_GUIDE.md` §5 (calendar "YTD", the experiment population, `is_partial_year` on the
+  year-end day ...): fix, document or accept each.
+
+---
+
+## 9. Out of scope (for now)
+
+- Running tests (assignment, treatment lists, simulation): the client's tools do it; the engine reads the result (§10).
+- Optional inputs not built: `recurring_schedules`, `contactability_events`, `sends`, attribute history.
+- Identity resolution beyond the client's chosen `person_id`.
+- Multi-currency; source-system conform templates (e.g. an NPSP package).
 
 ---
 
 ## 10. Experiments (assignment is an INPUT)
 
-> **Built in v0.18.0, renamed in v0.19.0** (DESIGN records). Differences from the plan below: the sides are `test`
-> and `control` (the control is whatever would normally have happened: the usual letter, or nothing), two sides
-> only (a three-version test is sent as two tests sharing the control people); the per-test settings are config
-> (`module__experiment.tests`: id, label, measure, window_days, control_pct, group_id), not an `experiments` input;
-> not yet built: "no person in two active experiments", contamination (needs contact history), the suggested-split
-> helper. Merge maps are a conform requirement (§6.0 rule 4).
+**Decided 2026-11-18, built in v0.18.0.** The engine does not run tests and does not create or store who is on which
+side. People run tests in their own tools (CRM campaign members, an email platform's holdout, a mail house's split),
+and the assignment comes back as an optional **contract input**. The engine stays a pure function of its inputs (D9).
 
-**Decided 2026-11-18, replacing the earlier "launch record" design.** The engine does not run tests and does not create or store who is in which group. People run tests in their own tools (CRM campaign members, an email platform's holdout, a mail house's split), and the assignment comes back to the engine as an optional **contract input**. The engine stays a pure function of its inputs (D9), with nothing write-once to protect.
-
-- **Inputs** (optional, unlock the experiments module):
-  - `experiment_assignments`: `experiment_id`, `person_id`, `arm` (`treatment` / `holdout`, or several arms), `assigned_date`. It records intended treatment, not receipt; contact history covers receipt.
-  - `experiments`: one row per experiment with what was decided **before** launch (pre-registration): name, primary KPI, outcome window, intended holdout %, α / power. Results always use these values; changing them after seeing data means a new experiment, never a re-read.
-- **Readout:** the same forward outcome windows the engine already computes, anchored on `assigned_date` instead of a month-end (DESIGN §9.3, §9.6).
-- **The engine checks the input instead of trusting it** (health checks plus a "trustworthy?" flag on the readout):
-  - group sizes vs the intended holdout % (sample ratio mismatch);
-  - balance at launch: the groups compared on giving history as of `assigned_date`, using `foundation__person__month` (a hand-picked holdout shows up here);
-  - no person in two active experiments; every `person_id` exists;
-  - contamination, once contact history exists: were holdout people contacted anyway?
-- **Test planning is unchanged:** detectable lift, holdout options and readable-by dates are pure analysis the client uses *before* setting a test up.
-- **Optional helper:** a deterministic suggested split (hash of `person_id` + `experiment_id`) clients can export. A pure function, so idempotent; the input is still the record of who was actually assigned.
-- **Open:** person merges after launch need a merge map (old → surviving `person_id`) as an input.
+- **Input** (`experiment_assignments_model`, turns the experiment module on): one row per test × person:
+  `experiment_id`, `person_id`, `arm` (`test` / `control`: the control is whatever would normally have happened),
+  `assigned_date`. It records intended treatment, not receipt. Two sides only: a three-version test is sent as two
+  tests sharing the control people.
+- **What was decided before launch** (pre-registration) is config, `module__experiment.tests`: `id`, `label`,
+  `measure`, `window_days`, `control_pct`, optional `segment_id`; and `alpha`. Results always use these values;
+  changing them after seeing data means a new test, never a re-read.
+- **Readout** (`pocore__experiment`, saved query `experiment_results`): the same outcome definitions as §4, anchored
+  on `assigned_date` instead of a month-end; finished numbers only (null until `result_date` = last assigned date +
+  window has passed).
+- **The engine checks the input instead of trusting it:** `is_split_as_intended` (actual control share within
+  `split_tolerance` of `control_pct`), `is_balanced` (both sides gave at the same rate in the 365 days before the
+  list: a hand-picked control shows up here), `is_trustworthy` (both).
+- **Not built:** "no person in two active tests", contamination (needs contact history), a deterministic suggested
+  split (hash of `person_id` + `experiment_id`). Person merges after launch: the merge map is a conform requirement
+  (§6.0 rule 4).

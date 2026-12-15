@@ -7,8 +7,8 @@
 
   Edit this only when the ENGINE gains a new standard column for every client: calculate it
   in pocore_rollup__person__month_end_lookback, then add its name here.
-  Used by: pocore__person__month_end and the segment module (segment rules can use
-  these; the looking-AHEAD outcome columns are deliberately not in this list, so rules can't peek).
+  Used by: pocore__person__month_end. These are what segment rules may use; the looking-AHEAD outcome columns are
+  deliberately not in this list (a rule must not peek at what happened after the month-end).
 #}
 {% macro pocore_columns__person_month_end() %}
     {%- set columns = [

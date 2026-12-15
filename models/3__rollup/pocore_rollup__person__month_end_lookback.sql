@@ -24,7 +24,7 @@
   A new as-of-month-end column for every client (say, emergency gifts in the last 12 months) is written here,
   in per_snapshot like the others, and added to pocore_columns__person_month_end.
 
-  Vars: as_of (required), snapshot_lookback_months, recurring_active_days.
+  Vars: snapshot_lookback_months, recurring_active_days (as_of: yesterday, or var as_of in the tests).
 #}
 {#- Migration guard (0.21.1; remove in the next release). -#}
 {%- if var('rollups', none) -%}
