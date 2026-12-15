@@ -16,6 +16,8 @@
   left on your people model is copied as a client column and not used for cost. Copy
   `foundation__person.yml` and `foundation__person__acquisition.yml` from `integration_reference/` again.
 
+- `stage_tenure_band`'s first band is now **Entered this month** (was "Joined this month", wording borrowed from group
+  membership). A filter on the old label matches nothing: change it.
 - File age: `pocore__person__month_end` gains `days_since_created` (days from `people.created_at` to the month-end),
   for prospects by how long they have been in the file (`lifecycle_stage = 'prospect' and days_since_created <= 90`).
   No band yet. Only meaningful where `created_at` is a real sign-up date. Copy `foundation__person__month_end.yml`

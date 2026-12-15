@@ -8,14 +8,14 @@ with expected as (
     select 'D10' as person_id, cast('2023-08-31' as date) as month_end_date,
            cast(null as varchar) as previous_lifecycle_stage, 'prospect' as lifecycle_stage,
            cast('2023-08-31' as date) as stage_entered_month_end, 0 as months_since_stage_entered,
-           'Joined this month' as stage_tenure_band, false as is_stage_entered_before_data
-    union all select 'D10', cast('2025-06-30' as date), 'prospect', 'new',    cast('2025-06-30' as date), 0, 'Joined this month', false
+           'Entered this month' as stage_tenure_band, false as is_stage_entered_before_data
+    union all select 'D10', cast('2025-06-30' as date), 'prospect', 'new',    cast('2025-06-30' as date), 0, 'Entered this month', false
     union all select 'D10', cast('2025-07-31' as date), 'new',      'new',    cast('2025-06-30' as date), 1, '1 - 2 months',      false
-    union all select 'D10', cast('2026-06-30' as date), 'active',   'lapsed', cast('2026-06-30' as date), 0, 'Joined this month', false
+    union all select 'D10', cast('2026-06-30' as date), 'active',   'lapsed', cast('2026-06-30' as date), 0, 'Entered this month', false
     union all select 'D10', cast('2026-09-30' as date), 'lapsed',   'lapsed', cast('2026-06-30' as date), 3, '3 - 5 months',      false
     union all select 'D01', cast('2025-08-31' as date), 'active',   'active', cast('2024-12-31' as date), 8, '6 - 11 months',     false
-    union all select 'D01', cast('2025-12-31' as date), 'active',   'lapsed', cast('2025-12-31' as date), 0, 'Joined this month', false
-    union all select 'D09', cast('2021-04-30' as date), null,       'new',      cast('2021-04-30' as date), 0, 'Joined this month', false
+    union all select 'D01', cast('2025-12-31' as date), 'active',   'lapsed', cast('2025-12-31' as date), 0, 'Entered this month', false
+    union all select 'D09', cast('2021-04-30' as date), null,       'new',      cast('2021-04-30' as date), 0, 'Entered this month', false
 
 )
 

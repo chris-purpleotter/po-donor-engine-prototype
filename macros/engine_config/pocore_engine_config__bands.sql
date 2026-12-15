@@ -34,7 +34,7 @@
             {'label': '$1,000+', 'min': 1000}
         ]},
         'stage_tenure_band': {'source': 'months_since_stage_entered', 'missing': 'Not recorded', 'bands': [
-            {'label': 'Joined this month', 'max': 1},
+            {'label': 'Entered this month', 'max': 1},
             {'label': '1 - 2 months', 'min': 1, 'max': 3},
             {'label': '3 - 5 months', 'min': 3, 'max': 6},
             {'label': '6 - 11 months', 'min': 6, 'max': 12},

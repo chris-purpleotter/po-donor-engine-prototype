@@ -135,10 +135,10 @@ models:
         description: "Months from stage_entered_month_end to month_end_date: 0 = entered at this month-end (who entered a stage: lifecycle_stage = X and months_since_stage_entered = 0, which also counts people at their first month-end). A lower bound when is_stage_entered_before_data."
         data_tests: [not_null]
       - name: stage_tenure_band
-        description: "months_since_stage_entered in bands (engine band config): Joined this month, 1 - 2 months, 3 - 5 months, 6 - 11 months, 1 - 2 years, 2 years+."
+        description: "months_since_stage_entered in bands (engine band config): Entered this month, 1 - 2 months, 3 - 5 months, 6 - 11 months, 1 - 2 years, 2 years+."
         data_tests:
           - accepted_values:
-              arguments: {values: ['Joined this month', '1 - 2 months', '3 - 5 months', '6 - 11 months', '1 - 2 years', '2 years+']}
+              arguments: {values: ['Entered this month', '1 - 2 months', '3 - 5 months', '6 - 11 months', '1 - 2 years', '2 years+']}
       - name: is_stage_entered_before_data
         description: "True when the run starts at the first month-end the engine looks at and the person may have existed before it: the real entry is earlier and unknown, so months_since_stage_entered is only a minimum. Leave these rows out of 'how long' numbers."
         data_tests: [not_null]
