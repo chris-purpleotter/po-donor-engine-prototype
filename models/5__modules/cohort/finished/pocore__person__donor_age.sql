@@ -73,7 +73,6 @@ eligible_gifts as (
     inner join people
         on people.person_id = pocore__gift.person_id
     where pocore__gift.is_kpi_eligible
-      and pocore__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
 
 ),
 

@@ -72,7 +72,6 @@ eligible_gifts as (
     inner join paid_donors
         on paid_donors.person_id = pocore__gift.person_id
     where pocore__gift.is_kpi_eligible
-      and pocore__gift.gift_date <= {{ as_of }}
 
 ),
 

@@ -46,7 +46,6 @@ recurring_gifts as (
     where pocore__gift.gift_type = 'recurring'
       and pocore__gift.is_kpi_eligible
       and pocore__person.person_type = 'individual'
-      and pocore__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
 
 ),
 

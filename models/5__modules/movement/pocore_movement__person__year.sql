@@ -45,7 +45,6 @@ gifts as (
         on pocore__person.person_id = pocore__gift.person_id
     where pocore__gift.is_kpi_eligible
       and pocore__person.person_type = 'individual'
-      and pocore__gift.gift_date <= {{ pocore_client_config__as_of_date() }}
 
 ),
 
