@@ -1,7 +1,8 @@
 version: 2
 
-# Segments: groups of people at a month-end, each a saved query named segment_<id>. Its `where` IS the segment
-# (always starting from individuals who aren't deceased); config.meta says what a test on it would aim to move:
+# Segments for the report: one saved query per segment, named segment_<id>. The segment itself is a true / false
+# column (standard_segments.sql; yours in your own model): the `where` just points at it. config.meta says what a
+# test on it would aim to move:
 # primary_kpi (gave, retained, started_monthly or revenue_per_donor; default gave) within primary_window_days
 # (30, 90, 180 or 365; retained has no 30). The report's Test planning tab works out each segment's size, usual
 # rate and test size from these (pocore-insights planning.py). Run one to see the segment's size each month-end:
@@ -19,9 +20,7 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person__person_type') }} = 'individual'"
-        - "{{ Dimension('person__is_deceased') }} = false"
-        - "{{ Dimension('person_month__lifecycle_stage') }} = 'prospect'"
+        - "{{ Dimension('person_month__is_std_prospect_v1') }} = true"
 
   - name: segment_std_new_v1
     label: "New donors (first gift < 90 days)"
@@ -32,9 +31,7 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person__person_type') }} = 'individual'"
-        - "{{ Dimension('person__is_deceased') }} = false"
-        - "{{ Dimension('person_month__lifecycle_stage') }} = 'new'"
+        - "{{ Dimension('person_month__is_std_new_v1') }} = true"
 
   - name: segment_std_active_v1
     label: "Active donors (gave in last 12 months)"
@@ -45,9 +42,7 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person__person_type') }} = 'individual'"
-        - "{{ Dimension('person__is_deceased') }} = false"
-        - "{{ Dimension('person_month__lifecycle_stage') }} = 'active'"
+        - "{{ Dimension('person_month__is_std_active_v1') }} = true"
 
   - name: segment_std_lapsed_v1
     label: "Lapsed donors (13-24 months)"
@@ -58,9 +53,7 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person__person_type') }} = 'individual'"
-        - "{{ Dimension('person__is_deceased') }} = false"
-        - "{{ Dimension('person_month__lifecycle_stage') }} = 'lapsed'"
+        - "{{ Dimension('person_month__is_std_lapsed_v1') }} = true"
 
   - name: segment_std_deep_lapsed_v1
     label: "Deep lapsed donors (24+ months)"
@@ -71,9 +64,7 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person__person_type') }} = 'individual'"
-        - "{{ Dimension('person__is_deceased') }} = false"
-        - "{{ Dimension('person_month__lifecycle_stage') }} = 'deep_lapsed'"
+        - "{{ Dimension('person_month__is_std_deep_lapsed_v1') }} = true"
 
   - name: segment_std_sustainer_v1
     label: "Sustainers (active monthly donors)"
@@ -84,6 +75,4 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person__person_type') }} = 'individual'"
-        - "{{ Dimension('person__is_deceased') }} = false"
-        - "{{ Dimension('person_month__lifecycle_stage') }} = 'sustainer'"
+        - "{{ Dimension('person_month__is_std_sustainer_v1') }} = true"

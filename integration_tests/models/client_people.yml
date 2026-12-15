@@ -1,0 +1,16 @@
+version: 2
+models:
+  - name: client_people
+    description: This test client's own facts about each person, worked out from the engine's tables. One row per person.
+    semantic_model:
+      enabled: true
+      name: client_people
+    data_tests:
+      - po_core.pocore_unique_combination:
+          arguments: {columns: [person_id]}
+    columns:
+      - name: person_id
+        entity: {type: primary, name: person}
+      - name: first_gift_campaign
+        description: "The campaign code of the person's first gift ('none' without one, or without a gift)."
+        dimension: {type: categorical}

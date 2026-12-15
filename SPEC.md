@@ -484,6 +484,56 @@ Client switch: `vars: {po_donor_engine: {modules: {sustainers: false}}}`. Module
 - **Switching a module off later doesn't drop its old tables:** dbt never drops models it no longer builds. Drop them by hand (or in the client's deploy script) so stale tables don't linger in `pode_srv`.
 - Tested: the DuckDB integration project builds with every module on, and with `--vars '{modules: {sustainers: false}}'`.
 
+### 6.7 Extending po_core: where a new fact goes (2026-12-14)
+
+The line: **the engine (and dbt) works out facts about each row that need history; MetricFlow counts and sums rows.**
+MetricFlow filters, groups, joins on keys and does calendar windows; it can't work out a person's stage last month, a
+run of months, a window that starts at the person's own first gift, or a percentile then a cap. A client never edits
+engine models or the `foundation__*` views. A new fact goes in one of these places:
+
+| the fact is ... | where it goes | example | engine release? |
+|---|---|---|---|
+| raw data about a person or gift, from a source system | a column on the conform people / gifts model (§6.5), copied onto `pocore__person` / `pocore__gift` | board member, campaign code | no |
+| worked out from the engine's tables, for one client | **a client model at an engine grain** (below) | a custom segment, a custom cohort label, "gave to the emergency appeal in the last 12 months" | no |
+| a count, sum, rate or filter | metrics and saved queries in the client's semantic YAML | lead conversion by channel | no |
+| needed by an engine calculation | an engine input (a client model named in a var: `spend_model`, `experiment_assignments_model`) | recruitment spend | one per new kind of input |
+| wanted by every client | standard engine logic, tested on the fixture | time to first gift | yes |
+
+**A client model at an engine grain** is the client's own dbt model with exactly one row per row of an engine table
+(person; person x month-end; gift), the same key columns, and its own small semantic model on the same entity, so
+MetricFlow joins it one-to-one and every metric that reaches that entity can filter or group by its columns:
+
+1. **Grain and key:** one row per engine row, same key (`person_id`; `person_id` + `month_end_date`; `gift_id`).
+   Test it unique (`po_core.pocore_unique_combination`).
+2. **Read the `foundation__*` views** (and the client's other models), never `pocore__*` or conform directly.
+3. **Semantic model:** primary entity = the engine table's entity (`person`; `person_month` with the same `expr`:
+   `concat(person_id, '|', cast(month_end_date as string))`). Don't repeat a dimension name the engine's YAML already
+   has for that entity, and don't make `month_end_date` a dimension (dbt Core rejects both).
+4. **As of the month-end** (person x month-end grain): only facts dated on or before the month-end. Never the outcome
+   columns (`gave_<N>d`, `revenue_<N>d`, `started_monthly_<N>d`, `retained_<N>d`, `is_complete_<N>d`): they happen
+   after the month-end.
+5. **Downstream only:** the engine never reads it. If an engine calculation needs the fact, it's an input or standard
+   logic instead.
+6. Person x month-end models are big: materialize them as tables.
+
+Names: `standard_<thing>` is copied whole from `integration_reference/` and never edited (replaced on upgrade);
+`client_<thing>` is the client's own.
+
+**Segments** are true / false columns at person x month-end: the standard ones in `standard_segments` (copied), the
+client's in `client_segments`, each `is_segment_population and <rule>` (`is_segment_population`: individuals who aren't
+deceased). The report finds them through saved queries named `segment_<id>` (`_foundation__segments.yml`, and the
+client's own) whose `where` is just the column, with `config.meta` `primary_kpi` / `primary_window_days`.
+
+**Cohort labels** are columns at person grain (`client_people`): e.g. `first_gift_campaign`. Every cohort table reaches
+the person entity, so `new_donor_value_by_age`, monthly-donor retention, lead conversion ... can all be grouped by
+`person__first_gift_campaign` with no engine change. What the cohort tables themselves work out (value N months after
+the person's own first gift, survival in month N, the 95% cap, payback month) stays in the engine: those need a
+window that starts at each person's own date, which MetricFlow can't do.
+
+Tested (integration_tests): `standard_segments` + `client_segments` agree with the engine's segment membership row for
+row, and pocore-insights' planning numbers from them match `pocore__segment`; `client_people.first_gift_campaign`
+groups new-donor value by first-gift campaign (hand-worked).
+
 ---
 
 ## 7. Decisions (proposed — confirm or change)

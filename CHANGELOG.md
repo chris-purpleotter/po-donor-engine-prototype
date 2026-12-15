@@ -41,6 +41,11 @@ Less engine code. No table changes except the removed `rollup_*` columns.
   `integration_tests/models/_segments.yml`). pocore-insights works out test planning from these instead of reading
   `pocore__segment`. Reference YAML also gains the dimensions `started_monthly_<N>d` and `retained_<N>d`.
   The engine's segment module is unchanged for now: the segments live in both places until it retires.
+- Segments as columns (SPEC §6.7): a segment is a true / false column at person x month-end. New reference model
+  `standard_segments` (.sql + .yml, copied whole: `is_segment_population` and `is_std_*`); a client's own go in their
+  `client_segments`. The `segment_<id>` saved queries now just point at the column. SPEC §6.7 "Extending po_core":
+  where a new fact goes, and the rules for a client model at an engine grain (same key, reads `foundation__*`, as of
+  the month-end, downstream only); a person-grain `client_people` column groups cohort metrics the same way.
 
 ## 0.21.0
 

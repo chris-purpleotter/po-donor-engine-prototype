@@ -1,0 +1,31 @@
+version: 2
+models:
+  - name: client_segments
+    description: This test client's own segments as true / false columns, one row per person x month-end.
+    semantic_model:
+      enabled: true
+      name: client_segments
+    derived_semantics:
+      entities:
+        - name: person_month
+          type: primary
+          expr: "concat(person_id, '|', cast(month_end_date as string))"
+    data_tests:
+      - po_core.pocore_unique_combination:
+          arguments: {columns: [person_id, month_end_date]}
+    columns:
+      - name: person_id
+        entity: {type: foreign, name: person}
+      - name: month_end_date
+      - name: is_cust_lapsed_100_v1
+        dimension: {type: categorical}
+      - name: is_cust_board_v1
+        dimension: {type: categorical}
+      - name: is_cust_could_go_monthly_v1
+        dimension: {type: categorical}
+      - name: is_cust_big_gift_v1
+        dimension: {type: categorical}
+      - name: is_cust_givers_v1
+        dimension: {type: categorical}
+      - name: is_cust_givers_web_v1
+        dimension: {type: categorical}
