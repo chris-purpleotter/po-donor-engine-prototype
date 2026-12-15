@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
 
 - **Breaking: the standard segments are engine columns.** `pocore__person__month_end` gains `is_std_prospect_v1`,
   `is_std_new_v1`, `is_std_active_v1`, `is_std_lapsed_v1`, `is_std_deep_lapsed_v1` and `is_std_sustainer_v1`, and
