@@ -32,25 +32,7 @@ pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollu
 
 pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
 
-client_gifts as (select * from {{ pocore_client_config__input_model('gifts') }}),
-
--- Each person's lifecycle stage at each month-end.
-snapshots as (
-
-    select person_id, snapshot_date, lifecycle_stage
-    from pocore_rollup__person__month_end_lookback
-
-),
-
--- The month-end before each gift's month: the first of the gift's month, minus one day.
-gift_months as (
-
-    select
-        gift_id,
-        cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'gift_date')) }} as date) as previous_month_end
-    from pocore_event__gift
-
-)
+client_gifts as (select * from {{ pocore_client_config__input_model('gifts') }})
 
 select
     pocore_event__gift.gift_id,
@@ -75,15 +57,15 @@ select
     pocore_event__gift.is_reactivation_gift,
     pocore_event__gift.previous_gift_date,
     pocore_event__gift.days_since_previous_gift,
-    snapshots.lifecycle_stage                    as stage_at_gift
+    pocore_rollup__person__month_end_lookback.lifecycle_stage                    as stage_at_gift
     {%- for column in client_columns %},
     client_gifts.{{ column }}
     {%- endfor %}
 from pocore_event__gift
-inner join gift_months
-    on gift_months.gift_id = pocore_event__gift.gift_id
-left join snapshots
-    on  snapshots.person_id     = pocore_event__gift.person_id
-    and snapshots.snapshot_date = gift_months.previous_month_end
+-- the stage at the month-end before the gift's month (the first of the gift's month, minus one day)
+left join pocore_rollup__person__month_end_lookback
+    on  pocore_rollup__person__month_end_lookback.person_id     = pocore_event__gift.person_id
+    and pocore_rollup__person__month_end_lookback.snapshot_date
+        = cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'pocore_event__gift.gift_date')) }} as date)
 left join client_gifts
     on cast(client_gifts.gift_id as {{ dbt.type_string() }}) = pocore_event__gift.gift_id

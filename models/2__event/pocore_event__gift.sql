@@ -28,7 +28,7 @@ with
     ),
 
 
-    -- Each person's real gifts in order, with the gap since the one before.
+    -- Each person's real gifts in order, with the date of the one before.
     -- gift_id breaks ties between gifts on the same day, so the order is stable.
     eligible_gift_sequence as (
 
@@ -39,21 +39,9 @@ with
             ) as gift_number,
             lag(gift_date) over (
                 partition by person_id order by gift_date, gift_id
-            ) as previous_gift_date,
-            gift_date
+            ) as previous_gift_date
         from pocore_input__gifts
         where is_kpi_eligible and not is_refund
-
-    ),
-
-    eligible_gift_gaps as (
-
-        select
-            gift_id,
-            gift_number,
-            previous_gift_date,
-            {{ dbt.datediff("previous_gift_date", "gift_date", "day") }} as days_since_previous_gift  -- null for the first gift
-        from eligible_gift_sequence
 
     ),
 
@@ -109,21 +97,21 @@ select
     ) as is_first_recurring_payment,
 
     -- the person's real gifts in order (null / false for refunds and ineligible gifts: no
-    -- eligible_gift_gaps row)
-    eligible_gift_gaps.gift_number,
-    coalesce(eligible_gift_gaps.gift_number = 1, false) as is_first_gift,
-    eligible_gift_gaps.previous_gift_date,
-    eligible_gift_gaps.days_since_previous_gift,
+    -- eligible_gift_sequence row)
+    eligible_gift_sequence.gift_number,
+    coalesce(eligible_gift_sequence.gift_number = 1, false) as is_first_gift,
+    eligible_gift_sequence.previous_gift_date,
+    {{ dbt.datediff("eligible_gift_sequence.previous_gift_date", "pocore_input__gifts.gift_date", "day") }} as days_since_previous_gift,  -- null for the first gift
     -- a win-back: more than active_days (365) since the person's previous real gift; first gifts never count
     coalesce(
-        eligible_gift_gaps.previous_gift_date is not null
-        and eligible_gift_gaps.days_since_previous_gift > {{ pocore_engine_config__active_days() }},
+        {{ dbt.datediff("eligible_gift_sequence.previous_gift_date", "pocore_input__gifts.gift_date", "day") }}
+            > {{ pocore_engine_config__active_days() }},
         false
     ) as is_reactivation_gift
 from pocore_input__gifts
 left join
-    eligible_gift_gaps
-    on eligible_gift_gaps.gift_id = pocore_input__gifts.gift_id
+    eligible_gift_sequence
+    on eligible_gift_sequence.gift_id = pocore_input__gifts.gift_id
 left join
     schedule_starts
     on schedule_starts.recurring_schedule_id = pocore_input__gifts.recurring_schedule_id
