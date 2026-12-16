@@ -15,6 +15,12 @@
                     touches: always (conform sends only touches that happened).
                     The sequence labels count only these rows.
 
+  Link to the month-end table:
+    previous_month_end_date         the last month-end BEFORE the event's month (a gift on 31 March reads 28/29
+                                    February), as pocore__gift.stage_at_gift does: the person's state before the
+                                    event could change it. Joins pocore__person__month_end on person_id and
+                                    month_end_date; no row there when it is outside the snapshot history.
+
   Sequence labels, all as of the event (nothing after it):
     activity_number                 1, 2, 3 ... among the person's counted events of the same type, by date then
                                     activity_id. Null when not counted. For gifts this equals gift_number.
@@ -163,6 +169,7 @@ select
     activities.source_id,
     activities.amount,
     activities.is_counted,
+    cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'activities.activity_date')) }} as date) as previous_month_end_date,
 
     counted_sequence.activity_number,
     counted_sequence.previous_same_type_date,

@@ -16,6 +16,15 @@
   each touch is on the spine with `activity_type` = its channel, so "days since the last gift" and "next gift within
   N days" work for every channel. Without `touches_model` nothing about touches is built. Demo client: 6.8M
   touches from five sources; the spine (7.2M rows) builds in about 4 seconds on BigQuery.
+- **The spine in the semantic layer.** `pocore__activity` gains `previous_month_end_date` (the month-end before the
+  event's month, as `stage_at_gift` uses). New reference files `foundation__activity` (semantic model `activity`)
+  and `foundation__touch` (semantic model `touch`, copy only with `touches_model`). Activity links to the person,
+  to the month-end row before the event (`person_month__lifecycle_stage`, `person_month__is_std_lapsed_v1`, ...),
+  to the gift for gift rows (`gift__...`), and to the touch detail through the shared key (`activity__campaign`,
+  `activity__direction`). Metrics are counts only (`activities`, `activity_people`, `activities_observed_30d` /
+  `_90d`, `activities_followed_by_gift_30d` / `_90d`) plus the rates `followed_by_gift_rate_30d` / `_90d`; money
+  stays on the gift metrics. New saved query `contact_response_by_month`. Copy `_foundation__metrics.yml`,
+  `_foundation__saved_queries.yml` and the new files from `integration_reference/`.
 - **Breaking: the macro `pocore_engine_config__default_kpi_eligible` is gone.** Which gifts count is conform's
   decision, so conform now writes `is_kpi_eligible` and `exclusion_reason` as plain SQL. The contract doesn't change.
   To move, replace the macro call with the condition it stood for, `gift_category in ('cash', 'pledge_payment', 'daf')`

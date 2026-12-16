@@ -99,8 +99,8 @@ client's project (copied from `integration_reference/`) with its semantic model;
 |---|---|
 | `pocore__person` | person (with the client's own people columns, §6.5) |
 | `pocore__person__acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
-| `pocore__touch` | touch (optional, `touches_model`): contract columns; labels on `pocore__activity` |
-| `pocore__activity` | event of any type: the spine (gift; experiment assignment and one type per touch channel when those inputs are on). Shared columns and sequence labels; detail per type joined on `source_id`. No foundation view or semantic model yet (DESIGN_pre_1_0.md §2) |
+| `pocore__touch` | touch (optional, `touches_model`): contract columns; labels on `pocore__activity`. Semantic model `touch`, dimensions only, joined on the shared `activity` key (`activity__campaign`) |
+| `pocore__activity` | event of any type: the spine (gift; experiment assignment and one type per touch channel when those inputs are on). Shared columns, sequence labels and `previous_month_end_date` (the link to the month-end row before the event); detail per type joined on `source_id`. Semantic model `activity` (DESIGN_pre_1_0.md §2) |
 | `pocore__gift` | gift (with the client's own gift columns) |
 | `pocore__date` | day (time spine, fiscal periods, `is_complete_month`) |
 | `pocore__spend` | month × channel × vendor (no rows without `spend_model`) |
@@ -118,7 +118,7 @@ client's project (copied from `integration_reference/`) with its semantic model;
 `donor_file_by_year(_and_channel)`, `donor_movement_by_year`, `monthly_donor_retention(_by_year,
 _by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value_by_channel_all_years`, `time_to_first_gift_by_year`,
 `lead_conversion_by_age`, `one_time_donors_by_cohort_year`,
-`lifecycle_by_month_end`, `people_by_signup_month`, `acquisition_spend_by_month`, `channel_payback`,
+`lifecycle_by_month_end`, `people_by_signup_month`, `acquisition_spend_by_month`, `channel_payback`, `contact_response_by_month`,
 `experiment_results`. Values worked out per segment, test or channel (is testable, the readout, the payback month) are
 dimensions of that entity, never metrics: shown or grouped by, not added up.
 

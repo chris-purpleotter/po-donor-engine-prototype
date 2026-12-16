@@ -7,6 +7,22 @@ version: 2
 
 metrics:
 
+  # Events followed by a gift (activity spine: any event type, filter by activity_type)
+
+  - name: followed_by_gift_rate_30d
+    label: Followed by a gift within 30 days (rate)
+    description: "Share of events (watched 30 days) followed by the person's next gift within 30 days. Who gets a contact drives this as much as the contact does: a comparison, not an effect (effects need a test with a control)."
+    type: ratio
+    numerator: activities_followed_by_gift_30d
+    denominator: activities_observed_30d
+
+  - name: followed_by_gift_rate_90d
+    label: Followed by a gift within 90 days (rate)
+    description: "As followed_by_gift_rate_30d, within 90 days."
+    type: ratio
+    numerator: activities_followed_by_gift_90d
+    denominator: activities_observed_90d
+
   # Per donor and per gift (gift table: any period, any breakdown)
 
   - name: average_gift

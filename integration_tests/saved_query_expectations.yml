@@ -337,3 +337,28 @@
         bands: [{value: '$0'}, {value: '$1 - $99'}, {value: '$100 - $249'}, {value: '$250 - $999'},
                 {value: '$1,000+'}, {value: Not recorded}]
       - {label: Recruitment cost, section: reach, bands: []}
+
+# Touches on the spine (seeds/raw_touches.csv, as_of 2026-09-30). D01 gave 2023-01-15 and 2024-12-10.
+#   2024-11 email T01 (next gift 35 days later) and T02 (20 days): both watched 30 and 90 days; 1 of 2 within 30,
+#           2 of 2 within 90
+#   2024-12 mail T03, the day of G002: a same-day gift is not "followed by", and D01 gave nothing later
+#   2024-06 event T04, D03's first gift day: next gift 528 days later
+#   2026-09 petition T05, on as_of: watched 0 days, so it is in no denominator and the rates are null
+- saved_query: contact_response_by_month
+  partial: true
+  sql: >-
+    select cast(extract(year from metric_time__month) as integer) as year,
+           cast(extract(month from metric_time__month) as integer) as month,
+           activity__activity_type as activity_type, activities, activity_people,
+           activities_observed_30d, activities_followed_by_gift_30d, followed_by_gift_rate_30d,
+           activities_observed_90d, activities_followed_by_gift_90d, followed_by_gift_rate_90d
+    from ({sql}) as metricflow_query
+  keys: [year, month, activity_type]
+  columns: [year, month, activity_type, activities, activity_people, activities_observed_30d,
+            activities_followed_by_gift_30d, followed_by_gift_rate_30d, activities_observed_90d,
+            activities_followed_by_gift_90d, followed_by_gift_rate_90d]
+  rows:
+    - [2024,  6, event,    1, 1, 1, 0, 0.0, 1, 0, 0.0]
+    - [2024, 11, email,    2, 1, 2, 1, 0.5, 2, 2, 1.0]
+    - [2024, 12, mail,     1, 1, 1, 0, 0.0, 1, 0, 0.0]
+    - [2026,  9, petition, 1, 1, 0, 0, null, 0, 0, null]

@@ -17,6 +17,7 @@ select
     source_id,
     amount,
     is_counted,
+    previous_month_end_date,
     activity_number,
     previous_same_type_date,
     days_since_previous_same_type,

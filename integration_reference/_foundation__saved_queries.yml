@@ -14,6 +14,16 @@ version: 2
 #     a filter (e.g. metric_time <= its month-end)
 
 saved_queries:
+  - name: contact_response_by_month
+    label: Contacts and what followed, by month
+    description: "Events per month and type (each touch channel, gifts, test assignments): how many, how many people, and the share followed by the person's next gift within 30 and 90 days (counting only events watched that long). A comparison, not an effect."
+    query_params:
+      metrics: [activities, activity_people, activities_observed_30d, activities_followed_by_gift_30d, followed_by_gift_rate_30d,
+                activities_observed_90d, activities_followed_by_gift_90d, followed_by_gift_rate_90d]
+      group_by:
+        - "TimeDimension('metric_time', 'month')"
+        - "Dimension('activity__activity_type')"
+
   - name: giving_by_month
     label: Giving by month
     description: "Net giving, gifts, people who gave, new donors, new monthly sign-ups and reactivations, per calendar month."

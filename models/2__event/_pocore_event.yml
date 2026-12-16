@@ -64,6 +64,9 @@ models:
       - name: is_counted
         description: "The type's 'real event' rule. gift: eligible and not a refund. experiment_assignment: always true. Sequence labels count only these."
         data_tests: [not_null]
+      - name: previous_month_end_date
+        description: "The last month-end before the event's month: joins pocore__person__month_end (person_id, month_end_date) for the person's state before the event."
+        data_tests: [not_null]
       - name: activity_number
         description: "1, 2, 3 ... among the person's counted events of this type, by date then activity_id. Null when not counted. Equals gift_number for gifts."
       - name: previous_same_type_date
