@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- One numbering routine: `pocore_event__gift` takes `gift_number` and `previous_gift_date` from the event spine
+  (the spine reads gifts from the input). No number changes (fixture: 33 tables 0 rows different; demo: 377,909
+  gifts, 0 label differences).
 - **Gifts point at the shape tables.** `pocore__gift` gains `fiscal_year` and `previous_month_end_date`, and the
   reference `foundation__gift.yml` makes them keys: `person_fiscal_year` (the person's fiscal-year row) and
   `person_month` (the month-end before the gift). So fiscal-year and month-end columns filter gift metrics:

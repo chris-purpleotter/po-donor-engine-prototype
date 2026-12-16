@@ -3,7 +3,8 @@
   EVENT layer: one row per thing that happened to a person, with shared columns only. Each type keeps its own
   typed detail table (gifts: pocore_event__gift), keyed by source_id; join it when a question needs the detail.
 
-  Types today: gift (every gift and refund in pocore_event__gift), experiment_assignment (when
+  Types today: gift (every gift and refund in the contract dated on or before as_of; read from pocore_input__gifts,
+  because pocore_event__gift takes its sequence labels from here), experiment_assignment (when
   experiment_assignments_model is set; only people in pocore_entity__person), and one type per touch channel
   (email, mail, call, sms, event, petition) when touches_model is set (detail: pocore_event__touch). A new type
   is a new CTE here plus its own input and detail table; the labels below need no change.
@@ -43,7 +44,10 @@
 
 with
 
-pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
+pocore_input__gifts as (
+    select * from {{ ref('pocore_input__gifts') }}
+    where gift_date <= {{ pocore_client_config__as_of_date() }}
+),
 
 gift_activities as (
 
@@ -55,7 +59,7 @@ gift_activities as (
         gift_id                                                      as source_id,
         amount,
         (is_kpi_eligible and not is_refund)                          as is_counted
-    from pocore_event__gift
+    from pocore_input__gifts
 
 ),
 

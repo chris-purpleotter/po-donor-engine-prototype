@@ -17,7 +17,9 @@
     is_first_recurring_payment  a real recurring payment on its schedule's first payment date
     gift_number / is_first_gift / previous_gift_date / days_since_previous_gift
                                 the person's real gifts in order (date, then gift_id);
-                                null / false for refunds and ineligible gifts
+                                null / false for refunds and ineligible gifts. From the event spine
+                                (pocore_event__activity: activity_number, previous_same_type_date), where
+                                every event type is numbered by one routine.
     is_reactivation_gift        a real gift more than pocore_engine_config__active_days() (365)
                                 days after the person's previous real gift
 #}
@@ -28,20 +30,16 @@ with
     ),
 
 
-    -- Each person's real gifts in order, with the date of the one before.
-    -- gift_id breaks ties between gifts on the same day, so the order is stable.
+    -- Each person's real gifts in order, with the date of the one before: the spine's labels for gift rows
+    -- (counted = eligible and not a refund; ties on the same day broken by gift_id).
     eligible_gift_sequence as (
 
         select
-            gift_id,
-            row_number() over (
-                partition by person_id order by gift_date, gift_id
-            ) as gift_number,
-            lag(gift_date) over (
-                partition by person_id order by gift_date, gift_id
-            ) as previous_gift_date
-        from pocore_input__gifts
-        where is_kpi_eligible and not is_refund
+            source_id                   as gift_id,
+            activity_number             as gift_number,
+            previous_same_type_date     as previous_gift_date
+        from {{ ref('pocore_event__activity') }}
+        where activity_type = 'gift' and is_counted
 
     ),
 

@@ -1,6 +1,7 @@
 -- The event spine (pocore__activity) against the gift table and by hand. Returns failing rows.
 -- 1. Every gift is on the spine once, and nothing else is typed 'gift'.
--- 2. For gifts, the spine's labels equal the gift table's: activity_number = gift_number,
+-- 2. For gifts, the spine's labels equal the gift table's (pocore_event__gift reads them from the spine since
+--    2026-12-16; this still catches a broken join): activity_number = gift_number,
 --    previous_same_type_date = previous_gift_date, days_since_previous_same_type = days_since_previous_gift.
 -- 3. Every assignment row is on the spine (the fixture's assignees are all in people).
 -- 4. Hand values, D01's ye_2024 assignment on 2024-11-01 (as_of 2026-09-30): see the checks below.
