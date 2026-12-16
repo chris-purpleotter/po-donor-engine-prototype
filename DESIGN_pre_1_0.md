@@ -10,14 +10,14 @@ Every finished table has one type and a grain you can say in one sentence.
 |---|---|---|---|
 | entity | the thing exists | person | count rows only |
 | event | something happened | activity, gift, spend, experiment assignment, gift allocation line | yes, over time |
-| snapshot | the calendar reached a date (state as of then, with that period's totals) | person × month-end, person × fiscal year, sustainer × month | count rows; never sum across dates |
-| cohort | an anchor date happened, rows measure age since it | donor age, lead age, acquisition | count rows, outcomes from the anchor |
+| snapshot | the calendar reached a date (state as of then, with that period's totals) | person × month-end, person × fiscal year | count rows; never sum across dates |
+| cohort | an anchor date happened, rows measure age since it | donor age, lead age, acquisition, sustainer × month since start, person × experiment, channel payback | count rows, outcomes from the anchor |
 | interval | a state held from one date to another | tier or region history (reserved) | no: a join path |
 | bridge | two things are linked many-to-many | household membership (dated), soft credits | no: a join path |
 
 Event, interval and snapshot can each be rebuilt from the others. Pick the one that fits the question: events for counting changes, intervals for durations and date-range joins, snapshots for "how many in each state at each date".
 
-Naming: `pocore_<type>__<grain>`, as the internal models already do (`pocore_entity__person`, `pocore_event__gift`). Semantic model names stay short (`person_month_end`); descriptions carry the type.
+Naming (decided 2026-12-16, done in v0.24.0): finished tables `pocore__<type>__<grain>` (`pocore__entity__person`, `pocore__event__gift`, `pocore__snapshot__person_month_end`, `pocore__cohort__person_donor_age`), foundation views `foundation__<type>__<grain>`. Internal steps keep `pocore_<layer>__<grain>`; the old internal `pocore_entity__` / `pocore_event__` became `pocore_base__` so no internal name looks like a finished one. Semantic model names stay short (`person_month`); descriptions carry the type.
 
 ## 2. One event spine
 
