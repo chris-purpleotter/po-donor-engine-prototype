@@ -79,11 +79,7 @@ models:
         dimension: {type: categorical}
       - name: is_reactivated
         dimension: {type: categorical}
-      - name: is_recurring_active
-        dimension: {type: categorical}
       - name: first_gift_band
-        dimension: {type: categorical}
-      - name: first_gift_year
         dimension: {type: categorical}
       - name: lifetime_giving_band
         dimension: {type: categorical}
@@ -101,9 +97,6 @@ models:
         description: "Date of the latest gift on or before the month-end."
         granularity: day
         dimension: {type: time}
-      - name: last_gift_year
-        description: "Calendar year of the latest gift on or before the month-end."
-        dimension: {type: categorical}
       - name: days_since_created
         description: "Days from the person's created date to the month-end: file age (prospects: how long in the file without giving). Only meaningful where created_at is a real sign-up date."
         dimension: {type: categorical}

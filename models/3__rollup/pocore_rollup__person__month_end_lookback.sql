@@ -215,11 +215,9 @@ select
     flagged.days_since_first_gift,  -- building block: custom "new" rules
     flagged.first_gift_amount,
     {{ pocore_helpers__band_case('flagged.first_gift_amount', bands.first_gift_band.bands, bands.first_gift_band.missing) }} as first_gift_band,
-    extract(year from flagged.first_gift_date) as first_gift_year,
 
     -- recency
     flagged.last_gift_date,
-    extract(year from flagged.last_gift_date) as last_gift_year,
     flagged.days_since_last_gift,
 
     -- giving totals

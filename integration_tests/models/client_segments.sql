@@ -18,7 +18,7 @@ select
     people.is_segment_population
         and month_ends.lifecycle_stage = 'lapsed' and month_ends.net_giving_lifetime >= 100     as is_cust_lapsed_100_v1,
     people.is_segment_population and coalesce(people.is_board_member, false)                   as is_cust_board_v1,
-    people.is_segment_population and not month_ends.is_recurring_active                        as is_cust_could_go_monthly_v1,
+    people.is_segment_population and month_ends.lifecycle_stage <> 'sustainer'                        as is_cust_could_go_monthly_v1,
     people.is_segment_population and month_ends.largest_gift_lifetime >= 100                   as is_cust_big_gift_v1,
     people.is_segment_population and month_ends.gift_count_lifetime > 0                        as is_cust_givers_v1,
     people.is_segment_population

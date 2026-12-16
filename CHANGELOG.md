@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Breaking: three month-end columns removed.** `first_gift_year` and `last_gift_year` (use the year of
+  `first_gift_date` / `last_gift_date`: `first_gift_date__year` in MetricFlow) and `is_recurring_active` (it is the
+  sustainer rule: use `lifecycle_stage = 'sustainer'`). Copy `foundation__person__month_end.yml` again; a client
+  segment using `is_recurring_active` becomes `lifecycle_stage <> 'sustainer'` (or `=`).
 - One numbering routine: `pocore_event__gift` takes `gift_number` and `previous_gift_date` from the event spine
   (the spine reads gifts from the input). No number changes (fixture: 33 tables 0 rows different; demo: 377,909
   gifts, 0 label differences).

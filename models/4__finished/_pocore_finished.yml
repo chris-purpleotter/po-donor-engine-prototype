@@ -190,9 +190,7 @@ models:
         description: "Standard segment: in the segment population (pocore__person.is_segment_population) and a prospect at the month-end. Likewise is_std_new_v1, is_std_active_v1, is_std_lapsed_v1, is_std_deep_lapsed_v1 and is_std_sustainer_v1 for those stages."
       - name: is_new_donor
       - name: is_reactivated
-      - name: is_recurring_active
       - name: first_gift_band
-      - name: first_gift_year
       - name: lifetime_giving_band
       - name: is_complete_30d
       - name: is_complete_90d
