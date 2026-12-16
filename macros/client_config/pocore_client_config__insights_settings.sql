@@ -2,7 +2,7 @@
   The Supporter Insights report settings: pocore_client_config__module('insights'), checked.
   Each dimension (name, label, optional section) is a column of the month-end snapshot, the person,
   or the client's people model. Bands live on columns, never here. At most 8 dimensions.
-  Returns the settings with dimensions as {name, label, section, bands: [{label, value, sql}]}.
+  Returns the settings with dimensions as {name, label, section, bands: [{label, value}]}.
   "bands" is the dimension's known values in order; empty for a plain column (the report lists what it finds).
   section: who, giving or reach; default giving for month-end columns, else who.
 #}
@@ -42,11 +42,11 @@
         {%- set bands = [] -%}
         {%- if d.name == 'lifecycle_stage' -%}
             {%- for st in pocore_engine_config__lifecycle_stages() -%}
-                {%- do bands.append({'label': st.label, 'value': st.id, 'sql': "lifecycle_stage = '" ~ st.id ~ "'"}) -%}
+                {%- do bands.append({'label': st.label, 'value': st.id}) -%}
             {%- endfor -%}
         {%- elif d.name in band_columns and band_columns[d.name].bands -%}
             {%- for label in pocore_helpers__band_labels(band_columns[d.name].bands, band_columns[d.name].missing) -%}
-                {%- do bands.append({'label': label, 'value': label, 'sql': d.name ~ " = '" ~ label | replace("'", "''") ~ "'"}) -%}
+                {%- do bands.append({'label': label, 'value': label}) -%}
             {%- endfor -%}
         {%- endif -%}
         {%- do dims.append({'name': d.name, 'label': d.label, 'section': section, 'bands': bands}) -%}

@@ -125,20 +125,11 @@ saved_queries:
 
   - name: new_donor_value_by_age_and_channel
     label: What new donors were worth, by recruitment channel
-    description: "new_donor_value_by_age split by acquisition_channel (blank = unknown). The value index of a channel = its capped_value_to_date / the whole cohort's in new_donor_value_by_age."
+    description: "new_donor_value_by_age split by acquisition_channel (blank = unknown)."
     query_params:
       metrics: [cohort_donors, cohort_donors_observed, value_to_date, capped_value_to_date, second_gift_rate]
       group_by:
         - "TimeDimension('person_donor_age__first_gift_date', 'fiscal_year')"
-        - "Dimension('person_donor_age__age_months')"
-        - "Dimension('person__acquisition_channel')"
-
-  - name: new_donor_value_by_channel_all_years
-    label: What new donors were worth, by recruitment channel, all years together
-    description: "new_donor_value_by_age_and_channel without the recruiting year: every observed new donor at each age, whatever the year (each capped at their own cohort's cap). The all-years value index of a channel = its capped_value_to_date / (the sum of cohort_capped_given_to_date / the sum of cohort_donors_observed over all channels at the same age)."
-    query_params:
-      metrics: [cohort_donors_observed, cohort_capped_given_to_date, capped_value_to_date]
-      group_by:
         - "Dimension('person_donor_age__age_months')"
         - "Dimension('person__acquisition_channel')"
 

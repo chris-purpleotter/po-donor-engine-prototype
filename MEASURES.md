@@ -69,7 +69,6 @@ gift. Opens on the latest year whose 12-month row is finished.
 | "not yet" | `people_observed < people_started` (the last donor recruited hasn't reached the age) | `people_observed`, `people_started` | Don't judge an unfinished cohort | "2025 recruits at 24 months: not yet." |
 | Channels: New donors | channel's `people_started`; channels with fewer than `min_group_size` hidden | `people_started` (by channel, `age_months = 12`) | Volume by channel | "Face to face: 380 new donors." |
 | Channels: Capped value, first 12 months | as above, within the channel, using the whole cohort's `cap_amount` | `capped_value_to_date` | Value by channel | "$142 per face-to-face donor." |
-| Channels: Value index | `capped_value_to_date / cohort_capped_value_to_date` (the whole year's capped value per donor) | `value_index` | Which channels beat the average recruit | "$142 / $85 = 1.67x: face-to-face donors were worth 67% more than the average 2024 recruit." |
 | Channels: Gave a second gift within 12 months | channel's `second_gift_rate` | `second_gift_rate` | Conversion by channel | "31% of face-to-face recruits gave again." |
 | Channels card "Not yet" | whole-cohort 12-month row unfinished | `people_observed`, `people_started` | | "Not yet: donors recruited in 2026 haven't all reached 12 months." |
 | Payback: New donors | donors recruited that year through the channel **with `acquisition_cost > 0`**; rows below `min_group_size` hidden | `new_donors` | Paid recruits | "Face to face, 2023: 410 new donors." |

@@ -12,6 +12,9 @@
   saved queries. The saved query `segment_planning` reads the table.
 - **Breaking: no "Start from" boxes.** Segments no longer carry the report checkboxes that make them up; delete `boxes`
   from your segments' meta. Test `pocore_segment_boxes_match` is gone.
+- Saved query `new_donor_value_by_channel_all_years` is gone (the report no longer shows a value index). Delete it
+  from your `_foundation__saved_queries.yml`.
+- The insights settings' bands are `{label, value}` (no `sql`).
 - `_foundation__metrics.yml` is gone: its 14 metrics moved to their home table's YAML (activity, gift, month-end
   snapshot). Names unchanged. Copy those three YAML files again and delete your `_foundation__metrics.yml`.
 
