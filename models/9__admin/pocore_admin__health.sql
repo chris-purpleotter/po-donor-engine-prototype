@@ -87,6 +87,20 @@ unlinked as (
     from ({{ pocore_sql__suspected_unlinked_recurring(ref('pocore_input__gifts')) }}) as unlinked
 ),
 
+-- Possible duplicates: real gifts by the same person on the same day for the same amount, beyond the first of each
+-- set. Allowed (two real gifts can match), but a source duplicate looks exactly like this: gift = one payment, and
+-- conform removes duplicates.
+possible_duplicates as (
+    select coalesce(sum(gifts_in_set - 1), 0) as n
+    from (
+        select person_id, gift_date, amount, count(*) as gifts_in_set
+        from gifts_to_as_of
+        where not is_refund
+        group by person_id, gift_date, amount
+        having count(*) > 1
+    ) as same_day_same_amount
+),
+
 -- The 12 months up to as_of: revenue (all vs eligible) and distinct donors.
 last_12m as (
     select
@@ -162,6 +176,14 @@ checks as (
            case when n > 0 then 'warn' else 'ok' end,
            cast(null as {{ str }})
     from unlinked
+
+    union all
+    select 'possible_duplicate_gifts', 'all',
+           'Real gifts by the same person on the same day for the same amount (extra copies): source duplicates?',
+           cast(n as {{ float }}), cast(0 as {{ float }}),
+           case when n > 0 then 'warn' else 'ok' end,
+           cast(null as {{ str }})
+    from possible_duplicates
 
     union all
     select 'eligible_share_12m', 'all',

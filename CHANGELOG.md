@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Gift = one payment.** The `gifts` contract now fails the build when a source payment (`source_system`,
+  `source_record_id`) arrives twice: conform combines split lines and removes duplicates. New health check
+  `possible_duplicate_gifts` (warn): real gifts by the same person on the same day for the same amount, beyond the
+  first. On the demo client it found 4,633, almost all the same payment from the CRM and the online giving system.
 - **Breaking: organisations are in the segment population.** `is_segment_population` is everyone who isn't
   deceased (was individuals only), so the standard segments and a client's own include organisations; filter
   `person_type` to leave them out. Acquisition, cost per new donor and the fiscal-year donor journey stay

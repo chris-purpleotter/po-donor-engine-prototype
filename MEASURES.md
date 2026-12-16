@@ -122,7 +122,7 @@ Detectable lift: `test_z * sqrt(variance * (1/n_treatment + 1/n_holdout))`, with
 p(1 − p) of the pooled p). Example: 2.80 × sqrt(0.062 × 0.938 × (1/7,140 + 1/1,260)) = 0.021, i.e. 2.1 points.
 
 **Try a different segment** re-sums `DATA.cube` in the browser for the ticked values. The cube always measures
-**gave** at `module__insights.window_days` (default 180), on individuals who aren't deceased. Periods: `now` = the
+**gave** at `module__insights.window_days` (default 180), on the segment population (everyone who isn't deceased). Periods: `now` = the
 latest month-end; `recent` = the last `baseline_recent_anchors` month-ends whose window is finished; `same_season`
 = month-ends 11-13 months before the latest, finished. `people` in recent / same_season are person-months.
 

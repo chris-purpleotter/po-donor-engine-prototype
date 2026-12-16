@@ -40,6 +40,7 @@ health_checks as (
                when 'donors_total:all'                 then 11
                when 'gifts_after_as_of:all'            then 1
                when 'suspected_unlinked_recurring:all' then 0
+               when 'possible_duplicate_gifts:all'     then 0
                when 'recurring_share_drop:all'         then 2.5
                when 'active_donors_12m:all'            then 2
                when 'eligible_share_12m:all'           then 210.0 / 5210

@@ -59,6 +59,9 @@ models:
       - pocore_recurring_has_schedule
       - pocore_exclusion_reason_consistent
       - pocore_suspected_unlinked_recurring   # severity: warn (heuristic)
+      # gift = one payment (DESIGN_pre_1_0.md §5): each source payment arrives once; conform combines split lines
+      - pocore_unique_combination:
+          arguments: {columns: ['source_system', 'source_record_id']}
     columns:
       - name: gift_id
         data_type: string
