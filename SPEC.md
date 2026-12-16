@@ -99,7 +99,8 @@ client's project (copied from `integration_reference/`) with its semantic model;
 |---|---|
 | `pocore__person` | person (with the client's own people columns, §6.5) |
 | `pocore__person__acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
-| `pocore__activity` | event of any type: the spine (gift; experiment assignment when that input is on). Shared columns and sequence labels; detail per type joined on `source_id`. No foundation view or semantic model yet (DESIGN_pre_1_0.md §2) |
+| `pocore__touch` | touch (optional, `touches_model`): contract columns; labels on `pocore__activity` |
+| `pocore__activity` | event of any type: the spine (gift; experiment assignment and one type per touch channel when those inputs are on). Shared columns and sequence labels; detail per type joined on `source_id`. No foundation view or semantic model yet (DESIGN_pre_1_0.md §2) |
 | `pocore__gift` | gift (with the client's own gift columns) |
 | `pocore__date` | day (time spine, fiscal periods, `is_complete_month`) |
 | `pocore__spend` | month × channel × vendor (no rows without `spend_model`) |
@@ -397,7 +398,8 @@ Not caught: unlinked payments with irregular amounts, or non-monthly (quarterly/
 
 ### 6.3 Optional inputs
 
-Built: `spend_model` (acquisition spend: cost per new donor and payback) and `experiment_assignments_model` (§10);
+Built: `spend_model` (acquisition spend: cost per new donor and payback), `experiment_assignments_model` (§10) and
+`touches_model` (every contact with a person, channels from a fixed list; on the event spine, `pocore__activity`);
 columns in `models/1__input/_pocore_input.yml`. Proposed, not built: the two below.
 
 Optional inputs never change required columns or outputs. When one is present, a feature gets more accurate or a KPI becomes available.

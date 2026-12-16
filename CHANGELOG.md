@@ -9,6 +9,13 @@
   `days_to_next_gift`, `days_observed`. Types today: gift, and experiment_assignment when that input is on. Each
   type's detail stays in its own table (gifts: `pocore__gift`); nothing reads the spine yet, and every existing table
   is unchanged. A test proves the spine's gift labels equal `pocore__gift`'s. DESIGN_pre_1_0.md §2.
+- **Touches (optional input `touches_model`)**: every contact with a person, one row per touch (`touch_id`,
+  `person_id`, `touch_date`, `touch_channel` from a fixed list: email, mail, call, sms, event, petition; `direction`
+  outbound or inbound; `campaign`; lineage). Only touches that happened: conform drops bounces, failed sends and
+  no-shows; email opens are not touches. New tables `pocore_event__touch` / `pocore__touch` (contract columns), and
+  each touch is on the spine with `activity_type` = its channel, so "days since the last gift" and "next gift within
+  N days" work for every channel. Without `touches_model` nothing about touches is built. Demo client: 6.8M
+  touches from five sources; the spine (7.2M rows) builds in about 4 seconds on BigQuery.
 - **Breaking: the macro `pocore_engine_config__default_kpi_eligible` is gone.** Which gifts count is conform's
   decision, so conform now writes `is_kpi_eligible` and `exclusion_reason` as plain SQL. The contract doesn't change.
   To move, replace the macro call with the condition it stood for, `gift_category in ('cash', 'pledge_payment', 'daf')`
