@@ -8,7 +8,6 @@ models:
     data_tests:
       - po_core.pocore_unique_combination:
           arguments: {columns: [segment_id]}
-      - po_core.pocore_segment_boxes_match
     semantic_model:
       enabled: true
       name: segment
@@ -115,19 +114,11 @@ models:
         granularity: day
         dimension:
           type: time
-      - name: start_from_boxes
-        description: "The report checkboxes that make up the segment, as JSON {dimension: [values]} (column meta boxes; lifecycle_stage for a standard segment)."
-        dimension:
-          type: categorical
-      - name: people_matching_boxes
-        description: "People at month_end_date whose values are start_from_boxes, counted over is_standard_segment_population. Tested equal to people_in_segment."
-        dimension:
-          type: categorical
 
 saved_queries:
   - name: segment_planning
     label: Test planning
-    description: "One row per segment: size now, usual rates, test size, and the Start from boxes. Dimensions of the segment: shown, never summed."
+    description: "One row per segment: size now, usual rates and test size. Dimensions of the segment: shown, never summed."
     query_params:
       metrics: []
       group_by:
@@ -155,5 +146,3 @@ saved_queries:
         - "TimeDimension('segment__recent_to', 'day')"
         - "TimeDimension('segment__same_season_from', 'day')"
         - "TimeDimension('segment__same_season_to', 'day')"
-        - "Dimension('segment__start_from_boxes')"
-        - "Dimension('segment__people_matching_boxes')"

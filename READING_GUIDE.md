@@ -15,7 +15,7 @@ flowchart LR
     A["1 conform<br/>(client)"] --> B["2 input<br/>contract"] --> C["3-4 person, gift<br/>entity / event"]
     C --> D["5 lookback<br/>lifecycle_stage"] & E["6 lookahead<br/>gave_180d"]
     D & E --> F["7 pocore__snapshot__person_month_end<br/>is_std_lapsed"]
-    F --> G["8 foundation view<br/>+ semantic YAML (client)"] --> H["9 planning.py<br/>one MetricFlow query"] --> I["10 template<br/>the sentence"]
+    F --> G["8 foundation view<br/>+ semantic YAML (client)"] --> H["9 foundation__entity__segment<br/>pocore_sql__segment_planning"] --> I["10 template<br/>the sentence"]
 ```
 
 Two questions decide the number: **who is in the segment at a month-end** (stops 3, 5, 7) and **did they give in
@@ -93,32 +93,31 @@ who they were at the month-end, and what they did after it.
   - `is_std_lapsed` and `gave_180d` as dimensions;
   - the metrics `snapshot_people` (sum of 1), `snapshot_complete_180d` and `snapshot_revenue_180d`. These are sums
     across people at one month-end, never across month-ends.
-- [_foundation__segments.yml](../demo-client/models/foundation/_foundation__segments.yml): the saved query
-  `segment_std_lapsed`. Its `where` points at the column (`{{ Dimension('person_month__is_std_lapsed') }} = true`),
-  and `config.meta` sets the segment's KPI: `primary_kpi: gave`, `primary_window_days: 180`.
+- [client_segments.yml](../demo-client/models/foundation/client_segments.yml): the client's own segments. The standard
+  `std_lapsed` needs nothing here: its KPI is on the engine's stage list (`primary_kpi: gave`,
+  `primary_window_days: 180`).
 
 ## The report: arithmetic and wording
 
-**9. Planning.** [planning.py](../pocore-insights/src/pocore_insights/planning.py) (its docstring lists every rule):
-- `segment_definitions` reads each `segment_<id>` saved query: its column, KPI and window.
-- `month_end_rows` makes **one** MetricFlow query for all segments (through
-  [semantic.py](../pocore-insights/src/pocore_insights/semantic.py), which asks MetricFlow for the SQL and runs it on
-  the dbt connection):
-  - metrics: `snapshot_people`, `snapshot_complete_180d`, `snapshot_revenue_180d`;
-  - grouped by: month-end, every segment column, and `gave_180d`.
-- `month_ends` adds up, per month-end, the rows where `is_std_lapsed` is true. That gives people, successes (the
-  rows with `gave_180d = 1`), and whether every window is finished.
-- `plan`:
-  - keeps the finished month-ends;
-  - takes the ones 11-13 months before the latest month-end (2026-11-30), which are Oct, Nov and Dec 2025;
-  - pools them with `pool` (each month-end weighted by its size, so the result is total successes ÷ total people).
+**9. Planning.** [foundation__entity__segment.sql](../demo-client/models/foundation/foundation__entity__segment.sql)
+calls the engine macro [pocore_sql__segment_planning](macros/sql/pocore_sql__segment_planning.sql) (its header lists
+every rule):
+- `pocore_sql__segment_list` lists the segments: one per stage (`is_std_lapsed`, KPI and window from the stage list)
+  and one per `is_cust_*` column of `client_segments`.
+- `segment_rows` / `segment_months` add up, per month-end, the people where `is_std_lapsed` is true: people,
+  successes (`gave_180d = 1`), and whether every window is finished.
+- `flagged` / `pooled`:
+  - keep the finished month-ends;
+  - take the ones 11-13 months before the latest month-end (2026-11-30), which are Oct, Nov and Dec 2025;
+  - pool them, each month-end weighted by its size, so the result is total successes ÷ total people.
 
-  That gives `rate_same_season`, plus `same_season_month_ends` for the label.
+  That gives `rate_same_season`, plus `same_season_from` / `same_season_to` for the label. The saved query
+  `segment_planning` reads the table.
 
-**10. The page.** [data.py](../pocore-insights/src/pocore_insights/data.py) (`load`) puts the rows in `DATA.segments`.
+**10. The page.** [data.py](../pocore-insights/src/pocore_insights/data.py) (`_segments`) puts the rows in `DATA.segments`.
 [build.py](../pocore-insights/src/pocore_insights/build.py) inlines DATA into
 [template.html](../pocore-insights/src/pocore_insights/template.html). Then `renderFocus` writes the sentence:
-- "Oct–Dec 2025" comes from `same_season_month_ends`;
+- "Oct–Dec 2025" comes from `same_season_month_ends` (`same_season_from` / `same_season_to`);
 - "8.3%" is `rate_same_season`;
 - "gave within the next 180 days" is the engine's own wording for the KPI (`measurePhrase`).
 
@@ -128,9 +127,7 @@ The page works out no numbers.
 
 ## Check it yourself
 
-One query against the engine's table, the same arithmetic as `pool`. It reads about 70 MB.
-`is_std_lapsed` arrives with engine 0.23.0, so until prod is on that, run it on dev
-(`demo_client__foundation__dev`).
+One query against the engine's table, the same arithmetic as `pooled`. It reads about 70 MB.
 
 ```sql
  select month_end_date, count(*) as people, sum(gave_180d) as gave, countif(is_complete_180d) as finished

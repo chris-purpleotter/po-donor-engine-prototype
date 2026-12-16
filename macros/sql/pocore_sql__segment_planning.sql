@@ -1,7 +1,7 @@
 {#
   Test planning, one row per segment: the standard segments (is_std_* on the month-end table) and every is_cust_*
-  column of the client's client_segments model. A column's YAML meta may set primary_kpi, primary_window_days and
-  boxes; its description is the label.
+  column of the client's client_segments model. A column's YAML meta may set primary_kpi and primary_window_days;
+  its description is the label.
 
   Per month-end, the segment's people, successes on its KPI within its window, and revenue. Then, over finished
   month-ends only, most recent first:
@@ -20,7 +20,7 @@
     {%- for stage in po_core.pocore_engine_config__lifecycle_stages() -%}
         {%- do segments.append({'id': 'std_' ~ stage.id, 'kind': 'standard', 'label': stage.label,
                                 'column': 'month_ends.is_std_' ~ stage.id, 'kpi': stage.primary_kpi,
-                                'window': stage.primary_window_days, 'boxes': {'lifecycle_stage': [stage.id]}}) -%}
+                                'window': stage.primary_window_days}) -%}
     {%- endfor -%}
     {%- if not execute -%}
         {{ return(segments) }}
@@ -42,8 +42,8 @@
             {%- set info = columns_meta.get(name, {'meta': {}, 'description': ''}) -%}
             {%- set meta = info.meta -%}
             {%- for key in meta -%}
-                {%- if key not in ['primary_kpi', 'primary_window_days', 'boxes'] -%}
-                    {{ exceptions.raise_compiler_error("po_core: client_segments." ~ name ~ " meta has '" ~ key ~ "'; settings: primary_kpi, primary_window_days, boxes") }}
+                {%- if key not in ['primary_kpi', 'primary_window_days'] -%}
+                    {{ exceptions.raise_compiler_error("po_core: client_segments." ~ name ~ " meta has '" ~ key ~ "'; settings: primary_kpi, primary_window_days") }}
                 {%- endif -%}
             {%- endfor -%}
             {%- set kpi = meta.get('primary_kpi', 'gave') -%}
@@ -56,42 +56,24 @@
             {%- endif -%}
             {%- set id = name[3:] -%}
             {%- do segments.append({'id': id, 'kind': 'custom', 'label': info.description or id,
-                                    'column': 'client_segments.' ~ name, 'kpi': kpi, 'window': window,
-                                    'boxes': meta.get('boxes') or {}}) -%}
+                                    'column': 'client_segments.' ~ name, 'kpi': kpi, 'window': window}) -%}
         {%- endif -%}
     {%- endfor -%}
     {{ return(segments) }}
 {% endmacro %}
 
 
-{% macro pocore_sql__box_value(value) -%}
-    {%- if value is sameas true or value is sameas false -%}{{ value | lower }}
-    {%- elif value is number -%}{{ value }}
-    {%- else -%}{{ po_core.pocore_helpers__string_literal(value) }}
-    {%- endif -%}
-{%- endmacro %}
-
-
-{% macro pocore_sql__segment_planning(month_ends, client_segments, people) %}
+{% macro pocore_sql__segment_planning(month_ends, client_segments) %}
 {%- set insights = po_core.pocore_client_config__module('insights') -%}
 {%- set alpha = po_core.pocore_client_config__module('experiment').alpha | float -%}
 {%- set test_z = po_core.pocore_helpers__z(1 - alpha / 2) + po_core.pocore_helpers__z(insights.power | float) -%}
 {%- set segments = po_core.pocore_sql__segment_list(client_segments) -%}
-{%- set month_end_columns = [] -%}
-{%- if execute -%}
-    {%- for column in adapter.get_columns_in_relation(month_ends) -%}
-        {%- do month_end_columns.append(column.name | lower) -%}
-    {%- endfor -%}
-{%- endif -%}
-{%- set with_boxes = segments | selectattr('boxes') | list -%}
 
 with
 
 month_ends as (select * from {{ month_ends }}),
 
 client_segments as (select * from {{ client_segments }}),
-
-people as (select * from {{ people }}),
 
 latest as (select max(month_end_date) as month_end_date from month_ends),
 
@@ -101,8 +83,7 @@ segments as (
            {{ po_core.pocore_helpers__string_literal(s.kind) }} as segment_kind,
            {{ po_core.pocore_helpers__string_literal(s.label) }} as segment_label,
            {{ po_core.pocore_helpers__string_literal(s.kpi) }} as primary_kpi,
-           {{ s.window }} as outcome_window_days,
-           {% if s.boxes %}{{ po_core.pocore_helpers__string_literal(tojson(s.boxes, sort_keys=true)) }}{% else %}cast(null as {{ dbt.type_string() }}){% endif %} as start_from_boxes
+           {{ s.window }} as outcome_window_days
     {%- if not loop.last %} union all{% endif %}
     {%- endfor %}
 ),
@@ -241,37 +222,6 @@ pooled as (
 
 ),
 
-{%- if with_boxes %}
-
--- "Start from": people at the latest month-end whose values are the segment's boxes, over the report's population
-box_counts as (
-
-    select
-        segments.segment_id,
-        count(*)                                                                as people_matching_boxes
-    from month_ends
-    inner join people
-        on people.person_id = month_ends.person_id
-    cross join latest
-    cross join segments
-    where month_ends.month_end_date = latest.month_end_date
-      and people.is_standard_segment_population
-      and case segments.segment_id
-            {%- for s in with_boxes %}
-            when '{{ s.id }}' then
-                {%- for dimension, values in s.boxes | dictsort %}
-                {{ 'month_ends' if dimension | lower in month_end_columns else 'people' }}.{{ dimension }} in (
-                    {%- for v in values %}{{ po_core.pocore_sql__box_value(v) }}{{ ', ' if not loop.last }}{% endfor %})
-                {%- if not loop.last %} and{% endif %}
-                {%- endfor %}
-            {%- endfor %}
-            else false
-          end
-    group by segments.segment_id
-
-),
-{%- endif %}
-
 planned as (
 
     select
@@ -280,7 +230,6 @@ planned as (
         segments.segment_label,
         segments.primary_kpi,
         segments.outcome_window_days,
-        segments.start_from_boxes,
         latest.month_end_date,
         coalesce(pooled.people_now, 0)                                          as people_in_segment,
         pooled.rate_recent,
@@ -305,20 +254,10 @@ planned as (
         {{ insights.holdout_pct | float }}                                     as holdout_pct,
         coalesce(pooled.people_now, 0) * {{ insights.holdout_pct | float }} / 100          as people_holdout,
         coalesce(pooled.people_now, 0) * (100 - {{ insights.holdout_pct | float }}) / 100  as people_test
-        {%- if with_boxes %},
-        case when segments.start_from_boxes is not null
-             then coalesce(box_counts.people_matching_boxes, 0) end            as people_matching_boxes
-        {%- else %},
-        cast(null as {{ dbt.type_int() }})                                      as people_matching_boxes
-        {%- endif %}
     from segments
     cross join latest
     left join pooled
         on pooled.segment_id = segments.segment_id
-    {%- if with_boxes %}
-    left join box_counts
-        on box_counts.segment_id = segments.segment_id
-    {%- endif %}
 
 ),
 
@@ -371,9 +310,7 @@ select
     recent_from,
     recent_to,
     same_season_from,
-    same_season_to,
-    start_from_boxes,
-    people_matching_boxes
+    same_season_to
 from sized
 
 {% endmacro %}

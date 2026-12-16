@@ -3,14 +3,15 @@
 ## 0.25.0
 
 - **Test planning is a table: `foundation__entity__segment`** (new reference model, built by the engine macro
-  `pocore_sql__segment_planning`): one row per segment with its size, usual rates, detectable lift and "Start from"
-  boxes (a test checks the boxes select exactly the segment). It replaces pocore-insights' planning.py; the numbers are
+  `pocore_sql__segment_planning`): one row per segment with its size, usual rates and detectable lift. It replaces pocore-insights' planning.py; the numbers are
   the same.
 - **Breaking: no segment saved queries.** `_foundation__segments.yml` and the `segment_cust_*` saved queries are gone.
   A custom segment's settings move to its column in `client_segments.yml`: the label is the column's description, and
-  `config.meta` holds `primary_kpi`, `primary_window_days` and `boxes`. Standard segments' settings are on the stage
+  `config.meta` holds `primary_kpi` and `primary_window_days`. Standard segments' settings are on the stage
   list. Copy `foundation__entity__segment.sql` / `.yml`, delete `_foundation__segments.yml` and your `segment_cust_*`
   saved queries. The saved query `segment_planning` reads the table.
+- **Breaking: no "Start from" boxes.** Segments no longer carry the report checkboxes that make them up; delete `boxes`
+  from your segments' meta. Test `pocore_segment_boxes_match` is gone.
 - `_foundation__metrics.yml` is gone: its 14 metrics moved to their home table's YAML (activity, gift, month-end
   snapshot). Names unchanged. Copy those three YAML files again and delete your `_foundation__metrics.yml`.
 

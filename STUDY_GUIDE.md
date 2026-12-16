@@ -36,7 +36,7 @@ flowchart LR
     end
 
     subgraph report["pocore-insights"]
-        CLI["MetricFlow saved queries → data.py<br/>planning.py → guard.py → build.py"] --> HTML["Supporter Insights.html"]
+        CLI["MetricFlow saved queries → data.py<br/>guard.py → build.py"] --> HTML["Supporter Insights.html"]
     end
 
     CONF --> IN --> ENT --> ROLL --> FIN --> FND
@@ -213,10 +213,10 @@ with no gifts before), then check it in `pocore__event__gift` (answer: `prospect
 
 **Read, in order**
 1. SPEC §5a, §6.7 and §3.1.
-2. The standard segment columns (`is_std_*`) at the end of `models/4__finished/pocore__snapshot__person_month_end.sql`, `is_segment_population` in `models/2__base/pocore_base__person.sql`, then `integration_reference/_foundation__segments.yml` (one `segment_<id>` saved query each, `config.meta` with `primary_kpi`, `primary_window_days`, `boxes`).
-3. `integration_tests/models/client_segments.sql` + `_segments.yml` (custom segments, one with boxes).
-4. `pocore-insights/src/pocore_insights/planning.py`: `segment_definitions`, `month_ends`, `pool`, `plan`, `start_from_boxes`, `check_boxes`. Then `macros/client_config/pocore_report__settings.sql` (settings and `test_z`) and `macros/helpers/pocore_helpers__z.sql`.
-5. `integration_tests/explore/05_segments.sql`; `integration_tests/tests/assert_segment_membership_2026_09_30.sql`, `assert_segment_baselines.sql`; `pocore-insights/scripts/check_engine_fixture.py`.
+2. The standard segment columns (`is_std_*`) at the end of `models/4__finished/pocore__snapshot__person_month_end.sql`, `is_segment_population` in `models/2__base/pocore_base__person.sql`, then the stage list in `macros/engine_config/pocore_engine_config__lifecycle_stages.sql` (each stage's `primary_kpi`, `primary_window_days`).
+3. `integration_tests/models/client_segments.sql` + `client_segments.yml` (custom segments; label = description, settings in `config.meta`).
+4. `macros/sql/pocore_sql__segment_planning.sql` (`pocore_sql__segment_list`, then the CTEs: `segment_rows`, `segment_months`, `flagged`, `pooled`, `sized`) and `integration_reference/foundation__entity__segment.sql`. Then `macros/client_config/pocore_report__settings.sql` (settings and `test_z`) and `macros/helpers/pocore_helpers__z.sql`.
+5. `integration_tests/explore/05_segments.sql`; `integration_tests/tests/assert_segment_membership_2026_09_30.sql`, `assert_segment_baselines.sql`, `assert_segment_planning.sql`; `pocore-insights/scripts/check_engine_fixture.py`.
 
 **What to look for**
 - The population filter (`is_segment_population`: individuals, not deceased) is in *every* segment column.
@@ -228,21 +228,20 @@ with no gifts before), then check it in `pocore__event__gift` (answer: `prospect
 1. At 2026-09-30 there are two prospects (D07, D08) but `std_prospect` has 1 person. Why?
 2. Where would "lapsed less than 6 months" go, and does it need an engine release?
 3. What does `is_testable = false` mean in plain words?
-4. What happens if a segment's `boxes` select different people from its column?
+4. What happens if a `client_segments` column isn't named `is_cust_*`?
 
 <details><summary>Answers</summary>
 
 1. D08 is an organisation; the population is individuals only. (Likewise D09 is deceased, so `std_deep_lapsed` has 1 person, D02, not 2.)
-2. A `client_segments` column, `is_segment_population and lifecycle_stage = 'lapsed' and months_since_stage_entered < 6`, plus a `segment_cust_..._v1` saved query. No engine release.
+2. A `client_segments` column, `is_segment_population and lifecycle_stage = 'lapsed' and months_since_stage_entered < 6`, with a description and, if not the defaults, `primary_kpi` / `primary_window_days` in its `config.meta`. No engine release; `foundation__entity__segment` picks it up on the next build.
 3. The smallest lift a test could prove is more than `max_plausible_relative_lift` (default +50% relative) of the planning rate, so the test would almost certainly come back inconclusive.
-4. pocore-insights stops the report build (`check_boxes`: "N people now, its boxes select M").
+4. The build stops at compile (`pocore_sql__segment_list`): every column besides the keys must be a segment.
 </details>
 
 **Exercise.** Predict who is in `std_lapsed` at 2026-09-30 (answer: D01, D04, D06, D10), then check with
-`explore/run.py 05` and `mf query --saved-query segment_std_lapsed --where "{{ TimeDimension('person_month__month_end_date') }} = '2026-09-30'"`
-(4). Then by hand: p = 0.10, n = 10,000, holdout 15%, α 0.05, power 0.8 (z total = 1.959964 + 0.841621 = 2.801585).
+`explore/run.py 05` (4). Then by hand: p = 0.10, n = 10,000, holdout 15%, α 0.05, power 0.8 (z total = 1.959964 + 0.841621 = 2.801585).
 Detectable lift ≈ 2.8016 × sqrt(0.09 × (1/8500 + 1/1500)) ≈ 0.0235, i.e. 10% → 12.35%. Find the same formula in
-`planning.py` (`plan`) and in `detectableLift` in `template.html`.
+`pocore_sql__segment_planning` (`sized`) and in `detectableLift` in `template.html`.
 
 ---
 
@@ -350,7 +349,7 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 
 **Read, in order**
 1. `pocore-insights/README.md`, then `RECIPES.md` (every number's recipe).
-2. `src/pocore_insights/cli.py` → `semantic.py` (one dbt parse, one connection, MetricFlow) → `data.py` (`load`: settings from `pocore_report__settings`, one reader per saved query, `_cube`) → `planning.py` → `guard.py` (privacy stop, warnings) → `build.py` → `template.html` (`detectableLift`, `renderBuild`, `renderBridge`, `renderCost`).
+2. `src/pocore_insights/cli.py` → `semantic.py` (one dbt parse, one connection, MetricFlow) → `data.py` (`load`: settings from `pocore_report__settings`, one reader per saved query, `_cube`) → `guard.py` (privacy stop, warnings) → `build.py` → `template.html` (`detectableLift`, `renderBuild`, `renderBridge`, `renderCost`).
 3. `tables.py` (the `tables` command: saved queries and `segment_planning` written to the warehouse for BI tools).
 4. Compare `__init__.py` (`ENGINE_MIN` / `ENGINE_BELOW`) with `macros/engine_config/pocore_engine_config__version.sql`.
 
@@ -368,7 +367,7 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 <details><summary>Answers</summary>
 
 1. `donor_file_by_year` (read in `_years`), the picked fiscal year.
-2. Yes, on both since pocore-insights `report-settings`: planning.py's `is_testable` and `renderBuild` (`M.max_relative_lift`) read the same setting. Before that the page hard-coded 0.5 (sharp edge 9).
+2. Yes, on both since pocore-insights `report-settings`: `foundation__entity__segment.is_testable` and `renderBuild` (`M.max_relative_lift`) read the same setting. Before that the page hard-coded 0.5 (sharp edge 9).
 3. `pocore_report__settings`: z(1 − alpha/2) + z(power), via `pocore_helpers__z`. 2.801585 at the defaults.
 </details>
 
@@ -427,8 +426,7 @@ what you'd add to the seeds to cover a downgrade.
 | **Capped revenue** | `revenue_Nd`: window revenue floored at 0, capped at `revenue_cap` (default $1,000). Not the **cohort cap** (95th percentile per cohort-year × age). | lookahead; `pocore__cohort__person_donor_age` |
 | **Finished vs not yet** | A number only shows when it covers everyone it describes: `is_complete_Nd`, `is_observed`, `is_finished`, `is_partial_year`, null payback. The report prints "not yet". | throughout |
 | **Bands** | Engine bands on engine columns (`first_gift_band`, `lifetime_giving_band`, `stage_tenure_band`). Client bands are a `case` in their conform model. | `pocore_engine_config__bands` |
-| **Segment** | A true / false column `is_<id>` at person × month-end (`std_` on the engine's month-end table, `cust_` the client's), plus a `segment_<id>` saved query. Population: `is_segment_population` (individuals, not deceased). Versioned `_vN`. | `pocore__snapshot__person_month_end`, `client_segments` |
-| **Boxes** | On a segment's saved query: the report checkboxes `{dimension: [values]}` that make it up exactly ("Start from"). Checked at report build. | `config.meta.boxes` |
+| **Segment** | A true / false column `is_<id>` at person × month-end (`std_` on the engine's month-end table, `cust_` the client's `client_segments`); settings on the stage list or the column's `config.meta`. Test planning: `foundation__entity__segment`. Population: `is_standard_segment_population` (individuals, not deceased) for standard ones, `is_segment_population` (not deceased) for custom. | `pocore__snapshot__person_month_end`, `client_segments` |
 | **Test / control** | The two sides of a client's test. The control is whatever would normally happen. | `pocore__entity__experiment` |
 | **Cohort** | People who started together (first gift, first recurring payment, sign-up); membership never changes, measured by age. Segments slide; cohorts are anchored. A client cohort label is a `client_people` column. | cohort module |
 | **Schemas** | `pocore`: finished tables + admin (what the client's foundation reads). `pocore_internal`: inputs, rollups, module workings (visible, unsupported). The client's own schema: foundation views, segments, semantic layer. | `dbt_project.yml` |
@@ -443,7 +441,7 @@ what you'd add to the seeds to cover a downgrade.
 |---|---|---|
 | **A number looks wrong on the page** | RECIPES.md: the saved query, filter and formula. Rerun it with `mf query --saved-query ...` (add `--explain` for the SQL). If it's right, the bug is in `data.py` (the reader) or `template.html` (browser arithmetic). | If the query is wrong: the finished table it reads (e.g. `pocore__snapshot__person_fiscal_year`), then the rollups, then **conform** ("when a number looks wrong, look here first"). `pocore_admin__reconciliation` ties gift totals to the input; `pocore_admin__health` flags patchy loads. |
 | **A client wants a new column** | Raw data: a column on their conform people / gifts model, plus a `dimension:` line. Worked out from the foundation: a `client_people` (or other `client_*`) model at an engine grain (SPEC §6.7). To show it in the report: `module__insights.dimensions`. | Needs a person's history, and every client wants it: engine logic in the lookback rollup (or entity), add it to `macros/columns/`, document it, a hand-worked test, MINOR release. |
-| **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: an `is_std_*` column in `pocore__snapshot__person_month_end` + `_foundation__segments.yml` (engine release); changing an existing rule = a new `_vN` id. |
+| **A new segment** | An `is_cust_<id>` column in `client_segments` (`is_segment_population and <rule>`), with a description and optional `primary_kpi` / `primary_window_days` in its `config.meta`. | A standard one for everyone: a stage in the stage list and an `is_std_*` column in `pocore__snapshot__person_month_end` (engine release); a changed rule gets its own descriptive id. |
 | **A new optional input** | Follow `spend` or `experiment_assignments`: a `*_model` var defaulting to null, a `models/1__input/pocore_input__<x>.sql` with `config(enabled=...)` **and** the placeholder `if/else`. | Add it to the fixture's seeds + conform, a hand-calculated test, README "Optional inputs", SPEC §6.3. |
 | **The build fails with a `po_core:` error** | Search for the message in `macros/client_config/` and model headers. The message names the setting to fix. | A contract failure (not_null, accepted_values, refund sign ...) is in `models/1__input/_schema.yml` + `tests/generic/`: fix the **conform**, not the engine. |
 
@@ -462,7 +460,7 @@ from the code, not run on a real warehouse. Decide for each one: fix, document o
 6. **Refunds and donor counts.** A fully refunded donor counts as a donor that year with $0 (D06 is "New" in 2025) and is "lapsed" rather than "prospect". A refund after an outcome window leaves "gave" at 1 (D4). Confirm these are the definitions you'd defend to a client.
 7. **The experiment module reads input directly** (`pocore__cohort__person_experiment` refs `pocore_input__experiment_assignment`), unlike every other module. The interval uses a pooled SE (fine for a test of no difference; unpooled is more usual for an interval); the balance check is a significance test (about 1 in 20 fair splits will "fail"); and the experiment population isn't filtered to individuals who aren't deceased.
 8. **`is_partial_year` on the fiscal year-end.** It is `fiscal_year = FY(as_of)`, so a run on the year's last day still marks it partial.
-9. **The report recomputes some maths in the browser.** "Try a different segment" (`renderBuild`) recomputes rates, the revenue gap, value per point and test size from the cube, beside planning.py's Python. Until pocore-insights branch `report-settings`, the page and the cube had their own copies of `baseline_recent_anchors` (3), `max_plausible_relative_lift` (0.5) and `baseline_instability_threshold` (25%); they now come from `DATA.meta`. Still open: the cube's same season is fixed at 11-13 months in both places (a constant, not a setting), and the copied rule snippet escapes apostrophes by doubling them (`''`), SPEC D10 trap 7 on BigQuery.
+9. **The report recomputes some maths in the browser.** "Try a different segment" (`renderBuild`) recomputes rates, the revenue gap, value per point and test size from the cube, beside the engine's `foundation__entity__segment`. Until pocore-insights branch `report-settings`, the page and the cube had their own copies of `baseline_recent_anchors` (3), `max_plausible_relative_lift` (0.5) and `baseline_instability_threshold` (25%); they now come from `DATA.meta`. Still open: the cube's same season is fixed at 11-13 months in both places (a constant, not a setting), and the copied rule snippet escapes apostrophes by doubling them (`''`), SPEC D10 trap 7 on BigQuery.
 10. **Warehouse portability.** Column names like `month` (spend), `value`, `period` are fine on DuckDB / BigQuery; check Snowflake, Databricks and SQL Server reserved words before claiming portability. `dbt.type_float()` is 4 bytes on DuckDB (pocore-insights' `segment_planning` uses double there). Verify on each target.
 11. **Channel definitions.** Spend allocation needs spend channel names to match `people.acquisition_channel` exactly; unmatched spend is silently unallocated (VISION wants a failing check; not built).
 12. **`pocore-insights tables` on DuckDB doesn't replace an existing table** (dbt-duckdb's `create_table_as`), unlike BigQuery. A second run on DuckDB needs the tables dropped first.

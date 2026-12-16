@@ -101,10 +101,10 @@ Note: the template blanks only Y2 onward when `is_partial_year`, so the current 
 
 ## Test planning
 
-**Your segments / This segment**: one row per segment saved query (`segment_<id>`), worked out by pocore-insights
-`planning.py` from one MetricFlow query per segment (the month-end metrics by month-end, filtered to the segment's
-column), on the segment's own `primary_kpi` and `primary_window_days` (its saved query's `config.meta`; default
-gave at `module__insights.window_days`). Rates pool finished month-ends weighted by people: Σ successes ÷ Σ people.
+**Your segments**: one row per segment from `foundation__entity__segment` (saved query `segment_planning`), worked
+out in SQL by po_core's `pocore_sql__segment_planning` on the segment's own `primary_kpi` and `primary_window_days`
+(the stage list, or the column's `config.meta` in `client_segments.yml`; default gave at
+`module__insights.window_days`). Rates pool finished month-ends weighted by people: Σ successes ÷ Σ people.
 The full method is po_core SPEC §3.1.
 
 | Measure (as labelled on the page) | Maths | Source | What it answers | Example |
@@ -167,10 +167,10 @@ qualifying gifts).
 | Overall and new-donor retention | kept donors / last year's donors; second-year / last year's new | `overall_retention` metric; `donor_file_by_year` | Retention as one number |
 | Value to date (uncapped), cap amount | `cohort_given_to_date / cohort_donors_observed`; the 95th-percentile `cap_amount` | `value_to_date` metric, `foundation__cohort__person_donor_age` | Gap to capped = a few big donors |
 | Monthly revenue and LTV per starter | `sustainer_month_revenue`, cumulative over months | `monthly_donor_retention` | Recurring LTV per starter |
-| A segment's rates by month | `snapshot_gave_<N>d / snapshot_complete_<N>d` (or `retained`, `started_monthly`), filtered to `is_<segment>`, by month-end | `mf query --saved-query segment_<id>` with the month-end metrics | Trend of a segment's behaviour |
+| A segment's rates by month | `snapshot_gave_<N>d / snapshot_complete_<N>d` (or `retained`, `started_monthly`), filtered to `is_<segment>`, by month-end | `mf query` with the month-end metrics, `--where` the segment column | Trend of a segment's behaviour |
 | Revenue per person, capped and actual | `snapshot_revenue_<N>d` / `snapshot_revenue_uncapped_<N>d` over `snapshot_people` | month-end metrics | Planning vs actual dollars |
 | Long run (2-3 years) | `gave_730d` / `gave_1095d`, `revenue_uncapped_*` on `pocore__snapshot__person_month_end` | foundation | Follow a segment 2-3 years |
 | Who entered or left a stage | `months_since_stage_entered = 0`, `previous_lifecycle_stage`; how long: `stage_tenure_band` | month-end dimensions | Stage flows and tenure |
-| Test sizing at other holdouts | planning.py's formula with another h | pocore-insights `planning.py` | Compare designs |
+| Test sizing at other holdouts | the `detectable_lift` formula with another h | `pocore_sql__segment_planning` (`sized`) | Compare designs |
 | Test revenue per person, trustworthy | `test_revenue_per_person`, `control_revenue_per_person`; `is_split_as_intended and is_balanced` | `experiment_results` | |
 | Person-year journey | `gave`, `amount_given`, `movement_status` (adds Lost / Not giving / Never given), `stage`, `stage_1y_ago` … | `foundation__snapshot__person_fiscal_year` | Sankey of stage movement |

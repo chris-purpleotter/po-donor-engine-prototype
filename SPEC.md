@@ -239,8 +239,7 @@ never `Never given`. Same period = up to `as_of`'s date moved into that year.
   month-end; every column besides the keys is `is_cust_<id>`), each column `is_segment_population and <rule>` (not
   deceased, organisations included). Every client has the model, even with no columns but the keys. In
   `client_segments.yml`, the column's description is the label and its `config.meta` may set `primary_kpi`
-  (default `gave`), `primary_window_days` (default `module__insights.window_days`) and `boxes` (the report
-  checkboxes that select exactly the segment; tested).
+  (default `gave`) and `primary_window_days` (default `module__insights.window_days`).
 - Rules use as-of columns and person columns only, never outcomes. Overlap is allowed.
 - Ids are lowercase snake_case named for who is in them, with no version. A standard rule changes only in an engine
   release; to run two rules side by side, give the new one its own descriptive id.

@@ -165,7 +165,7 @@ sources in each client project.
 | Upgrade | Who is major or mid-level, and who's moving? | value levels | fundraising lead, gift officer | gap |
 | Upgrade | Who could be major? | scores input | gift officer | later |
 | Reactivate | Are lapsed donors coming back? | lapsed segments, stage tenure | fundraising lead | built |
-| Plan | Where is a point of improvement worth most? Is a test worth running? | `segment_<id>` saved queries → pocore-insights `planning.py` | fundraising lead | built |
+| Plan | Where is a point of improvement worth most? Is a test worth running? | `foundation__entity__segment` (saved query `segment_planning`) | fundraising lead | built |
 | Plan | Did the test work? | `experiment_results` (`pocore__entity__experiment`) | fundraising lead | built |
 | Act | Who exactly should we contact? | a segment's column at the latest month-end, joined to `foundation__entity__person` (no roster table) | gift officer, fundraising staff | built (a query) |
 

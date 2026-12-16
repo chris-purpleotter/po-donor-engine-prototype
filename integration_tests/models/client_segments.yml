@@ -21,7 +21,7 @@ models:
         description: "Lapsed, $100+ lifetime"
         dimension: {type: categorical}
         config:
-          meta: {boxes: {lifecycle_stage: [lapsed], lifetime_giving_band: [$100 - $249, $250 - $999, '$1,000+']}, primary_kpi: gave, primary_window_days: 180}
+          meta: {primary_kpi: gave, primary_window_days: 180}
       - name: is_cust_board
         description: "Board members (who've served)"
         dimension: {type: categorical}
