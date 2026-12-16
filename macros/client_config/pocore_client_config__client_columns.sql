@@ -2,8 +2,8 @@
   The client's own columns (step 4 / 1c of DESIGN_foundation_semantic.md): every column of their people or gifts
   model that isn't a contract column. Nothing to configure: a client adds a column in their conform SQL and segment
   rules and the report's dimensions can name it (people). The engine copies these
-  columns, unchanged, onto pocore__person (people) and pocore__gift (gifts), and nowhere else. MetricFlow sees one
-  only when the client adds a `dimension:` line for it in their foundation__person.yml / foundation__gift.yml.
+  columns, unchanged, onto pocore__entity__person (people) and pocore__event__gift (gifts), and nowhere else. MetricFlow sees one
+  only when the client adds a `dimension:` line for it in their foundation__entity__person.yml / foundation__event__gift.yml.
 
   Read from the warehouse when the model runs (dbt parses with none), like dbt_utils.star.
 

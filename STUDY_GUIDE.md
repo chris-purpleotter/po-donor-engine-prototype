@@ -29,7 +29,7 @@ flowchart LR
 
     subgraph engine["po_core (same maths for everyone)"]
         IN["1__input: pocore_input__*<br/>(contract: views + tests)"]
-        ENT["2__entity / 2__event<br/>person, gift"]
+        ENT["2__base<br/>person, gift, touch, activity"]
         ROLL["3__rollup<br/>month-end lookback / lookahead"]
         FIN["4__finished + modules' finished/<br/>schema pocore: pocore__*"]
         ADM["9__admin<br/>health, reconciliation"]
@@ -95,7 +95,7 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 - Engine constants vs client vars. KPI windows, the 365-day "active" line, stages and engine bands are constants (they become column names or shared meaning). `recurring_active_days`, `revenue_cap`, `fiscal_year_start_month` and `snapshot_lookback_months` are client vars. Ask whether each deserves to be one (sharp edge 5).
 - Errors: `exceptions.raise_compiler_error("po_core: ...")`, almost all in `client_config` macros.
 - The input layer checks; it doesn't clean. Conform labels gifts and never drops revenue (pledges and lost opportunities aren't revenue, so conform filters them).
-- Any column on the client's people / gifts model that isn't a contract column is the client's own and is copied onto `pocore__person` / `pocore__gift`. A name clash with an engine column stops the build.
+- Any column on the client's people / gifts model that isn't a contract column is the client's own and is copied onto `pocore__entity__person` / `pocore__event__gift`. A name clash with an engine column stops the build.
 
 **Self-check**
 1. Where does the default for `module__cohort.survival_months` live, and what happens if a client writes `survival_month`?
@@ -103,7 +103,7 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 3. Why are KPI windows not a client var?
 4. A client has a gift row marked `Pledged`. Should it reach `pocore_input__gifts`?
 5. What does `pocore_input__spend` contain when `spend_model` is null, and why isn't it just empty?
-6. D11 is in `raw_donors.csv`. Is D11 in `pocore__person`?
+6. D11 is in `raw_donors.csv`. Is D11 in `pocore__entity__person`?
 
 <details><summary>Answers</summary>
 
@@ -112,7 +112,7 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 3. Each window becomes a column (`gave_90d` ...), and standard columns are identical for every client.
 4. No. Conform decides what counts as revenue (the fixture's conform keeps `Closed Won` and `Refunded`). Ineligible revenue stays in with `is_kpi_eligible = false` and an `exclusion_reason`; non-revenue never enters.
 5. A `select 1 as placeholder` stub, and the model is disabled. dbt parses disabled models, so the `ref()` to a spend model that doesn't exist must not be compiled (sharp edge 2).
-6. No. D11 was created 2026-10-20, after as_of: it is in `pocore_input__people` (the input as delivered) but not in `pocore_entity__person` or anything after it. `pocore_admin__health` still counts 11 donors in the input.
+6. No. D11 was created 2026-10-20, after as_of: it is in `pocore_input__people` (the input as delivered) but not in `pocore_base__person` or anything after it. `pocore_admin__health` still counts 11 donors in the input.
 </details>
 
 **Exercise.** In `integration_tests/dbt_project.yml`, add `module__cohort: {survival_month: [2]}` (typo) and run
@@ -127,12 +127,12 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 **Goal:** understand the engine's gift definitions and the two time directions. This is the core of the engine.
 
 **Read, in order**
-1. `models/2__event/pocore_event__gift.sql` + `_pocore_event.yml`: the as_of cut, `is_qualifying`, `is_recurring_payment`, `is_first_recurring_payment`, `gift_number`, `is_reactivation_gift`.
-2. `models/2__entity/pocore_entity__person.sql`.
+1. `models/2__base/pocore_base__gift.sql` + `_pocore_base.yml`: the as_of cut, `is_qualifying`, `is_recurring_payment`, `is_first_recurring_payment`, `gift_number`, `is_reactivation_gift`.
+2. `models/2__base/pocore_base__person.sql`.
 3. `models/3__rollup/pocore_rollup__person__month_end_lookback.sql`: month-ends → person × month-end → gifts on or before → flags → `lifecycle_stage`.
 4. `models/3__rollup/pocore_rollup__person__month_end_lookahead.sql`: gifts strictly after the anchor, per window; `is_complete_Nd`; `revenue_Nd` clamped (`pocore_helpers__clamp`).
 5. `macros/columns/pocore_columns__person_month_end.sql`: the list of *lookback* columns, the menu for segment rules.
-6. `models/4__finished/pocore__person__month_end.sql`: both directions joined, plus the stage tenure CTEs (`stage_changes` → `stage_runs` → `stage_tenure`).
+6. `models/4__finished/pocore__snapshot__person_month_end.sql`: both directions joined, plus the stage tenure CTEs (`stage_changes` → `stage_runs` → `stage_tenure`).
 7. `integration_tests/explore/02_gift.sql`, `03_snapshot_backward.sql`, `04_outcomes_forward.sql`; `integration_tests/tests/assert_data_through.sql` (G018, D11 and a spend row after as_of stay out).
 
 **What to look for**
@@ -164,7 +164,7 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 `net_giving_lifetime` and `months_since_stage_entered`. Then run:
 ```sql
 select person_id, lifecycle_stage, days_since_last_gift, net_giving_lifetime, months_since_stage_entered, stage_tenure_band
-from {{ ref('pocore__person__month_end') }} where month_end_date = '2026-09-30' order by 1
+from {{ ref('pocore__snapshot__person_month_end') }} where month_end_date = '2026-09-30' order by 1
 ```
 Expect D01 lapsed (659 days, $125, 9 months), D04 lapsed and entered this month (0), D06 lapsed ($0), D08 prospect
 (its only gift is an ineligible grant), D10 lapsed (486 days: the $5,000 capital gift is ineligible). Then read
@@ -179,14 +179,14 @@ semantic layer sit on top.
 
 **Read, in order**
 1. SPEC §3 and §6.5, then `DESIGN_foundation_semantic.md` (why MetricFlow, why the semantic YAML is the client's).
-2. `models/4__finished/pocore__person.sql`, `pocore__gift.sql` (`stage_at_gift`: the month-end *before* the gift), `pocore__date.sql`, `pocore__spend.sql`, `pocore__person__acquisition.sql`, and `_pocore_finished.yml`.
-3. `integration_reference/`: `foundation__person.sql` + `.yml` (a one-line view and its semantic model), `_foundation__metrics.yml`, `_foundation__saved_queries.yml`.
+2. `models/4__finished/pocore__entity__person.sql`, `pocore__event__gift.sql` (`stage_at_gift`: the month-end *before* the gift), `pocore__entity__date.sql`, `pocore__event__spend.sql`, `pocore__cohort__person_acquisition.sql`, and `_pocore_finished.yml`.
+3. `integration_reference/`: `foundation__entity__person.sql` + `.yml` (a one-line view and its semantic model), `_foundation__metrics.yml`, `_foundation__saved_queries.yml`.
 4. `integration_tests/models/client_people.sql` + `.yml`: a client model at the person grain (SPEC §6.7).
 
 **What to look for**
-- Facts are labelled by how they add up. `pocore__gift` sums freely. `pocore__person__month_end` is a moment: sum across people at one month-end, never across month-ends.
+- Facts are labelled by how they add up. `pocore__event__gift` sums freely. `pocore__snapshot__person_month_end` is a moment: sum across people at one month-end, never across month-ends.
 - Attributes aren't copied onto facts: MetricFlow joins `person` on `person_id`.
-- `pocore__date.is_latest_month_end` is "now".
+- `pocore__entity__date.is_latest_month_end` is "now".
 - The client never edits a `foundation__*` view; their own facts go in `client_*` models at an engine grain.
 
 **Self-check**
@@ -198,11 +198,11 @@ semantic layer sit on top.
 
 1. The month-end that includes the gift already reflects it (a first gift would show as "new"). The stage before the gift is the leakage-safe "who gave".
 2. No. It is a rolling total. Use `giving_by_month` (gifts by date).
-3. Engine-wide: `pocore_entity__person`, a test, a MINOR release. Client-only: a column on their conform people model (raw) or in `client_people` (worked out from the foundation), plus a `dimension:` line.
+3. Engine-wide: `pocore_base__person`, a test, a MINOR release. Client-only: a column on their conform people model (raw) or in `client_people` (worked out from the foundation), plus a `dimension:` line.
 </details>
 
 **Exercise.** Predict `stage_at_gift` for G007 (D05's first monthly payment, 2026-07-01; D05 was created 2024-02-20
-with no gifts before), then check it in `pocore__gift` (answer: `prospect`). Run
+with no gifts before), then check it in `pocore__event__gift` (answer: `prospect`). Run
 `mf query --saved-query giving_by_month --explain` and read the SQL MetricFlow writes.
 
 ---
@@ -213,7 +213,7 @@ with no gifts before), then check it in `pocore__gift` (answer: `prospect`). Run
 
 **Read, in order**
 1. SPEC §5a, §6.7 and §3.1.
-2. The standard segment columns (`is_std_*_v1`) at the end of `models/4__finished/pocore__person__month_end.sql`, `is_segment_population` in `models/2__entity/pocore_entity__person.sql`, then `integration_reference/_foundation__segments.yml` (one `segment_<id>` saved query each, `config.meta` with `primary_kpi`, `primary_window_days`, `boxes`).
+2. The standard segment columns (`is_std_*_v1`) at the end of `models/4__finished/pocore__snapshot__person_month_end.sql`, `is_segment_population` in `models/2__base/pocore_base__person.sql`, then `integration_reference/_foundation__segments.yml` (one `segment_<id>` saved query each, `config.meta` with `primary_kpi`, `primary_window_days`, `boxes`).
 3. `integration_tests/models/client_segments.sql` + `_segments.yml` (custom segments, one with boxes).
 4. `pocore-insights/src/pocore_insights/planning.py`: `segment_definitions`, `month_ends`, `pool`, `plan`, `start_from_boxes`, `check_boxes`. Then `macros/client_config/pocore_report__settings.sql` (settings and `test_z`) and `macros/helpers/pocore_helpers__z.sql`.
 5. `integration_tests/explore/05_segments.sql`; `integration_tests/tests/assert_segment_membership_2026_09_30.sql`, `assert_segment_baselines.sql`; `pocore-insights/scripts/check_engine_fixture.py`.
@@ -251,7 +251,7 @@ Detectable lift ≈ 2.8016 × sqrt(0.09 × (1/8500 + 1/1500)) ≈ 0.0235, i.e. 1
 **Goal:** be able to rebuild the Scoreboard by hand.
 
 **Read, in order**
-1. `models/5__modules/movement/finished/pocore__person__fiscal_year.sql` (status rules in the header and the `giving_years` / `giving` CTEs, same-period columns; one row per person × fiscal year: `movement_status`, `amount_given`, last year's, `is_partial_year`).
+1. `models/5__modules/movement/finished/pocore__snapshot__person_fiscal_year.sql` (status rules in the header and the `giving_years` / `giving` CTEs, same-period columns; one row per person × fiscal year: `movement_status`, `amount_given`, last year's, `is_partial_year`).
 2. The saved queries `donor_file_by_year` and `donor_movement_by_year` in `integration_reference/_foundation__saved_queries.yml`, and `_years` in `pocore-insights/src/pocore_insights/data.py`.
 3. `macros/helpers/pocore_helpers__fiscal_year.sql`; then the RECIPES.md "Scoreboard" section.
 
@@ -284,9 +284,9 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 **Goal:** understand the cohort tables, the 95th-percentile cap, cost allocation and "finished only".
 
 **Read, in order**
-1. `models/5__modules/cohort/finished/pocore__person__donor_age.sql` (windows `[first_gift_date, +N months)`, `is_observed`, `cap_amount`).
-2. `pocore__person__sustainer_month.sql` (month 1 = the first recurring payment's month) and `pocore__person__lead_age.sql`.
-3. `models/4__finished/pocore__person__acquisition.sql` (spend ÷ new donors per channel × fiscal year; always that arithmetic, no per-person cost) and `cohort/finished/pocore__channel__payback.sql`.
+1. `models/5__modules/cohort/finished/pocore__cohort__person_donor_age.sql` (windows `[first_gift_date, +N months)`, `is_observed`, `cap_amount`).
+2. `pocore__cohort__person_sustainer_month.sql` (month 1 = the first recurring payment's month) and `pocore__cohort__person_lead_age.sql`.
+3. `models/4__finished/pocore__cohort__person_acquisition.sql` (spend ÷ new donors per channel × fiscal year; always that arithmetic, no per-person cost) and `cohort/finished/pocore__cohort__channel_payback.sql`.
 4. The saved queries `new_donor_value_by_age`, `monthly_donor_retention_by_year`, `channel_payback`.
 5. Tests: `assert_spend_allocation.sql`, `assert_channel_payback.sql`.
 
@@ -297,7 +297,7 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 
 **Self-check**
 1. D05's cost is $500 and D01 has none. Why?
-2. Why does `pocore__channel__payback` show null instead of a partial number?
+2. Why does `pocore__cohort__channel_payback` show null instead of a partial number?
 
 <details><summary>Answers</summary>
 
@@ -305,8 +305,8 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 2. "Finished numbers only": a value must cover every donor in the row; otherwise the report says "not yet".
 </details>
 
-**Exercise.** Predict `pocore__channel__payback` for Web 2025 (2 donors; spend 300 → $150 each; raised by month 3 =
-(40 + 0) / 2 = $20; not paid back). Check with `select * from {{ ref('pocore__channel__payback') }}`.
+**Exercise.** Predict `pocore__cohort__channel_payback` for Web 2025 (2 donors; spend 300 → $150 each; raised by month 3 =
+(40 + 0) / 2 = $20; not paid back). Check with `select * from {{ ref('pocore__cohort__channel_payback') }}`.
 
 ---
 
@@ -317,8 +317,8 @@ $150 vs $100 last year, 1 Lost (D01, −$75): 440 = 175 + 50 − 75 + 290.)
 **Read, in order**
 1. SPEC §10.
 2. `models/1__input/pocore_input__experiment_assignment.sql`, `macros/client_config/pocore_client_config__experiment_tests.sql`.
-3. `models/5__modules/experiment/finished/pocore__person__experiment.sql` (outcome anchored on `assigned_date`, `gave_before`).
-4. `pocore__experiment.sql` (pooled SE, `result`, `extra_revenue`, `is_split_as_intended`, `is_balanced`).
+3. `models/5__modules/experiment/finished/pocore__cohort__person_experiment.sql` (outcome anchored on `assigned_date`, `gave_before`).
+4. `pocore__entity__experiment.sql` (pooled SE, `result`, `extra_revenue`, `is_split_as_intended`, `is_balanced`).
 5. `integration_tests/tests/assert_experiment_readout.sql` (hand-worked numbers in the header).
 
 **What to look for**
@@ -420,16 +420,16 @@ what you'd add to the seeds to cover a downgrade.
 | **as_of** | Data through: yesterday. Nothing dated after it enters the engine (gifts after it are only in reconciliation). A window is complete only if it ends by then. | `pocore_client_config__as_of_date` |
 | **Month-end** | Each of the last `snapshot_lookback_months` month-ends ≤ as_of. Called `month_end_date` everywhere, rollups included (0.24.0). Lookback ≤ month-end, lookahead > it. | `pocore_rollup__person__month_end_lookback` / `_lookahead` |
 | **KPI-eligible** | The gift counts toward giving behaviour (conform decides, in plain SQL; suggested default `cash`, `pledge_payment`, `daf`). Ineligible gifts stay in with `exclusion_reason`. | conform (`conform_gifts`) |
-| **Qualifying gift** | Counts as "gave": eligible, not a refund, and one-time **or** the first payment of a recurring schedule. | `pocore_event__gift.is_qualifying` |
+| **Qualifying gift** | Counts as "gave": eligible, not a refund, and one-time **or** the first payment of a recurring schedule. | `pocore_base__gift.is_qualifying` |
 | **Lifecycle stage** | One per person per month-end, first match wins: sustainer, new (≤ 90 days), active (≤ 365), lapsed (366-730), deep_lapsed, prospect. | lookback rollup, `pocore_engine_config__lifecycle_stages` |
-| **Stage tenure** | Months in the current stage's unbroken run; 0 = entered at this month-end. Start unknown when the run starts at the first month-end the engine sees. | `pocore__person__month_end` |
+| **Stage tenure** | Months in the current stage's unbroken run; 0 = entered at this month-end. Start unknown when the run starts at the first month-end the engine sees. | `pocore__snapshot__person_month_end` |
 | **Reactivation** | Two meanings. `is_reactivation_gift`: a gift more than 365 days after the previous one. Movement `Reactivated`: a 2-4 fiscal-year gap. | event gift; movement |
-| **Capped revenue** | `revenue_Nd`: window revenue floored at 0, capped at `revenue_cap` (default $1,000). Not the **cohort cap** (95th percentile per cohort-year × age). | lookahead; `pocore__person__donor_age` |
+| **Capped revenue** | `revenue_Nd`: window revenue floored at 0, capped at `revenue_cap` (default $1,000). Not the **cohort cap** (95th percentile per cohort-year × age). | lookahead; `pocore__cohort__person_donor_age` |
 | **Finished vs not yet** | A number only shows when it covers everyone it describes: `is_complete_Nd`, `is_observed`, `is_finished`, `is_partial_year`, null payback. The report prints "not yet". | throughout |
 | **Bands** | Engine bands on engine columns (`first_gift_band`, `lifetime_giving_band`, `stage_tenure_band`). Client bands are a `case` in their conform model. | `pocore_engine_config__bands` |
-| **Segment** | A true / false column `is_<id>` at person × month-end (`std_` on the engine's month-end table, `cust_` the client's), plus a `segment_<id>` saved query. Population: `is_segment_population` (individuals, not deceased). Versioned `_vN`. | `pocore__person__month_end`, `client_segments` |
+| **Segment** | A true / false column `is_<id>` at person × month-end (`std_` on the engine's month-end table, `cust_` the client's), plus a `segment_<id>` saved query. Population: `is_segment_population` (individuals, not deceased). Versioned `_vN`. | `pocore__snapshot__person_month_end`, `client_segments` |
 | **Boxes** | On a segment's saved query: the report checkboxes `{dimension: [values]}` that make it up exactly ("Start from"). Checked at report build. | `config.meta.boxes` |
-| **Test / control** | The two sides of a client's test. The control is whatever would normally happen. | `pocore__experiment` |
+| **Test / control** | The two sides of a client's test. The control is whatever would normally happen. | `pocore__entity__experiment` |
 | **Cohort** | People who started together (first gift, first recurring payment, sign-up); membership never changes, measured by age. Segments slide; cohorts are anchored. A client cohort label is a `client_people` column. | cohort module |
 | **Schemas** | `pocore`: finished tables + admin (what the client's foundation reads). `pocore_internal`: inputs, rollups, module workings (visible, unsupported). The client's own schema: foundation views, segments, semantic layer. | `dbt_project.yml` |
 | **Modules** | `movement`, `cohort`: always built. `experiment`: off without `experiment_assignments_model`. `insights`: the report's settings (no tables). Off with `module__<name>: {enabled: false}`. Nothing outside a module may `ref()` into it. | `pocore_client_config__module_enabled` |
@@ -441,9 +441,9 @@ what you'd add to the seeds to cover a downgrade.
 
 | Situation | Look here first | Then |
 |---|---|---|
-| **A number looks wrong on the page** | RECIPES.md: the saved query, filter and formula. Rerun it with `mf query --saved-query ...` (add `--explain` for the SQL). If it's right, the bug is in `data.py` (the reader) or `template.html` (browser arithmetic). | If the query is wrong: the finished table it reads (e.g. `pocore__person__fiscal_year`), then the rollups, then **conform** ("when a number looks wrong, look here first"). `pocore_admin__reconciliation` ties gift totals to the input; `pocore_admin__health` flags patchy loads. |
+| **A number looks wrong on the page** | RECIPES.md: the saved query, filter and formula. Rerun it with `mf query --saved-query ...` (add `--explain` for the SQL). If it's right, the bug is in `data.py` (the reader) or `template.html` (browser arithmetic). | If the query is wrong: the finished table it reads (e.g. `pocore__snapshot__person_fiscal_year`), then the rollups, then **conform** ("when a number looks wrong, look here first"). `pocore_admin__reconciliation` ties gift totals to the input; `pocore_admin__health` flags patchy loads. |
 | **A client wants a new column** | Raw data: a column on their conform people / gifts model, plus a `dimension:` line. Worked out from the foundation: a `client_people` (or other `client_*`) model at an engine grain (SPEC §6.7). To show it in the report: `module__insights.dimensions`. | Needs a person's history, and every client wants it: engine logic in the lookback rollup (or entity), add it to `macros/columns/`, document it, a hand-worked test, MINOR release. |
-| **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>_v1` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: an `is_std_*` column in `pocore__person__month_end` + `_foundation__segments.yml` (engine release); changing an existing rule = a new `_vN` id. |
+| **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>_v1` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: an `is_std_*` column in `pocore__snapshot__person_month_end` + `_foundation__segments.yml` (engine release); changing an existing rule = a new `_vN` id. |
 | **A new optional input** | Follow `spend` or `experiment_assignments`: a `*_model` var defaulting to null, a `models/1__input/pocore_input__<x>.sql` with `config(enabled=...)` **and** the placeholder `if/else`. | Add it to the fixture's seeds + conform, a hand-calculated test, README "Optional inputs", SPEC §6.3. |
 | **The build fails with a `po_core:` error** | Search for the message in `macros/client_config/` and model headers. The message names the setting to fix. | A contract failure (not_null, accepted_values, refund sign ...) is in `models/1__input/_pocore_input.yml` + `tests/generic/`: fix the **conform**, not the engine. |
 
@@ -460,7 +460,7 @@ from the code, not run on a real warehouse. Decide for each one: fix, document o
 4. **The same words mean different things.** "Reactivated" is a 365+ day gap on gifts but a 2-4 fiscal-year gap in movement. "New" is a first gift within 90 days for the stage, but first gift ever *or* a 5+ year gap in movement. `age_months` differs between cohort tables. Each is defensible, but the report shows several side by side.
 5. **`recurring_active_days` is a client var but drives `lifecycle_stage`.** D6 says stage thresholds are fixed, yet this var changes who is a sustainer (and `std_sustainer_v1`, `retained_*`) per client. demo-client's `conform_gifts` also hard-codes 45 days for its derived schedule breaks.
 6. **Refunds and donor counts.** A fully refunded donor counts as a donor that year with $0 (D06 is "New" in 2025) and is "lapsed" rather than "prospect". A refund after an outcome window leaves "gave" at 1 (D4). Confirm these are the definitions you'd defend to a client.
-7. **The experiment module reads input directly** (`pocore__person__experiment` refs `pocore_input__experiment_assignment`), unlike every other module. The interval uses a pooled SE (fine for a test of no difference; unpooled is more usual for an interval); the balance check is a significance test (about 1 in 20 fair splits will "fail"); and the experiment population isn't filtered to individuals who aren't deceased.
+7. **The experiment module reads input directly** (`pocore__cohort__person_experiment` refs `pocore_input__experiment_assignment`), unlike every other module. The interval uses a pooled SE (fine for a test of no difference; unpooled is more usual for an interval); the balance check is a significance test (about 1 in 20 fair splits will "fail"); and the experiment population isn't filtered to individuals who aren't deceased.
 8. **`is_partial_year` on the fiscal year-end.** It is `fiscal_year = FY(as_of)`, so a run on the year's last day still marks it partial.
 9. **The report recomputes some maths in the browser.** "Try a different segment" (`renderBuild`) recomputes rates, the revenue gap, value per point and test size from the cube, beside planning.py's Python. Until pocore-insights branch `report-settings`, the page and the cube had their own copies of `baseline_recent_anchors` (3), `max_plausible_relative_lift` (0.5) and `baseline_instability_threshold` (25%); they now come from `DATA.meta`. Still open: the cube's same season is fixed at 11-13 months in both places (a constant, not a setting), and the copied rule snippet escapes apostrophes by doubling them (`''`), SPEC D10 trap 7 on BigQuery.
 10. **Warehouse portability.** Column names like `month` (spend), `value`, `period` are fine on DuckDB / BigQuery; check Snowflake, Databricks and SQL Server reserved words before claiming portability. `dbt.type_float()` is 4 bytes on DuckDB (pocore-insights' `segment_planning` uses double there). Verify on each target.

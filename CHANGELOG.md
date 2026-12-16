@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Breaking: every finished table is named for its type.** `pocore__<type>__<grain>`, type one of entity,
+  event, snapshot, cohort, interval, bridge, so the name says how a table may be used (DESIGN_pre_1_0.md §1); the
+  client's foundation views follow (`foundation__<type>__<grain>`). Semantic model names don't change, so saved
+  queries, MetricFlow queries and pocore-insights are unaffected.
+
+  | was | now |
+  |---|---|
+  | `pocore__person`, `__experiment`, `__date` | `pocore__entity__person`, `__entity__experiment`, `__entity__date` |
+  | `pocore__gift`, `__touch`, `__activity`, `__spend` | `pocore__event__gift`, `__event__touch`, `__event__activity`, `__event__spend` |
+  | `pocore__person__month_end`, `__person__fiscal_year` | `pocore__snapshot__person_month_end`, `__snapshot__person_fiscal_year` |
+  | `pocore__person__donor_age`, `__lead_age`, `__acquisition`, `__experiment`, `__sustainer_month` | `pocore__cohort__person_donor_age`, `__person_lead_age`, `__person_acquisition`, `__person_experiment`, `__person_sustainer_month` |
+  | `pocore__channel__payback` | `pocore__cohort__channel_payback` |
+
+  Internal: `pocore_entity__person` and `pocore_event__*` -> `pocore_base__*` (folder `2__base`, tag `pocore_base`).
+  Upgrade: rename the client's `foundation__*` models to match (copy them from `integration_reference/` again) and
+  drop the old tables and views from the `pocore` and `foundation` schemas.
 - **Fix: refunds in a year with no gift now count.** `pocore__person__fiscal_year.amount_given` (and the
   same-period and last-year amounts) dropped a refund dated in a year the person didn't give, so
   `fiscal_year_revenue` ran above `eligible_gift_amount` and the dollar bridge didn't add up to net giving (demo:

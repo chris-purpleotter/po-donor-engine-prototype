@@ -24,17 +24,16 @@ models:
     +materialized: table
     +tags: ['pocore']             # select engine models with `tag:pocore` regardless of client folder layout
     # --- the pipeline (always built):
-    #     input -> entity (who exists)   ------------------------> finished tables
-    #     input -> event (what happened) -> rollup (per person) -> finished tables
-    # Every `finished/` folder (and 4__finished) goes to schema `pocore`, tag pocore_finished: the pocore__* tables
-    # the client's foundation__* views read. Everything else is internal (schema pocore_internal).
+    #     input -> base: entity (who exists)   ------------------------> finished tables
+    #     input -> base: event (what happened) -> rollup (per person) -> finished tables
+    # Every `finished/` folder (and 4__finished) goes to schema `pocore`, tag pocore_finished: the
+    # pocore__<type>__<grain> tables (type: entity, event, snapshot, cohort, interval, bridge) the client's
+    # foundation__<type>__<grain> views read. Everything else is internal (schema pocore_internal).
     1__input:
       +materialized: view         # the contract: checks over the client's conform models; no need to copy data
       +tags: ['pocore_input']
-    2__entity:
-      +tags: ['pocore_entity']    # one row per thing that exists (a person), with engine-standard attributes
-    2__event:
-      +tags: ['pocore_event']     # one row per thing that happened (a gift), with the engine's definitions
+    2__base:
+      +tags: ['pocore_base']      # one row per person / per event, with the engine's definitions
     3__rollup:
       +tags: ['pocore_rollup']    # one person per period, from fact models only
     4__finished:

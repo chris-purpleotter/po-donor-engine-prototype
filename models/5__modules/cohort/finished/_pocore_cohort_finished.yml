@@ -3,7 +3,7 @@ version: 2
 # MODULE cohort: finished tables (schema `pocore`), always built. Keys tested, relationships declared (entities) and tested.
 
 models:
-  - name: pocore__person__sustainer_month
+  - name: pocore__cohort__person_sustainer_month
     description: >
       One row per sustainer x month since their first recurring payment (month 1), for months that have started by as_of: gave (a real recurring payment that month), amount (net recurring revenue), is_observed
       (the month is over). Donor-level: restarts keep the original start.
@@ -19,7 +19,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore__person')
+                to: ref('pocore__entity__person')
                 field: person_id
       - name: start_month
         description: The month the monthly gift started (the cohort).
@@ -33,7 +33,7 @@ models:
       - name: start_year
       - name: gave
       - name: month_start
-  - name: pocore__person__donor_age
+  - name: pocore__cohort__person_donor_age
     description: >
       One row per donor x age (module__cohort.value_horizons_months, months since the first gift): given_to_date (net eligible giving in [first gift date, first gift date + age), uncapped), capped_given_to_date (the same, lowered to the cohort's 95th-percentile cap_amount), gave_again (another
       qualifying gift in that window), is_observed (the whole window has happened). Every donor has a row for every age.
@@ -55,7 +55,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore__person')
+                to: ref('pocore__entity__person')
                 field: person_id
       - name: cohort_year
       - name: age_months
@@ -70,7 +70,7 @@ models:
         description: given_to_date lowered to cap_amount where above it.
         data_tests:
           - not_null
-  - name: pocore__person__lead_age
+  - name: pocore__cohort__person_lead_age
     description: >
       One row per lead x age (3, 6, 12, 24, 36, 60 months since sign-up): did the lead make a first gift inside
       [created_date, created_date + age)? A lead is an individual with a created date and no gift on or before it.
@@ -88,7 +88,7 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore__person')
+                to: ref('pocore__entity__person')
                 field: person_id
       - name: created_date
         data_tests: [not_null]
@@ -105,7 +105,7 @@ models:
       - name: has_gift_history
         description: Signed up on or after the earliest first gift in the data. False = their conversion is unknown (an earlier gift isn't in the data).
         data_tests: [not_null]
-  - name: pocore__channel__payback
+  - name: pocore__cohort__channel_payback
     description: >
       One row per acquisition channel x recruiting year (no rows without recruitment costs in the data). Did recruiting
       through the channel pay for itself, and how fast? cost_per_new_donor next to raised_per_donor at 3 / 6 / 12 / 24

@@ -21,7 +21,7 @@ with expected as (
 
 select expected.person_id, expected.month_end_date
 from expected
-left join {{ ref('pocore__person__month_end') }} as month_end
+left join {{ ref('pocore__snapshot__person_month_end') }} as month_end
     on  month_end.person_id      = expected.person_id
     and month_end.month_end_date = expected.month_end_date
 where month_end.person_id is null

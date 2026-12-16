@@ -1,4 +1,4 @@
--- Hand-calculated pocore__channel__payback (as_of = 2026-09-30, calendar years). Zero rows = pass.
+-- Hand-calculated pocore__cohort__channel_payback (as_of = 2026-09-30, calendar years). Zero rows = pass.
 -- Paid donors (assert_spend_allocation): D02 Direct Mail 2023 cost 80; D04, D06 Web 2025 cost 150 each;
 -- D05 Face to Face 2026 cost 500. D01 (Web 2023) has no cost (no Web spend in 2023), so no row: since 0.24.0
 -- there is no per-person cost.
@@ -16,7 +16,7 @@ with expected as (
     select 'Face to Face', 2026, 1, 500.0, 60.0, null, null, null, null, 3
 ),
 
-actual as (select * from {{ ref('pocore__channel__payback') }})
+actual as (select * from {{ ref('pocore__cohort__channel_payback') }})
 
 select coalesce(expected.acquisition_channel, actual.acquisition_channel) as acquisition_channel,
        coalesce(expected.recruiting_year, actual.recruiting_year) as recruiting_year

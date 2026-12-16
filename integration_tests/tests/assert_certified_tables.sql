@@ -4,7 +4,7 @@
 --   08-31 lapsed: D01, D06, D10. D04 was still active (only gift 2025-09-01 -> 364 days).
 --   09-30: D04 is at 394 days -> lapsed. So 1 person ENTERS lapsed (D04) and nobody leaves.
 
-with month_ends as (select * from {{ ref('foundation__person__month_end') }}),
+with month_ends as (select * from {{ ref('foundation__snapshot__person_month_end') }}),
 
 checks as (
 

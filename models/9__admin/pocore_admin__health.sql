@@ -30,7 +30,7 @@ pocore_input__gifts as (select * from {{ ref('pocore_input__gifts') }}),
 
 pocore_input__people as (select * from {{ ref('pocore_input__people') }}),
 
--- Gifts straight from the contract, not pocore_event__gift: these checks are about the input as
+-- Gifts straight from the contract, not pocore_base__gift: these checks are about the input as
 -- delivered. all_gifts = every date (reconciliation-style totals); gifts_to_as_of = what metrics see.
 all_gifts as (
     select * from pocore_input__gifts

@@ -1,0 +1,92 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__cohort__person_sustainer_month
+    description: >
+      One row per sustainer x month since their first recurring payment (month 1), for months that have started by as_of: gave (a real recurring payment that month), amount (net recurring revenue), is_observed
+      (the month is over). Donor-level: restarts keep the original start.
+    semantic_model:
+      enabled: true
+      name: person_sustainer_month
+    agg_time_dimension: start_month
+    derived_semantics:
+      entities:
+        - name: person_sustainer_month
+          type: primary
+          expr: concat(person_id, '|', cast(month_number as string))
+    columns:
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+      - name: start_month
+        description: The month the monthly gift started (the cohort).
+        granularity: day
+        dimension:
+          type: time
+      - name: month_number
+        description: 'Months since the start: 1 is the start month.'
+        dimension:
+          type: categorical
+      - name: is_observed
+        dimension:
+          type: categorical
+      - name: start_year
+        dimension:
+          type: categorical
+      - name: gave
+        dimension:
+          type: categorical
+      - name: month_start
+        granularity: day
+        dimension:
+          type: time
+    metrics:
+      - name: sustainers_started
+        label: Monthly donors started
+        description: >
+          Cohort size: people whose first recurring payment was in the start month (their month 1 row).
+        type: simple
+        agg: sum
+        expr: case when month_number = 1 then 1 else 0 end
+      - name: sustainer_months_observed
+        label: Monthly donors observed
+        description: Starters whose month N is over. Group by month_number.
+        type: simple
+        agg: sum
+        expr: case when is_observed then 1 else 0 end
+      - name: sustainer_months_giving
+        label: Monthly donors still giving
+        description: Of those observed, made a recurring payment that calendar month.
+        type: simple
+        agg: sum
+        expr: case when is_observed and gave then 1 else 0 end
+      - name: sustainer_month_revenue
+        label: Monthly donor revenue
+        type: simple
+        agg: sum
+        expr: case when is_observed then amount else 0 end
+      - name: sustainer_survival_rate
+        label: Still giving (monthly donors)
+        description: >
+          Of the monthly donors observed in month N after their start, the share who made a payment that month.
+        type: ratio
+        numerator: sustainer_months_giving
+        denominator: sustainer_months_observed
+      - name: sustainer_average_gift
+        label: Average monthly gift
+        description: Revenue in month N / the monthly donors who paid that month. Group by month_number.
+        type: ratio
+        numerator: sustainer_month_revenue
+        denominator: sustainer_months_giving
+      - name: sustainer_revenue_per_observed
+        label: Revenue per monthly donor (survival-weighted)
+        description: >
+          Revenue in month N / the monthly donors observed at month N (= average gift x share still giving). Group by
+          month_number; the running sum over month_number is value to date per monthly donor (sustainer LTV to date).
+          Months not yet reached are left out, not counted as zero.
+        type: ratio
+        numerator: sustainer_month_revenue
+        denominator: sustainer_months_observed
+

@@ -1,9 +1,9 @@
 version: 2
 
 # This test client's own columns as MetricFlow dimensions (person__<column>). A real client adds these lines at the end
-# of their copy of foundation__person.yml; here the reference is loaded straight from ../integration_reference (shared,
+# of their copy of foundation__entity__person.yml; here the reference is loaded straight from ../integration_reference (shared,
 # so it can't carry one client's columns), so the test client declares them on its own model with the `person` entity.
-# MetricFlow names them the same either way. The engine also copies these columns into pocore__person.
+# MetricFlow names them the same either way. The engine also copies these columns into pocore__entity__person.
 models:
   - name: conform_people
     semantic_model: {enabled: true}

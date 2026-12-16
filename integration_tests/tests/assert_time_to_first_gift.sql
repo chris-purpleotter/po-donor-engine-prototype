@@ -17,7 +17,7 @@ with expected as (
 
 select coalesce(expected.person_id, acquisition.person_id) as person_id
 from expected
-full outer join {{ ref('pocore__person__acquisition') }} as acquisition
+full outer join {{ ref('pocore__cohort__person_acquisition') }} as acquisition
     on acquisition.person_id = expected.person_id
 where expected.person_id is null
    or acquisition.person_id is null

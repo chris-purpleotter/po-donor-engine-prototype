@@ -54,9 +54,9 @@ vars:
 | folder | schema | what |
 |---|---|---|
 | `1__input` | `pocore_internal` | the contract: views over the client's conform models, typed and tested |
-| `2__entity`, `2__event` | `pocore_internal` | one row per person; one row per gift, with the engine's definitions |
+| `2__base` | `pocore_internal` | one row per person; one row per gift, touch and activity, with the engine's definitions |
 | `3__rollup` | `pocore_internal` | person × month-end, looking back (stage, totals) and ahead (outcomes) |
-| `4__finished` | `pocore` | `pocore__person`, `__gift`, `__date`, `__spend`, `__person__month_end`, `__person__acquisition` |
+| `4__finished` | `pocore` | `pocore__entity__person`, `__gift`, `__date`, `__spend`, `__person__month_end`, `__person__acquisition` |
 | `5__modules/<module>` | `pocore_internal`; `finished/` in `pocore` | movement, cohort, experiment |
 | `9__admin` | `pocore` | `pocore_admin__reconciliation`, `pocore_admin__health` (§6.4) |
 
@@ -97,24 +97,24 @@ client's project (copied from `integration_reference/`) with its semantic model;
 
 | engine table | grain |
 |---|---|
-| `pocore__person` | person (with the client's own people columns, §6.5) |
-| `pocore__person__acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
-| `pocore__touch` | touch (optional, `touches_model`): contract columns; labels on `pocore__activity`. Semantic model `touch`, dimensions only, joined on the shared `activity` key (`activity__campaign`) |
-| `pocore__activity` | event of any type: the spine (gift; experiment assignment and one type per touch channel when those inputs are on). Shared columns, sequence labels and `previous_month_end_date` (the link to the month-end row before the event); detail per type joined on `source_id`. Semantic model `activity` (DESIGN_pre_1_0.md §2) |
-| `pocore__gift` | gift (with the client's own gift columns) |
-| `pocore__date` | day (time spine, fiscal periods, `is_complete_month`) |
-| `pocore__spend` | month × channel × vendor (no rows without `spend_model`) |
-| `pocore__person__month_end` | person × month-end: as-of facts (§5) and outcomes after it (§4) |
-| `pocore__person__fiscal_year` | person × fiscal year (movement status, own last year, same period) |
-| `pocore__person__sustainer_month` | monthly donor × month since start |
-| `pocore__person__donor_age` | new donor × age checkpoint (value to date, capped value) |
-| `pocore__person__lead_age` | lead (signed up before giving) × months since sign-up (converted, observed) |
-| `pocore__channel__payback` | channel × recruiting year (no rows without cost) |
-| `pocore__person__experiment` | person × test (experiment module) |
-| `pocore__experiment` | test: the readout (experiment module) |
+| `pocore__entity__person` | person (with the client's own people columns, §6.5) |
+| `pocore__cohort__person_acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
+| `pocore__event__touch` | touch (optional, `touches_model`): contract columns; labels on `pocore__event__activity`. Semantic model `touch`, dimensions only, joined on the shared `activity` key (`activity__campaign`) |
+| `pocore__event__activity` | event of any type: the spine (gift; experiment assignment and one type per touch channel when those inputs are on). Shared columns, sequence labels and `previous_month_end_date` (the link to the month-end row before the event); detail per type joined on `source_id`. Semantic model `activity` (DESIGN_pre_1_0.md §2) |
+| `pocore__event__gift` | gift (with the client's own gift columns) |
+| `pocore__entity__date` | day (time spine, fiscal periods, `is_complete_month`) |
+| `pocore__event__spend` | month × channel × vendor (no rows without `spend_model`) |
+| `pocore__snapshot__person_month_end` | person × month-end: as-of facts (§5) and outcomes after it (§4) |
+| `pocore__snapshot__person_fiscal_year` | person × fiscal year (movement status, own last year, same period) |
+| `pocore__cohort__person_sustainer_month` | monthly donor × month since start |
+| `pocore__cohort__person_donor_age` | new donor × age checkpoint (value to date, capped value) |
+| `pocore__cohort__person_lead_age` | lead (signed up before giving) × months since sign-up (converted, observed) |
+| `pocore__cohort__channel_payback` | channel × recruiting year (no rows without cost) |
+| `pocore__cohort__person_experiment` | person × test (experiment module) |
+| `pocore__entity__experiment` | test: the readout (experiment module) |
 
 **Saved queries** (`integration_reference/_foundation__saved_queries.yml`, and `experiment_results` in
-`foundation__experiment.yml`): `giving_by_month(_and_channel)`,
+`foundation__entity__experiment.yml`): `giving_by_month(_and_channel)`,
 `donor_file_by_year(_and_channel)`, `donor_movement_by_year`, `monthly_donor_retention(_by_year,
 _by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value_by_channel_all_years`, `time_to_first_gift_by_year`,
 `lead_conversion_by_age`, `one_time_donors_by_cohort_year`,
@@ -122,7 +122,7 @@ _by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value
 `experiment_results`. Values worked out per segment, test or channel (is testable, the readout, the payback month) are
 dimensions of that entity, never metrics: shown or grouped by, not added up.
 
-**Segments** are true / false columns, not tables: the standard ones (`is_std_*_v1`) on `pocore__person__month_end`, a
+**Segments** are true / false columns, not tables: the standard ones (`is_std_*_v1`) on `pocore__snapshot__person_month_end`, a
 client's own in their `client_segments` model, and one saved query each, `segment_<id>` (§5a, §6.7).
 
 **Admin** (schema `pocore`): `pocore_admin__reconciliation` (sign-off totals, every gift once) and
@@ -174,11 +174,11 @@ didn't, recent month-ends): what each +1 point on the measure is worth; the head
 
 Day-one deliverable phrased for the client: *"A 15% holdout on lapsed donors detects a 3-point reactivation lift, readable by May."*
 
-### 3.2 Sustainer LTV (`pocore__person__sustainer_month` → saved query `monthly_donor_retention_by_year`)
+### 3.2 Sustainer LTV (`pocore__cohort__person_sustainer_month` → saved query `monthly_donor_retention_by_year`)
 
 - Month 1 = month of the donor's first recurring payment (donor-level: restarts keep the original start). Revenue = recurring payments only.
 - Survival at month N and LTV through month N divide by sustainers who have **reached** month N; null until someone has. Never extrapolated. (The demo's spreadsheet method divides by all starters; the two agree exactly for cohorts that have all reached N.)
-- Cost: cost per new donor and payback by channel are `pocore__person__acquisition` and `pocore__channel__payback`. The sustainer CPA and LTV:CPA columns went with the cohort summary tables in step 4 (no report used them); a metric on the foundation when someone asks.
+- Cost: cost per new donor and payback by channel are `pocore__cohort__person_acquisition` and `pocore__cohort__channel_payback`. The sustainer CPA and LTV:CPA columns went with the cohort summary tables in step 4 (no report used them); a metric on the foundation when someone asks.
 - Settings: `module__cohort.survival_months` [2, 6, 12, 24], `module__cohort.ltv_horizons_months` [12, 24, 60].
 - Attribution modelling (how cost is allocated) stays in the client's conform, not the engine.
 
@@ -195,7 +195,7 @@ planned with and the result you report mean the same thing.
 report, never in power or results.
 
 **The window is part of the column name, fixed by the engine:** 30 / 90 / 180 / 365 days (`retained`: 90 / 180 /
-365), so every client gets the same columns on `pocore__person__month_end`: `gave_<N>d`, `started_monthly_<N>d`,
+365), so every client gets the same columns on `pocore__snapshot__person_month_end`: `gave_<N>d`, `started_monthly_<N>d`,
 `retained_<N>d`, `revenue_<N>d` (capped), `revenue_uncapped_<N>d`, `is_complete_<N>d`. Long-run columns at 730 and
 1095 days (`gave`, `revenue_uncapped`, `is_complete`) are descriptive only, and so is the next gift as survival data:
 `next_gave_date` / `days_to_next_gift` (the first qualifying gift within 1095 days) with `days_observed` (days to
@@ -227,7 +227,7 @@ Routine recurring payments don't count. **Upgrades to an existing schedule don't
 
 ---
 
-## 5. As-of facts: `pocore__person__month_end`
+## 5. As-of facts: `pocore__snapshot__person_month_end`
 
 **Grain:** `person_id × month_end_date`. Every as-of value uses only gifts with `gift_date <= month_end_date`
 **and `is_kpi_eligible = true`**. A person appears from the first month-end on or after their `created_at`. The outcome
@@ -265,7 +265,7 @@ The list of as-of columns is `macros/columns/pocore_columns__person_month_end.sq
 | `is_recurring_active` | gifts | a recurring payment within the last `recurring_active_days` (default 45). Its job is to keep sustainers out of the other stages. A future `recurring_schedules` input (§6.3) would replace the heuristic with dated schedules: same column, more accurate. |
 | `lifecycle_stage` | the above + `people.created_at` | exactly one of `sustainer` / `new` / `active` / `lapsed` / `deep_lapsed` / `prospect`; fixed rules (see D6) |
 | `previous_lifecycle_stage`, `stage_entered_month_end`, `months_since_stage_entered`, `stage_tenure_band`, `is_stage_entered_before_data` | the person's own earlier month-ends | how long in the current stage: the stage at the previous month-end (null at the first), the first month-end of the current unbroken run, months since (0 = entered at this month-end), engine band, and whether the run starts at the first month-end the engine looks at for someone who existed before it (start unknown, months a minimum). Who entered a stage: `lifecycle_stage = X and months_since_stage_entered = 0` (`previous_lifecycle_stage <> X` misses people at their first month-end). |
-| `acquisition_channel`, `acquisition_theme`, `region` | people | current value, allowed under D7; on `pocore__person`, reached through the person entity |
+| `acquisition_channel`, `acquisition_theme`, `region` | people | current value, allowed under D7; on `pocore__entity__person`, reached through the person entity |
 
 Not built: reachable channels (needs `contactability_events`).
 
@@ -281,10 +281,10 @@ is that column (how and why: §6.7).
 
 | | Defined in | Changed by | Id prefix |
 |---|---|---|---|
-| **Standard** | columns on `pocore__person__month_end`, saved queries in `_foundation__segments.yml` (copied whole) | engine release only | `std_` |
+| **Standard** | columns on `pocore__snapshot__person_month_end`, saved queries in `_foundation__segments.yml` (copied whole) | engine release only | `std_` |
 | **Custom** | the client's `client_segments` model + their own `segment_cust_*` saved queries | you and the client, per client | `cust_` |
 
-- Every column is `is_segment_population and <rule>`; `is_segment_population` (on `pocore__person`) is everyone who
+- Every column is `is_segment_population and <rule>`; `is_segment_population` (on `pocore__entity__person`) is everyone who
   isn't deceased, organisations included (decided 2026-12-16; filter `person_type` to leave them out). The rule uses facts as of the month-end only (never the outcome columns).
 - Standard segments can't be edited per client. "Lapsed, but our way" becomes a custom segment
   (`cust_lapsed_clientx_v1`), so standard segments stay comparable across clients.
@@ -325,7 +325,7 @@ receives. Four rules every conform project must meet:
    the test, so an unmapped merge silently drops that person from the test.
 
 **The seam that keeps rule 3 possible:** person-level logic reads gifts only through the event layer
-(`pocore_event__gift`), never from the input or foundation gift tables directly. "Money" (revenue, the waterfall,
+(`pocore_base__gift`), never from the input or foundation gift tables directly. "Money" (revenue, the waterfall,
 finance sign-off) and "credit" (who gave: retention, cohorts, segments) are separate ideas even though today they are
 the same column. Soft credits, if ever added, enter there as credit-only rows, and money totals keep counting hard
 credits only.
@@ -400,7 +400,7 @@ Not caught: unlinked payments with irregular amounts, or non-monthly (quarterly/
 ### 6.3 Optional inputs
 
 Built: `spend_model` (acquisition spend: cost per new donor and payback), `experiment_assignments_model` (§10) and
-`touches_model` (every contact with a person, channels from a fixed list; on the event spine, `pocore__activity`);
+`touches_model` (every contact with a person, channels from a fixed list; on the event spine, `pocore__event__activity`);
 columns in `models/1__input/_pocore_input.yml`. Proposed, not built: the two below.
 
 Optional inputs never change required columns or outputs. When one is present, a feature gets more accurate or a KPI becomes available.
@@ -445,8 +445,8 @@ Thresholds are fixed numbers until a client needs different ones. The check list
 Any column of the client's conform people or gifts model that isn't a contract column is the client's own. Nothing to
 configure, no `attr_` prefix:
 
-- **Copied onto the finished tables:** the engine copies every client column, unchanged, onto `pocore__person` /
-  `pocore__gift`, so the client's `foundation__person` / `foundation__gift` views carry it, and nowhere else. The
+- **Copied onto the finished tables:** the engine copies every client column, unchanged, onto `pocore__entity__person` /
+  `pocore__event__gift`, so the client's `foundation__entity__person` / `foundation__event__gift` views carry it, and nowhere else. The
   engine reads the column list from the warehouse when it runs. A client column with an engine column's name stops
   the build (a segment rule naming it would be ambiguous).
 - **Segment columns** (`client_segments`) and **`module__insights.dimensions`** name client person columns directly
@@ -454,11 +454,11 @@ configure, no `attr_` prefix:
 - **Bands** on client data are a `case` in the conform model, a column like any other. The engine bands only what it
   works out (`first_gift_band`, `lifetime_giving_band`, `stage_tenure_band`). The report lists a client column's
   values alphabetically.
-- **MetricFlow:** a `dimension:` line in the client's copy of the reference `foundation__person` or `foundation__gift` YAML makes the
+- **MetricFlow:** a `dimension:` line in the client's copy of the reference `foundation__entity__person` or `foundation__event__gift` YAML makes the
   column a dimension (`person__<column>`, `gift__<column>`). The semantic layer is the client's copy of the
   reference project's files, not part of the package; see `DESIGN_foundation_semantic.md`, "Revision 2026-12-14".
 - **No per-person cost** (removed in 0.24.0): cost per new donor is always the channel's fiscal-year spend ÷ its new
-  donors (`pocore__person__acquisition`). Clients rarely know cost per person, and mixing the two over-allocated spend.
+  donors (`pocore__cohort__person_acquisition`). Clients rarely know cost per person, and mixing the two over-allocated spend.
   A vendor paid per sign-up is loaded as spend. An `acquisition_cost` column on the people model is now just a client
   column.
 - **D7 applies:** current values only, so person columns must not change *because of* giving (fine: board member,
@@ -480,9 +480,9 @@ opt in with `{{ config(enabled=pocore_client_config__module_enabled('<module>'))
 | module | models | needs | switch |
 |---|---|---|---|
 | core | input, entity, event, rollups, `4__finished`, admin | people + gifts | always on |
-| `movement` | `pocore__person__fiscal_year` | people + gifts | always on |
-| `cohort` | `pocore__person__sustainer_month`, `__donor_age`, `__lead_age`, `pocore__channel__payback` | people + gifts (spend optional) | always on (`sustainer_month` has no rows without monthly donors, `payback` none without cost) |
-| `experiment` | `pocore__person__experiment`, `pocore__experiment` | `experiment_assignments_model` (§10) | off without the input |
+| `movement` | `pocore__snapshot__person_fiscal_year` | people + gifts | always on |
+| `cohort` | `pocore__cohort__person_sustainer_month`, `__donor_age`, `__lead_age`, `pocore__cohort__channel_payback` | people + gifts (spend optional) | always on (`sustainer_month` has no rows without monthly donors, `payback` none without cost) |
+| `experiment` | `pocore__cohort__person_experiment`, `pocore__entity__experiment` | `experiment_assignments_model` (§10) | off without the input |
 | `insights` | no tables: the report's settings (`pocore_report__settings`) | | on |
 
 - **Engine rule:** nothing outside a module may `ref()` a model inside it (dbt fails at parse time when the module is off).
@@ -498,7 +498,7 @@ engine models or the `foundation__*` views. A new fact goes in one of these plac
 
 | the fact is ... | where it goes | example | engine release? |
 |---|---|---|---|
-| raw data about a person or gift, from a source system | a column on the conform people / gifts model (§6.5), copied onto `pocore__person` / `pocore__gift` | board member, campaign code | no |
+| raw data about a person or gift, from a source system | a column on the conform people / gifts model (§6.5), copied onto `pocore__entity__person` / `pocore__event__gift` | board member, campaign code | no |
 | worked out from the engine's tables, for one client | **a client model at an engine grain** (below) | a custom segment, a custom cohort label, "gave to the emergency appeal in the last 12 months" | no |
 | a count, sum, rate or filter | metrics and saved queries in the client's semantic YAML | lead conversion by channel | no |
 | needed by an engine calculation | an engine input (a client model named in a var: `spend_model`, `experiment_assignments_model`) | recruitment spend | one per new kind of input |
@@ -524,9 +524,9 @@ MetricFlow joins it one-to-one and every metric that reaches that entity can fil
 Names: `client_<thing>` is the client's own model at an engine grain.
 
 **Segments** are true / false columns at person x month-end: the standard ones (`is_std_*_v1`) on
-`pocore__person__month_end`, the client's in `client_segments`, each `is_segment_population and <rule>`
-(`is_segment_population`, on `pocore__person`: everyone who isn't deceased, organisations included). `client_segments` reads
-`foundation__person__month_end` and `foundation__person`, one row per person x month-end. The report finds them through saved queries named `segment_<id>` (`_foundation__segments.yml`, and the
+`pocore__snapshot__person_month_end`, the client's in `client_segments`, each `is_segment_population and <rule>`
+(`is_segment_population`, on `pocore__entity__person`: everyone who isn't deceased, organisations included). `client_segments` reads
+`foundation__snapshot__person_month_end` and `foundation__entity__person`, one row per person x month-end. The report finds them through saved queries named `segment_<id>` (`_foundation__segments.yml`, and the
 client's own) whose `where` is just the column, with `config.meta` `primary_kpi` / `primary_window_days`.
 
 **Cohort labels** are columns at person grain (`client_people`): e.g. `first_gift_campaign`. Every cohort table reaches
@@ -536,7 +536,7 @@ the person's own first gift, survival in month N, the 95% cap, payback month) st
 window that starts at each person's own date, which MetricFlow can't do.
 
 **Stage tenure** is the worked example of a fact that needs history and every client wants, so it's standard engine
-logic: `pocore__person__month_end` carries `previous_lifecycle_stage`, `months_since_stage_entered`,
+logic: `pocore__snapshot__person_month_end` carries `previous_lifecycle_stage`, `months_since_stage_entered`,
 `stage_tenure_band` and `is_stage_entered_before_data` (§5). With them MetricFlow answers "who entered lapsed each
 month, and from where" and "how long have people been lapsed" with plain filters, and a segment like "lapsed less than
 6 months" is one more `client_segments` column (`lifecycle_stage = 'lapsed' and months_since_stage_entered < 6`). The
@@ -619,15 +619,15 @@ groups new-donor value by first-gift campaign (hand-worked); stage tenure is han
   - `CHANGELOG.md` says which numbers change on every breaking release.
   - The contract is versioned with the engine, not separately.
   - **`0.x` until the first real client;** breaking changes are free before then. **`1.0.0` = the first client's phase 1 starts.**
-- **D13 Naming** (revised for v0.2.0 and the semantic layer; was: `pode_<layer>__<name>` with a serving layer):
+- **D13 Naming** (revised for v0.2.0 and the semantic layer; the table type added to finished names in v0.24.0):
 
   | kind | format | examples |
   |---|---|---|
-  | finished table (what clients read, schema `pocore`) | `pocore__<grain>` | `pocore__person`, `pocore__person__month_end` |
-  | internal step (schema `pocore_internal`) | `pocore_<layer>__<grain>` | `pocore_input__gifts`, `pocore_rollup__person__month_end_lookback` |
+  | finished table (what clients read, schema `pocore`) | `pocore__<type>__<grain>`; type is entity, event, snapshot, cohort, interval or bridge (DESIGN_pre_1_0.md §1) | `pocore__entity__person`, `pocore__snapshot__person_month_end` |
+  | internal step (schema `pocore_internal`) | `pocore_<layer>__<grain>`; layers input, base, rollup | `pocore_input__gifts`, `pocore_base__gift`, `pocore_rollup__person__month_end_lookback` |
   | admin | `pocore_admin__<name>` | `pocore_admin__health` |
   | macro | `pocore_<kind>__<name>` | `pocore_client_config__module`, `pocore_helpers__clamp` |
-  | client view over a finished table | `foundation__<grain>` | `foundation__person__month_end` |
+  | client view over a finished table | `foundation__<type>__<grain>` | `foundation__snapshot__person_month_end` |
   | the client's own model at an engine grain | `client_<thing>` | `client_segments`, `client_people` |
 
   **Date naming (one term, one meaning):**
@@ -678,7 +678,7 @@ and the assignment comes back as an optional **contract input**. The engine stay
 - **What was decided before launch** (pre-registration) is config, `module__experiment.tests`: `id`, `label`,
   `measure`, `window_days`, `control_pct`, optional `segment_id`; and `alpha`. Results always use these values;
   changing them after seeing data means a new test, never a re-read.
-- **Readout** (`pocore__experiment`, saved query `experiment_results`): the same outcome definitions as §4, anchored
+- **Readout** (`pocore__entity__experiment`, saved query `experiment_results`): the same outcome definitions as §4, anchored
   on `assigned_date` instead of a month-end; finished numbers only (null until `result_date` = last assigned date +
   window has passed).
 - **The engine checks the input instead of trusting it:** `is_split_as_intended` (actual control share within

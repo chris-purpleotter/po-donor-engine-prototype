@@ -13,6 +13,6 @@
 select person_id, month_end_date, lifecycle_stage,
        gave_30d, gave_90d, gave_365d, revenue_90d, retained_90d,
        is_complete_30d, is_complete_90d, is_complete_365d
-from main_pocore.pocore__person__month_end
+from main_pocore.pocore__snapshot__person_month_end
 where person_id = 'D05' and month_end_date >= '2026-03-31'
 order by month_end_date;

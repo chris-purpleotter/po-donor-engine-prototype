@@ -34,10 +34,10 @@ pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollu
 
 {%- if var('touches_model', none) is not none and channels | length > 0 %}
 
-pocore_event__touch as (select * from {{ ref('pocore_event__touch') }}),
+pocore_base__touch as (select * from {{ ref('pocore_base__touch') }}),
 
 listed_touches as (
-    select * from pocore_event__touch
+    select * from pocore_base__touch
     where touch_channel in ({% for channel in channels %}'{{ channel }}'{{ ", " if not loop.last }}{% endfor %})
 ),
 

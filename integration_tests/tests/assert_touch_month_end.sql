@@ -1,4 +1,4 @@
--- Contact pressure on pocore__person__month_end, by hand. Returns failing rows.
+-- Contact pressure on pocore__snapshot__person_month_end, by hand. Returns failing rows.
 -- D01 emails 2024-11-05 and 2024-11-20, mail 2024-12-10. Email covered from 2024-01-01 (setting); mail from its
 -- first touch, 2024-12-10. A 3-month count needs its window (first of the month 2 months back) on or after
 -- coverage; a 12-month count, the first of the month 11 months back.
@@ -11,7 +11,7 @@
 -- D02 petition 2026-09-30 (= as_of, petition covered from that day): 0 days since.
 with
 
-month_end as (select * from {{ ref('pocore__person__month_end') }}),
+month_end as (select * from {{ ref('pocore__snapshot__person_month_end') }}),
 
 expected as (
     select 'D01' as person_id, cast('2024-10-31' as date) as month_end_date,

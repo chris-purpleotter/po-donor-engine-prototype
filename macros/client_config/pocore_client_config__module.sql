@@ -15,7 +15,7 @@
   build and lists the real ones.
 
   Segments are not engine settings (the segment module retired): each is a true / false column in the client's
-  project's client_segments (the standard ones are is_std_*_v1 on pocore__person__month_end) with a saved query named
+  project's client_segments (the standard ones are is_std_*_v1 on pocore__snapshot__person_month_end) with a saved query named
   segment_<id> (SPEC §6.7).
 
   The DEFAULTS below are the only place each module's defaults live:
@@ -81,7 +81,7 @@
     } -%}
     {#- Migration guard (remove in the release after next): the segment module retired. module__group is its 0.20 name. -#}
     {%- if var('module__segment', none) is not none or var('module__group', none) is not none or name in ['segment', 'group'] -%}
-        {{ exceptions.raise_compiler_error("po_core: the segment module retired (module__segment / module__group). Each segment is now a true / false column in your project (the standard ones are is_std_*_v1 on pocore__person__month_end; copy _foundation__segments.yml from integration_reference/; your own go in client_segments with a segment_cust_<name>_v1 saved query whose config.meta holds primary_kpi, primary_window_days and boxes): see SPEC §6.7 and the CHANGELOG. Its settings moved: alpha -> module__experiment; power, baseline_recent_anchors, baseline_lookback_months (first number -> baseline_typical_months), baseline_instability_threshold, max_plausible_relative_lift -> module__insights; summary_holdout_pct -> module__insights.holdout_pct; summary_default_window_days -> module__insights.window_days; holdout_grid and tenure_bands_months are gone. Delete the module__segment block.") }}
+        {{ exceptions.raise_compiler_error("po_core: the segment module retired (module__segment / module__group). Each segment is now a true / false column in your project (the standard ones are is_std_*_v1 on pocore__snapshot__person_month_end; copy _foundation__segments.yml from integration_reference/; your own go in client_segments with a segment_cust_<name>_v1 saved query whose config.meta holds primary_kpi, primary_window_days and boxes): see SPEC §6.7 and the CHANGELOG. Its settings moved: alpha -> module__experiment; power, baseline_recent_anchors, baseline_lookback_months (first number -> baseline_typical_months), baseline_instability_threshold, max_plausible_relative_lift -> module__insights; summary_holdout_pct -> module__insights.holdout_pct; summary_default_window_days -> module__insights.window_days; holdout_grid and tenure_bands_months are gone. Delete the module__segment block.") }}
     {%- endif -%}
     {%- if name not in defaults -%}
         {{ exceptions.raise_compiler_error("po_core: no module '" ~ name ~ "'. Modules: " ~ defaults.keys() | join(', ')) }}

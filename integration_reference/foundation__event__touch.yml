@@ -1,0 +1,32 @@
+# Copied from po_core's integration_reference/ ONLY when you set touches_model (DESIGN_pre_1_0.md §2).
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__event__touch
+    description: >
+      TOUCH DETAIL. One row per touch (optional, touches_model): email sent, mail dropped, call, event attended,
+      petition signed. Dimensions only: count touches with the activity metrics (activity_type = the channel),
+      which reach these columns through the shared activity key.
+    semantic_model:
+      enabled: true
+      name: touch
+    derived_semantics:
+      entities:
+        - name: activity
+          type: primary
+          expr: "concat(touch_channel, ':', touch_id)"
+    columns:
+      - name: touch_id
+      - name: person_id
+      - name: touch_date
+      - name: touch_channel
+        description: "email, mail, call, sms, event or petition."
+        dimension: {type: categorical}
+      - name: direction
+        description: "outbound (we contacted them) or inbound (they did something: signed, attended)."
+        dimension: {type: categorical}
+      - name: campaign
+        description: "Appeal, message or event name, as the client's source has it."
+        dimension: {type: categorical}
+      - name: source_system
+        dimension: {type: categorical}

@@ -1,5 +1,5 @@
--- depends_on: {{ ref('pocore__person') }}
--- depends_on: {{ ref('pocore__person__month_end') }}
+-- depends_on: {{ ref('pocore__entity__person') }}
+-- depends_on: {{ ref('pocore__snapshot__person_month_end') }}
 -- v0.4.0: the foundation is a STAR. Zero rows = pass.
 -- 1. The person DIMENSION holds who the person is, not state; the month_end SNAPSHOT holds state,
 --    not who the person is (no copied attributes).
@@ -9,8 +9,8 @@
 {%- set person_cols = [] %}
 {%- set month_end_cols = [] %}
 {%- if execute %}
-    {%- for c in adapter.get_columns_in_relation(ref('pocore__person')) %}{% do person_cols.append(c.name | lower) %}{% endfor %}
-    {%- for c in adapter.get_columns_in_relation(ref('pocore__person__month_end')) %}{% do month_end_cols.append(c.name | lower) %}{% endfor %}
+    {%- for c in adapter.get_columns_in_relation(ref('pocore__entity__person')) %}{% do person_cols.append(c.name | lower) %}{% endfor %}
+    {%- for c in adapter.get_columns_in_relation(ref('pocore__snapshot__person_month_end')) %}{% do month_end_cols.append(c.name | lower) %}{% endfor %}
 {%- endif %}
 
 -- 1. shape
@@ -31,18 +31,18 @@ where {{ 1 if ('lifecycle_stage' in month_end_cols and 'region' in person_cols) 
 -- 2. the calendar covers every fact's date, with one latest month-end
 union all
 select 'calendar', 'a gift date or month-end is missing from the calendar'
-where exists (select 1 from {{ ref('pocore__gift') }} as gift
-              left join {{ ref('pocore__date') }} as calendar on calendar.date_day = gift.gift_date
-              where calendar.date_day is null and gift.gift_date <= (select max(date_day) from {{ ref('pocore__date') }}))
-   or exists (select 1 from {{ ref('pocore__person__month_end') }} as month_end
-              left join {{ ref('pocore__date') }} as calendar on calendar.date_day = month_end.month_end_date
+where exists (select 1 from {{ ref('pocore__event__gift') }} as gift
+              left join {{ ref('pocore__entity__date') }} as calendar on calendar.date_day = gift.gift_date
+              where calendar.date_day is null and gift.gift_date <= (select max(date_day) from {{ ref('pocore__entity__date') }}))
+   or exists (select 1 from {{ ref('pocore__snapshot__person_month_end') }} as month_end
+              left join {{ ref('pocore__entity__date') }} as calendar on calendar.date_day = month_end.month_end_date
               where calendar.date_day is null)
 union all
 select 'calendar', 'not exactly one latest month-end'
-where (select count(*) from {{ ref('pocore__date') }} where is_latest_month_end) <> 1
+where (select count(*) from {{ ref('pocore__entity__date') }} where is_latest_month_end) <> 1
 
 -- 3. lineage
 union all
 select 'lineage', 'gift or person without source_record_id'
-where exists (select 1 from {{ ref('pocore__gift') }} where source_record_id is null)
-   or exists (select 1 from {{ ref('pocore__person') }} where source_record_id is null)
+where exists (select 1 from {{ ref('pocore__event__gift') }} where source_record_id is null)
+   or exists (select 1 from {{ ref('pocore__entity__person') }} where source_record_id is null)

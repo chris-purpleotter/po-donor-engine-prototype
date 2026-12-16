@@ -15,7 +15,7 @@ with expected as (
 
 select e.person_id, cast(e.month_end_date as {{ dbt.type_string() }}) as detail, 'person__month' as problem
 from expected as e
-left join {{ ref('pocore__person__month_end') }} as p
+left join {{ ref('pocore__snapshot__person_month_end') }} as p
     on p.person_id = e.person_id and p.month_end_date = e.month_end_date
 where p.person_id is null
    or p.reactivations_lifetime is distinct from e.reactivations

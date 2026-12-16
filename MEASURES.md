@@ -14,7 +14,7 @@ never capped.
 
 | Term | Exact meaning (code) |
 |---|---|
-| **Gave** (qualifying gift) | `pocore_event__gift.is_qualifying`: KPI-eligible, not a refund, and either `gift_type = 'one_time'` or the first payment of a recurring schedule (`gift_date` = the schedule's earliest non-refund payment date). Routine monthly payments and upgrades don't count. |
+| **Gave** (qualifying gift) | `pocore_base__gift.is_qualifying`: KPI-eligible, not a refund, and either `gift_type = 'one_time'` or the first payment of a recurring schedule (`gift_date` = the schedule's earliest non-refund payment date). Routine monthly payments and upgrades don't count. |
 | **Started monthly** | `is_first_recurring_payment`: the first payment of a recurring schedule. |
 | **Retained** (sustainers) | A recurring payment in the `recurring_active_days` (45) days up to and including the window's last day, and after the start of the window. Only 90/180/365-day windows. |
 | **Month-end** | Each month-end on or before `as_of`. The latest is the last month-end on or before `as_of` (with `as_of` = 4 Dec, it's 30 Nov). |
@@ -23,13 +23,13 @@ never capped.
 | **Cohort cap (`cap_amount`)** | Acquire's "capped value": per `cohort_year` x `age_months`, the 95th percentile (nearest rank: the smallest value with ≥ 95% of donors at or below it) of `given_to_date` among observed donors with `given_to_date > 0`, over the whole cohort (all channels share it). Each donor's giving is capped at it; $0 and net-negative donors untouched. |
 | **Month k (first-gift cohorts, payback)** | [first gift date, first gift date + k months). Includes the first gift. Finished ("observed") when the window's last day ≤ `as_of`. |
 | **Month k (monthly donors)** | Calendar month: month 1 = the calendar month of the donor's first recurring payment, month 2 = the next calendar month. Finished when the month has ended by `as_of`. |
-| **Donor status (by fiscal year)** | `movement_status` on `pocore__person__fiscal_year`, years with at least one non-refund eligible gift. New: first gift ever, or 5+ years since the previous giving year. Reactivated: previous giving year 2-4 years ago. Second year: gave last year, and last year was New. Reactivated - second year: gave last year, and last year was Reactivated. Continuing: everything else that gave last year. |
+| **Donor status (by fiscal year)** | `movement_status` on `pocore__snapshot__person_fiscal_year`, years with at least one non-refund eligible gift. New: first gift ever, or 5+ years since the previous giving year. Reactivated: previous giving year 2-4 years ago. Second year: gave last year, and last year was New. Reactivated - second year: gave last year, and last year was Reactivated. Continuing: everything else that gave last year. |
 | **"not yet"** | Shown when a window or year isn't over: `is_partial_year`, `people_observed < people_started`, null `raised_per_donor_*`, `not is_finished`, null `rate_same_season`. |
 | **test_z** | z(1 − alpha/2) + z(power) = 1.960 + 0.842 = 2.80 at the defaults (alpha 0.05 two-sided, power 0.8). |
 
 ## Scoreboard
 
-Saved queries `donor_file_by_year` and `donor_movement_by_year` (`pocore__person__fiscal_year`), the picked fiscal
+Saved queries `donor_file_by_year` and `donor_movement_by_year` (`pocore__snapshot__person_fiscal_year`), the picked fiscal
 year. Revenue is `sum(amount)` of eligible gifts, refunds netted, **uncapped**.
 
 | Measure (as labelled on the page) | Maths | Source | What it answers | Example |
@@ -140,7 +140,7 @@ Note: "Worth of each extra donor" is null in the builder when everyone gave; pla
 
 ## Test results
 
-Saved query `experiment_results` (dimensions of `pocore__experiment`, worked out by the engine), one row per configured test. Outcomes use the same definitions as above, anchored on
+Saved query `experiment_results` (dimensions of `pocore__entity__experiment`, worked out by the engine), one row per configured test. Outcomes use the same definitions as above, anchored on
 each person's `assigned_date`: gifts in (assigned_date, assigned_date + window_days]. Rates are null until
 `is_finished` (`result_date = max(assigned_date) + window_days ≤ as_of`, and both sides have people).
 
@@ -165,12 +165,12 @@ qualifying gifts).
 | Measure | Maths | Where | What it answers |
 |---|---|---|---|
 | Overall and new-donor retention | kept donors / last year's donors; second-year / last year's new | `overall_retention` metric; `donor_file_by_year` | Retention as one number |
-| Value to date (uncapped), cap amount | `cohort_given_to_date / cohort_donors_observed`; the 95th-percentile `cap_amount` | `value_to_date` metric, `foundation__person__donor_age` | Gap to capped = a few big donors |
+| Value to date (uncapped), cap amount | `cohort_given_to_date / cohort_donors_observed`; the 95th-percentile `cap_amount` | `value_to_date` metric, `foundation__cohort__person_donor_age` | Gap to capped = a few big donors |
 | Monthly revenue and LTV per starter | `sustainer_month_revenue`, cumulative over months | `monthly_donor_retention` | Recurring LTV per starter |
 | A segment's rates by month | `snapshot_gave_<N>d / snapshot_complete_<N>d` (or `retained`, `started_monthly`), filtered to `is_<segment>`, by month-end | `mf query --saved-query segment_<id>` with the month-end metrics | Trend of a segment's behaviour |
 | Revenue per person, capped and actual | `snapshot_revenue_<N>d` / `snapshot_revenue_uncapped_<N>d` over `snapshot_people` | month-end metrics | Planning vs actual dollars |
-| Long run (2-3 years) | `gave_730d` / `gave_1095d`, `revenue_uncapped_*` on `pocore__person__month_end` | foundation | Follow a segment 2-3 years |
+| Long run (2-3 years) | `gave_730d` / `gave_1095d`, `revenue_uncapped_*` on `pocore__snapshot__person_month_end` | foundation | Follow a segment 2-3 years |
 | Who entered or left a stage | `months_since_stage_entered = 0`, `previous_lifecycle_stage`; how long: `stage_tenure_band` | month-end dimensions | Stage flows and tenure |
 | Test sizing at other holdouts | planning.py's formula with another h | pocore-insights `planning.py` | Compare designs |
 | Test revenue per person, trustworthy | `test_revenue_per_person`, `control_revenue_per_person`; `is_split_as_intended and is_balanced` | `experiment_results` | |
-| Person-year journey | `gave`, `amount_given`, `movement_status` (adds Lost / Not giving / Never given), `stage`, `stage_1y_ago` … | `foundation__person__fiscal_year` | Sankey of stage movement |
+| Person-year journey | `gave`, `amount_given`, `movement_status` (adds Lost / Not giving / Never given), `stage`, `stage_1y_ago` … | `foundation__snapshot__person_fiscal_year` | Sankey of stage movement |

@@ -1,7 +1,7 @@
 version: 2
 
 # ROLLUP: one row per person per month-end, aggregated from the entity and event layers only
-# (pocore_entity__person, pocore_event__gift).
+# (pocore_base__person, pocore_base__gift).
 # _month_end_lookback / _lookahead: a MOMENT (as of / after a month-end): never sum across time.
 
 models:

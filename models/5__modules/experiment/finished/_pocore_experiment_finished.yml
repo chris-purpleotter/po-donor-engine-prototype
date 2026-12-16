@@ -3,7 +3,7 @@ version: 2
 # MODULE experiment: finished tables (schema `pocore`), built when the module is on. Keys tested, relationships declared (entities) and tested.
 
 models:
-  - name: pocore__person__experiment
+  - name: pocore__cohort__person_experiment
     description: >
       One row per test x person: the side they were on (test / control), and what they did in the window after assigned_date, with the same definitions as the segment outcomes (DESIGN §9.6).
     data_tests:
@@ -28,19 +28,19 @@ models:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore__person')
+                to: ref('pocore__entity__person')
                 field: person_id
       - name: experiment_id
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('pocore__experiment')
+                to: ref('pocore__entity__experiment')
                 field: experiment_id
       - name: is_complete
       - name: assigned_date
       - name: result_date
-  - name: pocore__experiment
+  - name: pocore__entity__experiment
     description: >
       One row per test in module__experiment.tests: people on each side, and (once the window has passed for everyone) each side's rate, the difference with its range, whether it is real (result), and the
       extra capped revenue. Checks: was the control share what was intended, and were the two sides alike before the test (gave in the 365 days before)? Both true = is_trustworthy. The engine reads the

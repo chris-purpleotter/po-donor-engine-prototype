@@ -11,7 +11,7 @@
                           gift's windows once, then aggregate
     4. with_last_gift   : add the last gift's amount and the days_since_* values
     5. flagged          : D6 flags (sustainer, new, reactivated)
-    6. final select     : bands and lifecycle stage (who the person is lives on pocore__person)
+    6. final select     : bands and lifecycle stage (who the person is lives on pocore__entity__person)
 
   D6 refund rule, used throughout: counts and recency ignore refunds (a refund isn't a gift);
   amounts (net_giving_*) are net of them (refunds are negative).
@@ -19,7 +19,7 @@
   Trade-off: each person's gifts are scanned once per snapshot (fine at nonprofit
   scale). An incremental/windowed version is a later optimization (SPEC §5).
 
-  Gifts come ONLY from pocore_event__gift (the gift's columns + the engine's definitions),
+  Gifts come ONLY from pocore_base__gift (the gift's columns + the engine's definitions),
   never from pocore_input__gifts.
 
   A new as-of-month-end column for every client (say, emergency gifts in the last 12 months) is written here,
@@ -42,9 +42,9 @@
 
 with
     -- Inputs: people from the entity layer, gifts from the event layer (never input)
-    pocore_entity__person as (select * from {{ ref("pocore_entity__person") }}),
+    pocore_base__person as (select * from {{ ref("pocore_base__person") }}),
 
-    pocore_event__gift as (select * from {{ ref("pocore_event__gift") }}),
+    pocore_base__gift as (select * from {{ ref("pocore_base__gift") }}),
 
     month_starts as (
 
@@ -71,13 +71,13 @@ with
     person_month_ends as (
 
         select
-            pocore_entity__person.person_id,
+            pocore_base__person.person_id,
             month_ends.month_end_date,
             -- file age: days since the person's record was created (people.created_at), as of the month-end
-            {{ dbt.datediff('pocore_entity__person.created_at', 'month_ends.month_end_date', 'day') }} as days_since_created
-        from pocore_entity__person
+            {{ dbt.datediff('pocore_base__person.created_at', 'month_ends.month_end_date', 'day') }} as days_since_created
+        from pocore_base__person
         cross join month_ends
-        where pocore_entity__person.created_at <= month_ends.month_end_date
+        where pocore_base__person.created_at <= month_ends.month_end_date
 
     ),
 
@@ -85,7 +85,7 @@ with
     gifts as (
 
         select *
-        from pocore_event__gift
+        from pocore_base__gift
         where is_kpi_eligible
 
     ),

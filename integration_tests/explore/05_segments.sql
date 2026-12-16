@@ -4,8 +4,8 @@
 -- query: who is in each standard segment at 2026-09-30 (D08 is an organisation and D09 is deceased: outside the population)
 select person_month_end.person_id, person_month_end.lifecycle_stage, person.is_segment_population,
        person_month_end.is_std_lapsed_v1, person_month_end.is_std_deep_lapsed_v1, person_month_end.is_std_prospect_v1
-from main.foundation__person__month_end as person_month_end
-join main.foundation__person as person
+from main.foundation__snapshot__person_month_end as person_month_end
+join main.foundation__entity__person as person
   on person.person_id = person_month_end.person_id
 where person_month_end.month_end_date = '2026-09-30'
 order by 1
@@ -15,7 +15,7 @@ select person_month_end.month_end_date,
        count(*)                                                                       as people,
        sum(case when person_month_end.is_complete_180d then person_month_end.gave_180d end) as gave_180d,
        bool_and(person_month_end.is_complete_180d)                                    as is_finished
-from main.foundation__person__month_end as person_month_end
+from main.foundation__snapshot__person_month_end as person_month_end
 where person_month_end.is_std_lapsed_v1
 group by 1
 order by 1 desc
@@ -23,6 +23,6 @@ limit 15
 
 -- query: entering a stage: who became lapsed at each month-end (months_since_stage_entered = 0), and from where
 select month_end_date, person_id, previous_lifecycle_stage, lifecycle_stage
-from main.foundation__person__month_end
+from main.foundation__snapshot__person_month_end
 where lifecycle_stage = 'lapsed' and months_since_stage_entered = 0
 order by 1

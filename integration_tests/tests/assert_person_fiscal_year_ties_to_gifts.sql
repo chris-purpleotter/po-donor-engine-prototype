@@ -1,20 +1,20 @@
--- pocore__person__fiscal_year.amount_given ties to the gifts by fiscal year, refunds included (rule 1: amounts live
+-- pocore__snapshot__person_fiscal_year.amount_given ties to the gifts by fiscal year, refunds included (rule 1: amounts live
 -- on events; a shape that carries an amount must sum to the event's number). D09's partial refund in FY2022, a year
 -- with no gift, is the case that used to drop out. Zero rows = pass.
 
 with person_years as (
     select fiscal_year, sum(amount_given) as amount_given
-    from {{ ref('pocore__person__fiscal_year') }}
+    from {{ ref('pocore__snapshot__person_fiscal_year') }}
     group by fiscal_year
 ),
 
 gift_years as (
-    select pocore__gift.fiscal_year, sum(pocore__gift.amount) as amount_given
-    from {{ ref('pocore__gift') }} as pocore__gift
-    inner join (select distinct person_id from {{ ref('pocore__person__fiscal_year') }}) as journey_people
-        on journey_people.person_id = pocore__gift.person_id
-    where pocore__gift.is_kpi_eligible
-    group by pocore__gift.fiscal_year
+    select pocore__event__gift.fiscal_year, sum(pocore__event__gift.amount) as amount_given
+    from {{ ref('pocore__event__gift') }} as pocore__event__gift
+    inner join (select distinct person_id from {{ ref('pocore__snapshot__person_fiscal_year') }}) as journey_people
+        on journey_people.person_id = pocore__event__gift.person_id
+    where pocore__event__gift.is_kpi_eligible
+    group by pocore__event__gift.fiscal_year
 )
 
 select

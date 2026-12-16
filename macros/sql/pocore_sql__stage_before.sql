@@ -1,6 +1,6 @@
 {#
-  The person's lifecycle stage at the month-end before an event, never null (pocore__gift.stage_at_gift,
-  pocore__activity.stage_before). Where the month-end row is missing, says why:
+  The person's lifecycle stage at the month-end before an event, never null (pocore__event__gift.stage_at_gift,
+  pocore__event__activity.stage_before). Where the month-end row is missing, says why:
     not_yet_on_file   the month-end is inside the snapshot history, but the person had no row then: they joined the
                       file after it (a new sign-up, a first-time giver). A real state, not missing data.
     before_history    the month-end is before the first month-end the engine looks at (snapshot_lookback_months):

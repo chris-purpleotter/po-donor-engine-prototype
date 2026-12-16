@@ -14,7 +14,7 @@ months)*:
 flowchart LR
     A["1 conform<br/>(client)"] --> B["2 input<br/>contract"] --> C["3-4 person, gift<br/>entity / event"]
     C --> D["5 lookback<br/>lifecycle_stage"] & E["6 lookahead<br/>gave_180d"]
-    D & E --> F["7 pocore__person__month_end<br/>is_std_lapsed_v1"]
+    D & E --> F["7 pocore__snapshot__person_month_end<br/>is_std_lapsed_v1"]
     F --> G["8 foundation view<br/>+ semantic YAML (client)"] --> H["9 planning.py<br/>one MetricFlow query"] --> I["10 template<br/>the sentence"]
 ```
 
@@ -43,11 +43,11 @@ skips everything downstream.
 
 ## The engine: the same definitions for every client
 
-**3. Who can be in a segment.** [pocore_entity__person.sql](models/2__entity/pocore_entity__person.sql) works out
+**3. Who can be in a segment.** [pocore_base__person.sql](models/2__base/pocore_base__person.sql) works out
 `is_segment_population`, which is true for an individual who isn't deceased. Every segment starts from it. It
-reaches the finished table through `pocore__person`.
+reaches the finished table through `pocore__entity__person`.
 
-**4. What counts as "gave".** [pocore_event__gift.sql](models/2__event/pocore_event__gift.sql) works out
+**4. What counts as "gave".** [pocore_base__gift.sql](models/2__base/pocore_base__gift.sql) works out
 `is_qualifying`, true for a gift that is:
 - KPI-eligible;
 - not a refund;
@@ -77,7 +77,7 @@ No gift after the month-end is ever used, so nothing peeks ahead.
 - The final select: `is_complete_180d` is true when those 180 days are all on or before as_of. Planning only uses
   finished windows.
 
-**7. The finished table.** [pocore__person__month_end.sql](models/4__finished/pocore__person__month_end.sql) joins the
+**7. The finished table.** [pocore__snapshot__person_month_end.sql](models/4__finished/pocore__snapshot__person_month_end.sql) joins the
 two rollups 1:1 on person and month-end. Under `-- the standard segments` it adds
 `is_std_lapsed_v1 = is_segment_population and lifecycle_stage = 'lapsed'`. Now one row holds the whole question:
 who they were at the month-end, and what they did after it.
@@ -85,10 +85,10 @@ who they were at the month-end, and what they did after it.
 ## The client's project again: how it is counted
 
 **8. Foundation view and semantic layer.** All four files are copied from [integration_reference/](integration_reference/):
-- [foundation__person__month_end.sql](../demo-client/models/foundation/foundation__person__month_end.sql) is
+- [foundation__snapshot__person_month_end.sql](../demo-client/models/foundation/foundation__snapshot__person_month_end.sql) is
   `select *` from the engine's table. It exists because Fusion ignores semantic YAML a client writes for package
   models.
-- [foundation__person__month_end.yml](../demo-client/models/foundation/foundation__person__month_end.yml) declares:
+- [foundation__snapshot__person_month_end.yml](../demo-client/models/foundation/foundation__snapshot__person_month_end.yml) declares:
   - the `person_month` entity;
   - `is_std_lapsed_v1` and `gave_180d` as dimensions;
   - the metrics `snapshot_people` (sum of 1), `snapshot_complete_180d` and `snapshot_revenue_180d`. These are sums
@@ -134,7 +134,7 @@ One query against the engine's table, the same arithmetic as `pool`. It reads ab
 
 ```sql
  select month_end_date, count(*) as people, sum(gave_180d) as gave, countif(is_complete_180d) as finished
- from `purple-otter-demo.demo_client__foundation.foundation__person__month_end`
+ from `purple-otter-demo.demo_client__foundation.foundation__snapshot__person_month_end`
  where is_std_lapsed_v1 and month_end_date in ('2025-10-31', '2025-11-30', '2025-12-31')
  group by rollup(month_end_date) order by 1
 ```

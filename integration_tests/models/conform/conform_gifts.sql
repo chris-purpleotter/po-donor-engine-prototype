@@ -54,7 +54,7 @@ select
             then 'capital_campaign'
     end                                                      as exclusion_reason,
 
-    -- the client's own column: copied onto pocore__gift
+    -- the client's own column: copied onto pocore__event__gift
     campaign_code,
 
     -- lineage (v0.4.0): where each record came from

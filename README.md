@@ -66,8 +66,8 @@ the engine never needs them.
 | `source_system`, `source_record_id` | string | column yes, value may be empty (warned) | where the record came from, e.g. `salesforce` / `0035e00000AbC` |
 
 Your own extra columns (age band, giving capacity, volunteer status ...) go in your conform model. The engine copies
-them into `pocore__person` (gift columns into `pocore__gift`) with their own names; your segment columns and the report name
-them directly, and a `dimension:` line at the end of your `foundation__person.yml` makes them MetricFlow dimensions.
+them into `pocore__entity__person` (gift columns into `pocore__event__gift`) with their own names; your segment columns and the report name
+them directly, and a `dimension:` line at the end of your `foundation__entity__person.yml` makes them MetricFlow dimensions.
 
 | person_id | created_at | person_type | is_deceased | region | acquisition_channel | acquisition_theme |
 |---|---|---|---|---|---|---|

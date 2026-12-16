@@ -6,7 +6,7 @@
     lifetime_giving_band   engine-owned, from net_giving_lifetime (person x month-end)
     stage_tenure_band      engine-owned, from months_since_stage_entered (person x month-end): how long the person
                            has been in their current lifecycle stage
-    time_to_first_gift_band  engine-owned, from days_to_first_gift (pocore__person__acquisition, one row per new
+    time_to_first_gift_band  engine-owned, from days_to_first_gift (pocore__cohort__person_acquisition, one row per new
                            donor; not a month-end column, so not a report checkbox). "Same day" and "Gift before
                            sign-up" are donors who arrived as donors: when most donors land there, the client's
                            created date is the day the gift was entered, not a sign-up date.

@@ -1,4 +1,4 @@
--- Touches on the spine (pocore__activity), by hand (as_of 2026-09-30). Returns failing rows.
+-- Touches on the spine (pocore__event__activity), by hand (as_of 2026-09-30). Returns failing rows.
 --   T06 (after as_of) and T07 (person not in people) are not on it; T01-T05 are.
 --   D01: gifts 2023-01-15 and 2024-12-10.
 --     T01 email 2024-11-05: email 1, last gift 2023-01-15 (660 days), next gift 2024-12-10 (35 days), observed 694
@@ -10,7 +10,7 @@
 with
 
 touch_rows as (
-    select * from {{ ref('pocore__activity') }}
+    select * from {{ ref('pocore__event__activity') }}
     where activity_type in ('email', 'mail', 'call', 'sms', 'event', 'petition')
 ),
 

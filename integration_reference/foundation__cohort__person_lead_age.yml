@@ -1,0 +1,83 @@
+# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Replace this file whole when the reference changes.
+version: 2
+models:
+  - name: foundation__cohort__person_lead_age
+    description: >
+      One row per lead x age (3, 6, 12, 24, 36, 60 months since sign-up): converted (their first gift falls inside
+      [created_date, created_date + age)), is_observed (the whole window has happened). A lead is an individual with a
+      created date and no gift on or before it; people who gave on the day they were created arrived as donors and
+      are not here. Every lead has a row for every age. Lead-to-donor conversion (PO Benchmarks).
+    semantic_model:
+      enabled: true
+      name: person_lead_age
+    agg_time_dimension: created_date   # group these metrics by created_date at fiscal_year for sign-up years
+    derived_semantics:
+      entities:
+        - name: person_lead_age
+          type: primary
+          expr: concat(person_id, '|', cast(age_months as string))
+    columns:
+      - name: person_id
+        entity:
+          type: foreign
+          name: person
+      - name: created_date
+        description: The sign-up (people.created_at).
+        granularity: day
+        dimension:
+          type: time
+      - name: signup_year
+        dimension:
+          type: categorical
+      - name: age_months
+        description: Months since sign-up (3, 6, 12, 24, 36, 60).
+        dimension:
+          type: categorical
+      - name: window_end
+        granularity: day
+        dimension:
+          type: time
+      - name: first_gift_date
+        description: Their first gift; null if they never gave.
+        granularity: day
+        dimension:
+          type: time
+      - name: converted
+        description: The first gift falls inside the window.
+        dimension:
+          type: categorical
+      - name: is_observed
+        dimension:
+          type: categorical
+      - name: has_gift_history
+        description: Signed up on or after the earliest first gift in the data. False = their conversion is unknown (a gift before the data starts isn't in it); filter it out.
+        dimension:
+          type: categorical
+    metrics:
+      - name: leads
+        label: Leads
+        description: >
+          People who signed up before giving: group by person_lead_age__created_date at fiscal_year and
+          person_lead_age__age_months (the count is the same at every age).
+        type: simple
+        agg: sum
+        expr: "1"
+      - name: leads_observed
+        label: Leads observed
+        description: Of those, the leads whose whole window (age_months from sign-up) has happened. Finished when this equals leads.
+        type: simple
+        agg: sum
+        expr: case when is_observed then 1 else 0 end
+      - name: leads_converted
+        label: Leads who gave
+        description: Observed leads whose first gift fell inside the window.
+        type: simple
+        agg: sum
+        expr: case when is_observed and converted then 1 else 0 end
+      - name: lead_conversion_rate
+        label: Lead-to-donor conversion
+        description: Share of observed leads who made a first gift within age_months of signing up.
+        type: ratio
+        numerator: leads_converted
+        denominator: leads_observed

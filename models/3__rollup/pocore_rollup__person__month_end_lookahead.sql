@@ -6,7 +6,7 @@
   (pocore_engine_config__kpi_windows(): 30/90/180/365; retained only 90/180/365), so every client gets
   the same columns.
 
-  Gifts: KPI-eligible gifts from pocore_event__gift (refunds included, so revenue is net); the
+  Gifts: KPI-eligible gifts from pocore_base__gift (refunds included, so revenue is net); the
   flags is_qualifying / is_first_recurring_payment / is_recurring_payment come from there too.
   Every window is (anchor, anchor + N days]: the month-end itself is NOT included (it belongs to
   the looking-back side), day anchor + N is.
@@ -56,7 +56,7 @@ with
 
 pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollup__person__month_end_lookback') }}),
 
-pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
+pocore_base__gift as (select * from {{ ref('pocore_base__gift') }}),
 
 month_ends as (
 
@@ -65,7 +65,7 @@ month_ends as (
 
 ),
 
--- Eligible gifts (refunds included) with the engine's gift-level definitions (pocore_event__gift).
+-- Eligible gifts (refunds included) with the engine's gift-level definitions (pocore_base__gift).
 eligible_gifts as (
 
     select
@@ -73,7 +73,7 @@ eligible_gifts as (
         is_qualifying,
         is_recurring_payment,
         is_first_recurring_payment
-    from pocore_event__gift
+    from pocore_base__gift
     where is_kpi_eligible
 
 ),
