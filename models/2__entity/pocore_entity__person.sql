@@ -10,8 +10,9 @@
 
   The slot for engine-standard person attributes: if the engine ever derives one for every
   client (an age band from a birth date, a standard region), it is computed here.
-    is_segment_population   individuals who aren't deceased: who every segment starts from (SPEC §6.7). The
-                            standard segments on pocore__person__month_end use it; a client's own segments start from it.
+    is_segment_population   everyone who isn't deceased, organisations included (filter person_type to leave them
+                            out): who every segment starts from (SPEC §6.7). The standard segments on
+                            pocore__person__month_end use it; a client's own segments start from it.
 #}
 
 with
@@ -28,7 +29,7 @@ select
     pocore_input__people.acquisition_theme,
     pocore_input__people.source_system,
     pocore_input__people.source_record_id,
-    pocore_input__people.person_type = 'individual' and not pocore_input__people.is_deceased       as is_segment_population
+    not pocore_input__people.is_deceased                                                          as is_segment_population
 from pocore_input__people
 where pocore_input__people.created_at <= {{ pocore_client_config__as_of_date() }}
    or pocore_input__people.person_id in (

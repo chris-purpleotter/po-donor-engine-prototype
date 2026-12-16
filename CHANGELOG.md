@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Breaking: organisations are in the segment population.** `is_segment_population` is everyone who isn't
+  deceased (was individuals only), so the standard segments and a client's own include organisations; filter
+  `person_type` to leave them out. Acquisition, cost per new donor and the fiscal-year donor journey stay
+  individuals-only. pocore-insights reads `person__is_segment_population` instead of repeating the rule. Copy
+  `foundation__person.yml` and `foundation__person__month_end.yml` from `integration_reference/` again.
 - **Breaking: `stage_at_gift` is never null.** Where the person had no month-end row before the gift it now says
   why: `not_yet_on_file` (no record then: a first-time giver who just joined) or `before_history` (that month-end is
   before the snapshot history). A filter `stage_at_gift is null` matches nothing: use those labels. The same rule

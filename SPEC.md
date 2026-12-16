@@ -284,8 +284,8 @@ is that column (how and why: §6.7).
 | **Standard** | columns on `pocore__person__month_end`, saved queries in `_foundation__segments.yml` (copied whole) | engine release only | `std_` |
 | **Custom** | the client's `client_segments` model + their own `segment_cust_*` saved queries | you and the client, per client | `cust_` |
 
-- Every column is `is_segment_population and <rule>`; `is_segment_population` (on `pocore__person`) is individuals who
-  aren't deceased. The rule uses facts as of the month-end only (never the outcome columns).
+- Every column is `is_segment_population and <rule>`; `is_segment_population` (on `pocore__person`) is everyone who
+  isn't deceased, organisations included (decided 2026-12-16; filter `person_type` to leave them out). The rule uses facts as of the month-end only (never the outcome columns).
 - Standard segments can't be edited per client. "Lapsed, but our way" becomes a custom segment
   (`cust_lapsed_clientx_v1`), so standard segments stay comparable across clients.
 - **Naming:** lowercase snake_case, `std_` / `cust_` prefix, ending in `_v<N>`. **Versioning:** to change a rule, add a
@@ -524,7 +524,7 @@ Names: `client_<thing>` is the client's own model at an engine grain.
 
 **Segments** are true / false columns at person x month-end: the standard ones (`is_std_*_v1`) on
 `pocore__person__month_end`, the client's in `client_segments`, each `is_segment_population and <rule>`
-(`is_segment_population`, on `pocore__person`: individuals who aren't deceased). `client_segments` reads
+(`is_segment_population`, on `pocore__person`: everyone who isn't deceased, organisations included). `client_segments` reads
 `foundation__person__month_end` and `foundation__person`, one row per person x month-end. The report finds them through saved queries named `segment_<id>` (`_foundation__segments.yml`, and the
 client's own) whose `where` is just the column, with `config.meta` `primary_kpi` / `primary_window_days`.
 

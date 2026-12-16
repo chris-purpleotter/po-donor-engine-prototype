@@ -30,7 +30,7 @@ models:
       - name: person_type
       - name: is_deceased
       - name: is_segment_population
-        description: "Individuals who aren't deceased: who every segment starts from (the standard segments on pocore__person__month_end and a client's own)."
+        description: "Everyone who isn't deceased, organisations included (filter person_type to leave them out): who every segment starts from (the standard segments on pocore__person__month_end and a client's own)."
       - name: region
       - name: acquisition_channel
         description: "How the person was recruited, in the client's own words (one per person)."

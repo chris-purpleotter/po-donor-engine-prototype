@@ -26,7 +26,7 @@ models:
       - name: is_deceased
         dimension: {type: categorical}
       - name: is_segment_population
-        description: "Individuals who aren't deceased: who every segment starts from."
+        description: "Everyone who isn't deceased, organisations included (filter person_type to leave them out): who every segment starts from."
         dimension: {type: categorical}
       - name: region
         dimension: {type: categorical}

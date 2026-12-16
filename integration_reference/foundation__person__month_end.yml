@@ -49,22 +49,22 @@ models:
         description: "The lifecycle stage at the previous month-end (null at the person's first). Where people who entered a stage came from."
         dimension: {type: categorical}
       - name: is_std_prospect_v1
-        description: "Standard segment: Prospects (no gifts yet). In the segment population (individuals who aren't deceased) at the month-end."
+        description: "Standard segment: Prospects (no gifts yet). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
         dimension: {type: categorical}
       - name: is_std_new_v1
-        description: "Standard segment: New donors (first gift < 90 days). In the segment population (individuals who aren't deceased) at the month-end."
+        description: "Standard segment: New donors (first gift < 90 days). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
         dimension: {type: categorical}
       - name: is_std_active_v1
-        description: "Standard segment: Active donors (gave in the last 12 months). In the segment population (individuals who aren't deceased) at the month-end."
+        description: "Standard segment: Active donors (gave in the last 12 months). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
         dimension: {type: categorical}
       - name: is_std_lapsed_v1
-        description: "Standard segment: Lapsed donors (13-24 months). In the segment population (individuals who aren't deceased) at the month-end."
+        description: "Standard segment: Lapsed donors (13-24 months). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
         dimension: {type: categorical}
       - name: is_std_deep_lapsed_v1
-        description: "Standard segment: Deep lapsed donors (24+ months). In the segment population (individuals who aren't deceased) at the month-end."
+        description: "Standard segment: Deep lapsed donors (24+ months). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
         dimension: {type: categorical}
       - name: is_std_sustainer_v1
-        description: "Standard segment: Sustainers (active monthly donors). In the segment population (individuals who aren't deceased) at the month-end."
+        description: "Standard segment: Sustainers (active monthly donors). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
         dimension: {type: categorical}
       - name: months_since_stage_entered
         description: "Months in the current lifecycle stage (0 = entered at this month-end: who entered a stage is lifecycle_stage = X and months_since_stage_entered = 0). A minimum when is_stage_entered_before_data."

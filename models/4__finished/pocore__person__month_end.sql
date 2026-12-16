@@ -38,7 +38,7 @@
   <channel>_count_12m, days_since_last_<channel> (pocore_rollup__person__month_end_touch). Null before the
   channel's coverage start, never 0.
   STANDARD SEGMENTS (SPEC §6.7): is_std_<stage>_v1 is true when the person is in the segment population
-  (pocore__person.is_segment_population: individuals who aren't deceased) and in that lifecycle stage at the
+  (pocore__person.is_segment_population: everyone who isn't deceased, organisations included) and in that lifecycle stage at the
   month-end. The report's segment_std_* saved queries point at them; a client's own segments are columns in their
   client_segments model.
 
