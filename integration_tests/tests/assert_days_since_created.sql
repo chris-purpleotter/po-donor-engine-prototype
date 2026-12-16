@@ -1,4 +1,4 @@
--- File age (0.24.0): days_since_created on pocore__snapshot__person_month_end. Zero rows = pass.
+-- File age: days_since_created on pocore__snapshot__person_month_end. Zero rows = pass.
 -- 1. Every row: days from people.created_at to the month-end, never negative (rows start at the first month-end
 --    on or after created_at).
 -- 2. Hand value: D07 (a prospect, created 2026-05-12) at the 2026-09-30 month-end: 19 + 30 + 31 + 31 + 30 = 141 days.

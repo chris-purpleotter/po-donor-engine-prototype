@@ -4,7 +4,7 @@ version: 2
 models:
   - name: foundation__event__spend
     description: >
-      PERIODIC FACT (v0.13.0; no rows without spend_model). One row per month x channel x vendor:
+      PERIODIC FACT (no rows without spend_model). One row per month x channel x vendor:
       acquisition spend as the client reported it, summed (vendor 'unspecified' where none was given),
       with the month's fiscal_year. Adds up freely. Cost per new donor is worked out from it in the
       cohort module (pocore__cohort__person_acquisition), by channel and fiscal year.

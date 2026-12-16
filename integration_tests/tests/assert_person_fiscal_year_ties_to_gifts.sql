@@ -1,6 +1,6 @@
 -- pocore__snapshot__person_fiscal_year.amount_given ties to the gifts by fiscal year, refunds included (rule 1: amounts live
 -- on events; a shape that carries an amount must sum to the event's number). D09's partial refund in FY2022, a year
--- with no gift, is the case that used to drop out. Zero rows = pass.
+-- with no gift, is the hard case. Zero rows = pass.
 
 with person_years as (
     select fiscal_year, sum(amount_given) as amount_given

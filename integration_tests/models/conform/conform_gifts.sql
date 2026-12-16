@@ -57,7 +57,7 @@ select
     -- the client's own column: copied onto pocore__event__gift
     campaign_code,
 
-    -- lineage (v0.4.0): where each record came from
+    -- lineage: where each record came from
     'test_crm'                                               as source_system,
     gift_id                                                  as source_record_id
 

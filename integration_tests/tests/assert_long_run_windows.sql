@@ -1,7 +1,7 @@
--- Long-run windows (v0.11.0): within 2 and 3 years. Zero rows = pass.
+-- Long-run windows: within 2 and 3 years. Zero rows = pass.
 -- 1. They only grow: gave_365d <= gave_730d <= gave_1095d, and the same for actual giving
 --    (gifts are only ever added; a refund is dated when it happens, so allow net revenue to fall).
--- 2. The next gift as survival data (0.24.0): next_gave_date within 1095 days; days_to_next_gift is its distance
+-- 2. The next gift as survival data: next_gave_date within 1095 days; days_to_next_gift is its distance
 --    and never more than days_observed; days_observed = days to as_of, at most 1095; gave_1095d = 1 exactly when
 --    there is a next gift.
 -- 3. Hand value: D01 (first gift 2023-01-15, $50; $75 on 2024-12-10). At the 2023-01-31 month-end:

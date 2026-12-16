@@ -55,10 +55,6 @@
             'max_plausible_relative_lift': 0.5,
         },
     } -%}
-    {#- Stops clients still using the old segment module settings. -#}
-    {%- if var('module__segment', none) is not none or var('module__group', none) is not none or name in ['segment', 'group'] -%}
-        {{ exceptions.raise_compiler_error("po_core: the segment module retired (module__segment / module__group). Each segment is now a true / false column in your project (the standard ones are is_std_* on pocore__snapshot__person_month_end; copy _foundation__segments.yml from integration_reference/; your own go in client_segments with a segment_cust_<name> saved query whose config.meta holds primary_kpi, primary_window_days and boxes): see SPEC §8 and the CHANGELOG. Its settings moved: alpha -> module__experiment; power, baseline_recent_anchors, baseline_lookback_months (first number -> baseline_typical_months), baseline_instability_threshold, max_plausible_relative_lift -> module__insights; summary_holdout_pct -> module__insights.holdout_pct; summary_default_window_days -> module__insights.window_days; holdout_grid and tenure_bands_months are gone. Delete the module__segment block.") }}
-    {%- endif -%}
     {%- if name not in defaults -%}
         {{ exceptions.raise_compiler_error("po_core: no module '" ~ name ~ "'. Modules: " ~ defaults.keys() | join(', ')) }}
     {%- endif -%}

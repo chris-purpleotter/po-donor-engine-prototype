@@ -1,8 +1,7 @@
 {{ config(tags=['calendar_fiscal_year']) }}
 -- Hand-calculated pocore__cohort__channel_payback (as_of = 2026-09-30, calendar years). Zero rows = pass.
 -- Paid donors (assert_spend_allocation): D02 Direct Mail 2023 cost 80; D04, D06 Web 2025 cost 150 each;
--- D05 Face to Face 2026 cost 500. D01 (Web 2023) has no cost (no Web spend in 2023), so no row: since 0.24.0
--- there is no per-person cost.
+-- D05 Face to Face 2026 cost 500. D01 (Web 2023) has no cost (no Web spend in 2023), so no row.
 --   Direct Mail 2023 (D02): $25 only (the 2026-10-05 pledge is after as_of and not eligible). Never paid
 --     back. Finished to month 42 (2023-03-02 + 43 months = 2026-10-02).
 --   Web 2025 (D04 $40; D06 $60 refunded in the same month): 2 donors, $40 -> 20 per donor; cost 150.

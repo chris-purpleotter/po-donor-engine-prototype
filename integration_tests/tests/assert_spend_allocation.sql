@@ -1,11 +1,10 @@
 {{ config(tags=['calendar_fiscal_year']) }}
--- v0.13.0 spend -> cost per new donor (pocore__cohort__person_acquisition). Zero rows = pass.
+-- Spend -> cost per new donor (pocore__cohort__person_acquisition). Zero rows = pass.
 -- seeds/raw_spend.csv: Web 2025 $200 + $100 (no vendor), Direct Mail 2023 $80, Face to Face 2026 $500,
 -- Event 2022 $100 (no new Event donors that year -> not allocated).
 --   D02 DM 2023: 80 / 1 = 80          D04, D06 Web 2025: 300 / 2 = 150 each
 --   D05 F2F 2026: 500 / 1 = 500
 --   D01, D03, D09, D10: no spend for their channel-year -> null
--- Always spend / new donors: 0.24.0 removed the per-person cost (D01's 10 and D05's 30 used to win).
 
 with expected as (
     select 'D01' as person_id, cast(null as double) as cost union all

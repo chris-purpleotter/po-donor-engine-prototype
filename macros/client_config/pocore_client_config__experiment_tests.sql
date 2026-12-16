@@ -14,9 +14,6 @@
     {%- set seen = [] -%}
     {%- for t in tests -%}
         {%- for key in t -%}
-            {%- if key == 'group_id' -%}
-                {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.get('id') ~ "': group_id was renamed segment_id in 0.21.0 (groups are segments now). Rename the setting.") }}
-            {%- endif -%}
             {%- if key not in allowed -%}
                 {{ exceptions.raise_compiler_error("po_core: module__experiment test '" ~ t.get('id') ~ "' has no setting '" ~ key ~ "'. Settings: " ~ allowed | join(', ')) }}
             {%- endif -%}

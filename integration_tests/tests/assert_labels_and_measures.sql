@@ -1,6 +1,6 @@
 {{ config(enabled=po_core.pocore_client_config__module_enabled('insights')) }}
 
--- v0.3.6: the engine's single lists (pocore_engine_config__lifecycle_stages, pocore_engine_config__measures, read
+-- The engine's single lists (pocore_engine_config__lifecycle_stages, pocore_engine_config__measures, read
 -- by the report through pocore_report__settings) cover everything the engine actually produces, so the report
 -- never shows a raw id or an unworded measure. Zero rows = pass.
 

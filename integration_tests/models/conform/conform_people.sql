@@ -16,14 +16,14 @@ select
     coalesce(Deceased, false)            as is_deceased,
     -- the client's own column: segment rules and the report name it directly
     coalesce(BoardMember, false)         as is_board_member,
-    -- the client's own band from a CRM field, written here (no engine config). Just a label: the engine's
-    -- cost per new donor always comes from spend (0.24.0 removed the per-person cost).
+    -- the client's own band from a CRM field, written here (no engine config). Just a label: cost per new
+    -- donor always comes from spend.
     case
         when AcquisitionCost is null then 'Not recorded'
         when AcquisitionCost < 20 then 'Under $20'
         else '$20+'
     end                                  as acquisition_cost_band,
-    -- lineage (v0.4.0): where each record came from
+    -- lineage: where each record came from
     'test_crm'                           as source_system,
     Id                                   as source_record_id
 from {{ ref('raw_donors') }}

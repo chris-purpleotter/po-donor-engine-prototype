@@ -1,6 +1,6 @@
 -- depends_on: {{ ref('pocore__entity__person') }}
 -- depends_on: {{ ref('pocore__snapshot__person_month_end') }}
--- v0.4.0: the foundation is a STAR. Zero rows = pass.
+-- The foundation is a STAR. Zero rows = pass.
 -- 1. The person DIMENSION holds who the person is, not state; the month_end SNAPSHOT holds state,
 --    not who the person is (no copied attributes).
 -- 2. The CALENDAR covers every fact's date and has exactly one latest month-end.

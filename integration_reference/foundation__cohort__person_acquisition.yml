@@ -4,10 +4,10 @@ version: 2
 models:
   - name: foundation__cohort__person_acquisition
     description: >
-      One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost number in the
+      One row per new donor: what it cost to recruit them, the one source of every cost number in the
       cohort tables. acquisition_cost = the channel's spend in the donor's acquisition fiscal year / the channel's
       new donors that year (spend_model); null without spend for that channel-year. Always this arithmetic: there
-      is no per-person cost (removed in 0.24.0). Used by every cohort, first-gift and monthly.
+      is no per-person cost. Used by every cohort, first-gift and monthly.
     semantic_model:
       enabled: true
       name: person_acquisition

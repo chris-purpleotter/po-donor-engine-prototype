@@ -10,7 +10,7 @@ models:
       outcomes in the 30/90/180/365 days after it (gave_<N>d, revenue_<N>d, retained_<N>d for 90+,
       is_complete_<N>d), and the next gift as survival data: next_gave_date / days_to_next_gift (first
       qualifying gift in the 1095 days after, or null) with days_observed (days watched, at most 1095).
-      Long run (v0.11.0): gave_730d / gave_1095d, revenue_uncapped_730d / _1095d, is_complete_730d /
+      Long run: gave_730d / gave_1095d, revenue_uncapped_730d / _1095d, is_complete_730d /
       _1095d (within 2 and 3 years; same definitions, not test windows).
       Never sum across month-ends; sum across people at one month-end.
       For prediction models: features are the looking-back columns only. The looking-ahead columns (every
@@ -41,7 +41,7 @@ models:
       - name: days_observed
         description: "Days from month_end_date to as_of, at most 1095: how long the engine has watched this row. days_to_next_gift is never more than this."
       - name: gave_1095d
-        description: "1 if a qualifying gift arrived within 1095 days (3 years) after month_end_date (long run, v0.11.0; the same rule as gave_<N>d). Also gave_730d. Check is_complete_1095d."
+        description: "1 if a qualifying gift arrived within 1095 days (3 years) after month_end_date (long run; the same rule as gave_<N>d). Also gave_730d. Check is_complete_1095d."
       - name: lifecycle_stage
         description: "The person's lifecycle stage at the month-end."
         dimension: {type: categorical}
