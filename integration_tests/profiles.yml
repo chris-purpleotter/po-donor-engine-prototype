@@ -7,3 +7,8 @@ pocore_integration_tests:
       type: duckdb
       path: pocore_test.duckdb     # local file in integration_tests/ (gitignored)
       threads: 4
+    # CI's second run: the same fixture with an April fiscal year, in its own file.
+    april:
+      type: duckdb
+      path: pocore_test_april.duckdb
+      threads: 4

@@ -8,4 +8,6 @@ dependencies = [
     "dbt-core>=1.12,<1.13",
     # DuckDB adapter: integration_tests/ run against a local file, no cloud credentials needed.
     "dbt-duckdb",
+    # MetricFlow: integration_tests/scripts/check_saved_queries.py runs every saved query on the fixture.
+    "dbt-metricflow>=0.16,<0.17",
 ]

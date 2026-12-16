@@ -1,3 +1,4 @@
+{{ config(tags=['calendar_fiscal_year']) }}
 -- Hand-calculated reconciliation and project health (as_of = 2026-09-30). Zero rows = pass.
 --
 -- Canonical gifts (conform keeps Closed Won + Refunded): 17 gifts, nothing dropped: 16 up to as_of and
