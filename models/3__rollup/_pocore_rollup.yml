@@ -59,3 +59,13 @@ models:
         data_tests: [not_null]
       - name: month_end_date
         data_tests: [not_null]
+
+  - name: pocore_rollup__person__month_end_touch
+    description: >
+      Optional (touches_model): contact pressure per person x month-end for module__touches.channels:
+      <channel>_count_3m, <channel>_count_12m (touches in the 3 / 12 calendar months ending at the month-end) and
+      days_since_last_<channel>. Null before the channel's coverage start (module__touches.coverage_start, else its
+      earliest touch), never 0. One row per lookback row.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['person_id', 'month_end_date']}

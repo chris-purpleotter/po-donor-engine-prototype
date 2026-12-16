@@ -29,6 +29,10 @@
               (optional: the segment the test was drawn from)); split_tolerance 0.03 (how far the actual
               control share may be from control_pct before the result is flagged); alpha 0.05 (two-sided:
               the readout's confidence range, and test planning's significance level)
+    touches   channels [] (the touch channels that get month-end columns: <channel>_count_3m, <channel>_count_12m,
+              days_since_last_<channel>; only with touches_model); coverage_start {} (per channel, the date its
+              history really starts, e.g. {email: '2023-01-01'}; default the channel's earliest touch). Before
+              it, that channel's columns are null, never 0.
     insights  enabled; client_name (default: the client's project name); window_days 180
               (30/90/180/365: the cube's window, and a segment's test window when its saved query names
               none); holdout_pct 15 (the share held back in test planning); min_group_size 5 (smaller
@@ -52,6 +56,10 @@
             'tests': [],
             'split_tolerance': 0.03,
             'alpha': 0.05,
+        },
+        'touches': {
+            'channels': [],
+            'coverage_start': {},
         },
         'insights': {
             'enabled': true,

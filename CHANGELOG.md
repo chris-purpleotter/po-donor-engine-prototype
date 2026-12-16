@@ -25,6 +25,13 @@
   `_90d`, `activities_followed_by_gift_30d` / `_90d`) plus the rates `followed_by_gift_rate_30d` / `_90d`; money
   stays on the gift metrics. New saved query `contact_response_by_month`. Copy `_foundation__metrics.yml`,
   `_foundation__saved_queries.yml` and the new files from `integration_reference/`.
+- **Contact pressure on the month-end rows** (optional): with `touches_model`, list channels in
+  `module__touches.channels` and `pocore__person__month_end` gains, per channel, `<channel>_count_3m`,
+  `<channel>_count_12m` (touches in the 3 / 12 calendar months ending at the month-end) and
+  `days_since_last_<channel>`, for segments such as "lapsed and not mailed in 12 months". A channel's history starts
+  at `module__touches.coverage_start.<channel>` or its earliest touch; before that (for counts: unless the whole
+  window is after it) the columns are null, never 0. Add a `dimension:` line per column to your
+  `foundation__person__month_end.yml` (they depend on your channels, so the reference file can't list them).
 - **Breaking: the macro `pocore_engine_config__default_kpi_eligible` is gone.** Which gifts count is conform's
   decision, so conform now writes `is_kpi_eligible` and `exclusion_reason` as plain SQL. The contract doesn't change.
   To move, replace the macro call with the condition it stood for, `gift_category in ('cash', 'pledge_payment', 'daf')`

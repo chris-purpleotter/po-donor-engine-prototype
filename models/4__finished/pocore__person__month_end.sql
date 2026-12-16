@@ -34,6 +34,9 @@
     stage_tenure_band             months_since_stage_entered in bands (pocore_engine_config__bands)
     is_stage_entered_before_data  the run starts at the first month-end the engine looks at and the person existed
                                   before it: the real start is earlier and unknown (leave these out of "how long")
+  CONTACT PRESSURE (optional, touches_model + module__touches.channels): per listed channel <channel>_count_3m,
+  <channel>_count_12m, days_since_last_<channel> (pocore_rollup__person__month_end_touch). Null before the
+  channel's coverage start, never 0.
   STANDARD SEGMENTS (SPEC §6.7): is_std_<stage>_v1 is true when the person is in the segment population
   (pocore__person.is_segment_population: individuals who aren't deceased) and in that lifecycle stage at the
   month-end. The report's segment_std_* saved queries point at them; a client's own segments are columns in their
@@ -53,6 +56,7 @@
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
 {%- set long_windows = pocore_engine_config__long_windows() -%}
 {%- set bands = pocore_engine_config__bands() -%}
+{%- set touch_channels = pocore_client_config__module('touches').channels if var('touches_model', none) is not none else [] -%}
 
 with
 
@@ -61,6 +65,12 @@ pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollu
 pocore_rollup__person__month_end_lookahead as (select * from {{ ref('pocore_rollup__person__month_end_lookahead') }}),
 
 pocore__person as (select * from {{ ref('pocore__person') }}),
+
+{%- if var('touches_model', none) is not none %}
+
+pocore_rollup__person__month_end_touch as (select * from {{ ref('pocore_rollup__person__month_end_touch') }}),
+
+{%- endif %}
 
 -- Each month-end with the stage at the person's previous month-end (month-ends are consecutive per person).
 stage_changes as (
@@ -140,6 +150,13 @@ select
         and pocore_rollup__person__month_end_lookback.lifecycle_stage = '{{ stage.id }}'          as is_std_{{ stage.id }}_v1,
     {%- endfor %}
 
+    -- contact pressure as of month_end_date (module__touches.channels; null before a channel's coverage start)
+    {%- for channel in touch_channels %}
+    pocore_rollup__person__month_end_touch.{{ channel }}_count_3m,
+    pocore_rollup__person__month_end_touch.{{ channel }}_count_12m,
+    pocore_rollup__person__month_end_touch.days_since_last_{{ channel }},
+    {%- endfor %}
+
     -- outcomes after month_end_date
     pocore_rollup__person__month_end_lookahead.next_gave_date,
     pocore_rollup__person__month_end_lookahead.days_to_next_gift,
@@ -168,3 +185,8 @@ inner join stage_tenure_columns
     and stage_tenure_columns.month_end_date = pocore_rollup__person__month_end_lookback.month_end_date
 inner join pocore__person
     on pocore__person.person_id = pocore_rollup__person__month_end_lookback.person_id
+{%- if var('touches_model', none) is not none %}
+left join pocore_rollup__person__month_end_touch
+    on  pocore_rollup__person__month_end_touch.person_id      = pocore_rollup__person__month_end_lookback.person_id
+    and pocore_rollup__person__month_end_touch.month_end_date = pocore_rollup__person__month_end_lookback.month_end_date
+{%- endif %}
