@@ -2,11 +2,13 @@
 {#
   pocore__person__fiscal_year — ONE ROW PER PERSON x FISCAL YEAR (the donor JOURNEY), from the fiscal year the person
   first appears (created or first gift, whichever is earlier) to the current fiscal year.
-  Individuals only (the same population as pocore__year and the segments); deceased people
+  Individuals only; deceased people
   are kept, because they gave in those years.
 
   What happened in each person's year, and where they were on their journey:
-    gave / gifts / amount_given   that year's KPI-eligible giving (SUMMABLE across years and people)
+    gave / gifts / amount_given   that year's KPI-eligible giving (SUMMABLE across years and people);
+                                  amount_given is net of every refund dated that year, even in a year
+                                  with no gift, so it ties to eligible_gift_amount by fiscal year
     last_year_*                   the person's own previous year (null in their first year):
                                   amount_given (for the dollar bridge: upgrade / downgrade / lost),
                                   was_new, and the same-period columns
@@ -30,8 +32,7 @@
                                   (null before the snapshot history starts)
 
   The donor journey (Sankey): filter ONE fiscal_year and count people by stage_1y_ago -> stage.
-  Clicking a flow gives the people behind it. Movement: counts by movement_status for one
-  year match pocore__year (tested).
+  Clicking a flow gives the people behind it.
 
   How a year they gave gets its status: look back at the person's previous giving year (prev_year) and the one
   before that (prev_prev_year), counting only years they gave (at least one real, non-refund gift). The gap between
@@ -105,6 +106,21 @@ giving_years as (
     from gifts
     group by person_id, fiscal_year
     having count(case when not is_refund then 1 end) > 0
+
+),
+
+-- Years with refunds but no real gift (a refund landing after the year it refunds): not a giving year,
+-- but the money still counts, so amount_given ties to the gift metrics (eligible_gift_amount).
+refund_only_years as (
+
+    select
+        person_id,
+        fiscal_year,
+        sum(amount)                                                                     as amount_given,
+        coalesce(sum(case when gift_date <= same_period_end_date then amount end), 0)   as amount_given_same_period
+    from gifts
+    group by person_id, fiscal_year
+    having count(case when not is_refund then 1 end) = 0
 
 ),
 
@@ -192,20 +208,20 @@ with_giving as (
         person_years.cohort_year,
         giving.donor_status,
         coalesce(giving.gifts, 0)                                                    as gifts,
-        coalesce(giving.amount_given, 0)                                             as amount_given,
+        coalesce(giving.amount_given, refund_only_years.amount_given, 0)             as amount_given,
         (giving.person_id is not null)                                               as gave,
-        coalesce(giving.amount_given_same_period, 0)                                 as amount_given_same_period,
+        coalesce(giving.amount_given_same_period, refund_only_years.amount_given_same_period, 0) as amount_given_same_period,
         coalesce(giving.gave_same_period, false)                                     as gave_same_period,
         -- every person has a row in every year from their start, so the previous row is last year
-        lag(coalesce(giving.amount_given, 0)) over (
+        lag(coalesce(giving.amount_given, refund_only_years.amount_given, 0)) over (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_amount_given,
         lag(coalesce(giving.donor_status = 'New', false)) over (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_was_new,
-        lag(coalesce(giving.amount_given_same_period, 0)) over (
+        lag(coalesce(giving.amount_given_same_period, refund_only_years.amount_given_same_period, 0)) over (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_amount_given_same_period,
         lag(coalesce(giving.gave_same_period, false)) over (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_gave_same_period,
-        -- the first year anyone gave, for has_full_history (as pocore__year)
+        -- the first year anyone gave, for has_full_history
         min(person_years.cohort_year) over ()                                        as first_giving_year,
         -- the latest year they gave BEFORE this one (null = never gave before): decides Lost vs
         -- Not giving vs Never given in the years they didn't give
@@ -217,6 +233,9 @@ with_giving as (
     left join giving
         on  giving.person_id   = person_years.person_id
         and giving.fiscal_year = person_years.fiscal_year
+    left join refund_only_years
+        on  refund_only_years.person_id   = person_years.person_id
+        and refund_only_years.fiscal_year = person_years.fiscal_year
 
 )
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fix: refunds in a year with no gift now count.** `pocore__person__fiscal_year.amount_given` (and the
+  same-period and last-year amounts) dropped a refund dated in a year the person didn't give, so
+  `fiscal_year_revenue` ran above `eligible_gift_amount` and the dollar bridge didn't add up to net giving (demo:
+  2025 +$6,555). Now it ties by fiscal year (test `assert_person_fiscal_year_ties_to_gifts`); `gave`, statuses and
+  donor counts don't change. The yearly revenue, Lost revenue and the bridge's `stopped` change move by those
+  refunds. Fixture: D09 gains a $10 partial refund in 2022.
 - **Breaking: look-alike metrics renamed** so each name says what it counts. `givers` -> `qualifying_donors`
   (people with a one-time gift or a new monthly sign-up; `donors` counts any eligible gift), `new_monthly_signups`
   -> `first_monthly_payments` (gifts on the gift table; not `sustainers_started`). The `giving_by_month` saved

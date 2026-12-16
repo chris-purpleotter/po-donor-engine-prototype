@@ -1,14 +1,15 @@
 -- Hand-calculated reconciliation and project health (as_of = 2026-09-30). Zero rows = pass.
 --
--- Canonical gifts (conform keeps Closed Won + Refunded): 16 gifts, nothing dropped: 15 up to as_of and
+-- Canonical gifts (conform keeps Closed Won + Refunded): 17 gifts, nothing dropped: 16 up to as_of and
 -- G018 (2026-10-12), after as_of (data through), so outside the engine but in the reconciliation.
+--   2022 net = G019 -10 (D09's partial refund, a year with no gift)        = -10
 --   2024 net = G002 75 + G004 100                                         = 175
 --   2025 net = G005 150 + G006 40 + G010 60 + G011 -60 + G012 10000 + G015 250 = 10440
 --   excluded: category_grant 10000 (G012, 2025); capital_campaign 5000 (G014, 2026)
 -- Finance seed: 2024 = 175 (0% -> ok); 2025 = 10000 (engine +4.4% -> warn).
 -- Health:
 --   data_freshness      latest gift 2026-09-01 -> 29 days -> warn (threshold 7)
---   gifts_total 16, donors_total 11 (D11 created after as_of), gifts_after_as_of 1 (G018)
+--   gifts_total 17, donors_total 11 (D11 created after as_of), gifts_after_as_of 1 (G018)
 --   suspected_unlinked_recurring 0 -> ok
 --   recurring_share_drop  Sep 2026: 1 of 1 recurring = 1.0;
 --                         Sep 2025-Aug 2026: 2 of 5 real gifts recurring = 0.4 -> 2.5 -> ok
@@ -25,7 +26,8 @@ health as (
 ),
 
 recon_checks as (
-    select 'recon gifts total' as check_name, cast(sum(gifts) as double) as actual, 16.0 as expected from recon
+    select 'recon gifts total' as check_name, cast(sum(gifts) as double) as actual, 17.0 as expected from recon
+    union all select 'recon 2022 net', sum(net_amount), -10.0 from recon where giving_year = 2022
     union all select 'recon 2024 net', sum(net_amount), 175.0 from recon where giving_year = 2024
     union all select 'recon 2025 net', sum(net_amount), 10440.0 from recon where giving_year = 2025
     union all select 'recon category_grant', sum(net_amount), 10000.0 from recon where exclusion_reason = 'category_grant'
@@ -36,7 +38,7 @@ health_checks as (
     select check_id || ':' || scope as check_name, value as actual,
            case check_id || ':' || scope
                when 'data_freshness:all'               then 29
-               when 'gifts_total:all'                  then 16
+               when 'gifts_total:all'                  then 17
                when 'donors_total:all'                 then 11
                when 'gifts_after_as_of:all'            then 1
                when 'suspected_unlinked_recurring:all' then 0

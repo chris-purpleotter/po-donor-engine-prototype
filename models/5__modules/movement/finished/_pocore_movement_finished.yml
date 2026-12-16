@@ -5,7 +5,7 @@ version: 2
 models:
   - name: pocore__person__fiscal_year
     description: >
-      The donor journey: one row per person x fiscal year (individuals; from the year they first appear to now). That year's giving (gave, gifts, amount_given), movement_status (New / Second year / Continuing
+      The donor journey: one row per person x fiscal year (individuals; from the year they first appear to now). That year's giving (gave, gifts, amount_given: net of every refund dated that year, so it ties to the gifts), movement_status (New / Second year / Continuing
       / Reactivated / Reactivated - second year / Lost / Not giving / Never given), and the stage at the year's last month-end and 1, 2, 3 years before. For a Sankey, filter ONE fiscal_year and count people
       by stage_1y_ago -> stage.
     data_tests:

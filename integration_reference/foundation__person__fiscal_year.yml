@@ -97,21 +97,21 @@ models:
         description: >
           People who gave in the fiscal year: at least one eligible, non-refund gift, monthly payments included (qualifying_donors,
           on the gift table, counts qualifying gifts only, so it leaves routine monthly payments out). By
-          metric_time__fiscal_year only, like every fiscal_year_* metric. Matches pocore__year.total_donors.
+          metric_time__fiscal_year only, like every fiscal_year_* metric. Equals `donors` by metric_time__fiscal_year (gift table).
         type: simple
         agg: sum
         expr: case when gave then 1 else 0 end
       - name: fiscal_year_revenue
         label: Revenue (fiscal year)
         description: >
-          Net KPI-eligible giving in the fiscal year (refunds count only in years the person also gave). Matches pocore__year.revenue.
+          Net KPI-eligible giving in the fiscal year, every refund dated that year included (even in a year with no gift). Equals `eligible_gift_amount` by metric_time__fiscal_year (gift table; tested); kept here so the dollar bridge adds up on one table.
         type: simple
         agg: sum
         expr: amount_given
       - name: fiscal_year_new_donors
         label: New donors (fiscal year)
         description: >
-          First gift ever, or the first in 5+ years. Matches pocore__year.new_donors.
+          First gift ever, or the first in 5+ years.
         type: simple
         agg: sum
         expr: case when movement_status = 'New' then 1 else 0 end
@@ -210,7 +210,7 @@ models:
       - name: overall_retention
         label: Overall retention
         description: >
-          Of last year's donors, the share who gave again this year. Finished years only: the year in progress is filtered out. Matches pocore__year.overall_retention.
+          Of last year's donors, the share who gave again this year. Finished years only: the year in progress is filtered out.
         type: ratio
         numerator:
           name: fiscal_year_retained_donors
