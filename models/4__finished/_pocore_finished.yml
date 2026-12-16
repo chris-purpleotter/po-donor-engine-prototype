@@ -1,6 +1,7 @@
 version: 2
 
-# The engine's finished tables (pocore__*): the STAR. Two dimensions (person, date) and two facts, plus one optional fact:
+# The engine's finished tables (pocore__*): the STAR. Two dimensions (person, date) and three facts, plus one optional fact:
+#   pocore__activity            the event spine: one row per event of any type (gifts included), shared columns
 #   pocore__gift                "what happened": one row per gift; sum freely over people AND time
 #   pocore__person__month_end   "where they stood": a moment; sum across people at ONE month-end only
 #   pocore__spend               acquisition spend per month x channel x vendor (no rows without spend_model)
@@ -53,6 +54,22 @@ models:
       - name: channel
         description: "Same values as person.acquisition_channel: compare spend and new donors by channel, never join them."
       - name: vendor
+  - name: pocore__activity
+    description: >
+      EVENT SPINE. One row per event of any type (gift; experiment_assignment when that input is on): shared
+      columns and sequence labels computed once for every type. Each type's detail is in its own table, joined on
+      source_id (gifts: pocore__gift). amount adds up freely within one activity_type; next_gift_date,
+      days_to_next_gift and days_observed look ahead of the event (outcomes, never features).
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['activity_id']}
+    columns:
+      - name: activity_id
+        data_tests: [not_null]
+      - name: person_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('pocore__person'), field: person_id}
   - name: pocore__gift
     description: >
       TRANSACTION FACT. One row per gift: every gift and refund in the `gifts` contract, eligible

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The event spine: `pocore__activity`** (from `pocore_event__activity`), one row per event of any type with shared
+  columns (`activity_id` = `<type>:<source_id>`, `person_id`, `activity_date`, `activity_type`, `source_id`, `amount`,
+  `is_counted`) and sequence labels computed once for every type: `activity_number`, `previous_same_type_date`,
+  `days_since_previous_same_type`, `days_since_last_gift`, and the look-ahead outcomes `next_gift_date`,
+  `days_to_next_gift`, `days_observed`. Types today: gift, and experiment_assignment when that input is on. Each
+  type's detail stays in its own table (gifts: `pocore__gift`); nothing reads the spine yet, and every existing table
+  is unchanged. A test proves the spine's gift labels equal `pocore__gift`'s. DESIGN_pre_1_0.md §2.
 - **Breaking: the macro `pocore_engine_config__default_kpi_eligible` is gone.** Which gifts count is conform's
   decision, so conform now writes `is_kpi_eligible` and `exclusion_reason` as plain SQL. The contract doesn't change.
   To move, replace the macro call with the condition it stood for, `gift_category in ('cash', 'pledge_payment', 'daf')`

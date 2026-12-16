@@ -99,6 +99,7 @@ client's project (copied from `integration_reference/`) with its semantic model;
 |---|---|
 | `pocore__person` | person (with the client's own people columns, §6.5) |
 | `pocore__person__acquisition` | new donor (cost per new donor, from spend; days from sign-up to first gift) |
+| `pocore__activity` | event of any type: the spine (gift; experiment assignment when that input is on). Shared columns and sequence labels; detail per type joined on `source_id`. No foundation view or semantic model yet (DESIGN_pre_1_0.md §2) |
 | `pocore__gift` | gift (with the client's own gift columns) |
 | `pocore__date` | day (time spine, fiscal periods, `is_complete_month`) |
 | `pocore__spend` | month × channel × vendor (no rows without `spend_model`) |

@@ -33,3 +33,51 @@ models:
         description: "Days from previous_gift_date to this gift."
       - name: is_reactivation_gift
         description: "A win-back: an eligible, non-refund gift more than 365 days (pocore_engine_config__active_days) after the person's previous one. First gifts never count."
+
+  - name: pocore_event__activity
+    description: >
+      The event spine (DESIGN_pre_1_0.md §2). One row per event of any type (gift; experiment_assignment when that
+      input is on), shared columns only, with sequence labels computed once for every type. Each type's detail
+      stays in its own table, keyed by source_id (gifts: pocore_event__gift). next_gift_date, days_to_next_gift
+      and days_observed look AHEAD of the event: outcomes, never features.
+    columns:
+      - name: activity_id
+        description: "'<activity_type>:<source_id>', the same on every rebuild."
+        data_tests: [unique, not_null]
+      - name: person_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('pocore_entity__person'), field: person_id}
+      - name: activity_date
+        data_tests: [not_null]
+      - name: activity_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['gift', 'experiment_assignment']}
+      - name: source_id
+        description: "The row's key in its type's detail table: gift_id for gifts, experiment_id|person_id for assignments."
+        data_tests: [not_null]
+      - name: amount
+        description: "Money on the event (the gift amount, negative for refunds as in the contract); null for types with none."
+      - name: is_counted
+        description: "The type's 'real event' rule. gift: eligible and not a refund. experiment_assignment: always true. Sequence labels count only these."
+        data_tests: [not_null]
+      - name: activity_number
+        description: "1, 2, 3 ... among the person's counted events of this type, by date then activity_id. Null when not counted. Equals gift_number for gifts."
+      - name: previous_same_type_date
+        description: "Date of the person's previous counted event of this type (same-day events in activity_id order). Equals previous_gift_date for gifts."
+      - name: days_since_previous_same_type
+        description: "Days from previous_same_type_date to this event."
+      - name: last_gift_date
+        description: "The person's latest counted gift on an earlier day (same-day gifts excluded)."
+      - name: days_since_last_gift
+        description: "Days from last_gift_date to this event. Null when the person had no earlier gift."
+      - name: next_gift_date
+        description: "LOOK-AHEAD (outcome). The person's first counted gift on a later day, up to as_of."
+      - name: days_to_next_gift
+        description: "LOOK-AHEAD (outcome). Days from this event to next_gift_date; null when none was seen."
+      - name: days_observed
+        description: "Days from this event to as_of: how long a next gift could have been seen. Read with days_to_next_gift (censoring)."
+        data_tests: [not_null]
