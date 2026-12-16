@@ -270,7 +270,7 @@ The list of as-of columns is `macros/columns/pocore_columns__person_month_end.sq
 Not built: reachable channels (needs `contactability_events`).
 
 These columns (plus person columns) are the **menu for segment rules**; each has a description in
-`models/4__finished/_pocore_finished.yml`.
+`models/4__finished/_schema.yml`.
 
 ---
 
@@ -405,7 +405,7 @@ Not caught: unlinked payments with irregular amounts, or non-monthly (quarterly/
 
 Built: `spend_model` (acquisition spend: cost per new donor and payback), `experiment_assignments_model` (§10) and
 `touches_model` (every contact with a person, channels from a fixed list; on the event spine, `pocore__event__activity`);
-columns in `models/1__input/_pocore_input.yml`. Proposed, not built: the two below.
+columns in `models/1__input/_schema.yml`. Proposed, not built: the two below.
 
 Optional inputs never change required columns or outputs. When one is present, a feature gets more accurate or a KPI becomes available.
 

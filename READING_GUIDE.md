@@ -38,7 +38,7 @@ If a number looks wrong, look here first.
 
 **2. The contract gate.** [pocore_input__gifts.sql](models/1__input/pocore_input__gifts.sql) and
 [pocore_input__people.sql](models/1__input/pocore_input__people.sql) only cast to exact types, and the tests in
-`_pocore_input.yml` check the values. Nothing is reinterpreted. A missing column or a bad value fails here, and dbt
+`models/1__input/_schema.yml` check the values. Nothing is reinterpreted. A missing column or a bad value fails here, and dbt
 skips everything downstream.
 
 ## The engine: the same definitions for every client

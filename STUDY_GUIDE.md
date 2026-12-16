@@ -88,7 +88,7 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 2. `dbt_project.yml`: the folder → schema / tag mapping and the commented `vars: po_core:` block (every client setting with its default).
 3. `macros/client_config/pocore_client_config__module.sql` (module defaults, unknown keys rejected, the migration guard) and `pocore_client_config__module_enabled.sql`.
 4. `macros/engine_config/`: `pocore_engine_config__kpi_windows`, `__active_days`, `__lifecycle_stages`, `__measures`, `__bands`, `__version`.
-5. `models/1__input/pocore_input__people.sql`, `pocore_input__gifts.sql`, `pocore_input__spend.sql`, and `_pocore_input.yml` (contract tests; generic tests in `tests/generic/`). Then `macros/client_config/pocore_client_config__client_columns.sql` (the client's own columns).
+5. `models/1__input/pocore_input__people.sql`, `pocore_input__gifts.sql`, `pocore_input__spend.sql`, and `models/1__input/_schema.yml` (contract tests; generic tests in `tests/generic/`). Then `macros/client_config/pocore_client_config__client_columns.sql` (the client's own columns).
 6. The conform layers side by side: `integration_tests/models/conform/*.sql` (small, hand-made) and `demo-client/models/conform/*.sql`.
 
 **What to look for**
@@ -127,7 +127,7 @@ running. On DuckDB the schemas are `main` (the client's models: foundation views
 **Goal:** understand the engine's gift definitions and the two time directions. This is the core of the engine.
 
 **Read, in order**
-1. `models/2__base/pocore_base__gift.sql` + `_pocore_base.yml`: the as_of cut, `is_qualifying`, `is_recurring_payment`, `is_first_recurring_payment`, `gift_number`, `is_reactivation_gift`.
+1. `models/2__base/pocore_base__gift.sql` + `models/2__base/_schema.yml`: the as_of cut, `is_qualifying`, `is_recurring_payment`, `is_first_recurring_payment`, `gift_number`, `is_reactivation_gift`.
 2. `models/2__base/pocore_base__person.sql`.
 3. `models/3__rollup/pocore_rollup__person__month_end_lookback.sql`: month-ends → person × month-end → gifts on or before → flags → `lifecycle_stage`.
 4. `models/3__rollup/pocore_rollup__person__month_end_lookahead.sql`: gifts strictly after the anchor, per window; `is_complete_Nd`; `revenue_Nd` clamped (`pocore_helpers__clamp`).
@@ -179,7 +179,7 @@ semantic layer sit on top.
 
 **Read, in order**
 1. SPEC §3 and §6.5, then `DESIGN_foundation_semantic.md` (why MetricFlow, why the semantic YAML is the client's).
-2. `models/4__finished/pocore__entity__person.sql`, `pocore__event__gift.sql` (`stage_at_gift`: the month-end *before* the gift), `pocore__entity__date.sql`, `pocore__event__spend.sql`, `pocore__cohort__person_acquisition.sql`, and `_pocore_finished.yml`.
+2. `models/4__finished/pocore__entity__person.sql`, `pocore__event__gift.sql` (`stage_at_gift`: the month-end *before* the gift), `pocore__entity__date.sql`, `pocore__event__spend.sql`, `pocore__cohort__person_acquisition.sql`, and `models/4__finished/_schema.yml`.
 3. `integration_reference/`: `foundation__entity__person.sql` + `.yml` (a one-line view and its semantic model), `_foundation__metrics.yml`, `_foundation__saved_queries.yml`.
 4. `integration_tests/models/client_people.sql` + `.yml`: a client model at the person grain (SPEC §6.7).
 
@@ -445,7 +445,7 @@ what you'd add to the seeds to cover a downgrade.
 | **A client wants a new column** | Raw data: a column on their conform people / gifts model, plus a `dimension:` line. Worked out from the foundation: a `client_people` (or other `client_*`) model at an engine grain (SPEC §6.7). To show it in the report: `module__insights.dimensions`. | Needs a person's history, and every client wants it: engine logic in the lookback rollup (or entity), add it to `macros/columns/`, document it, a hand-worked test, MINOR release. |
 | **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: an `is_std_*` column in `pocore__snapshot__person_month_end` + `_foundation__segments.yml` (engine release); changing an existing rule = a new `_vN` id. |
 | **A new optional input** | Follow `spend` or `experiment_assignments`: a `*_model` var defaulting to null, a `models/1__input/pocore_input__<x>.sql` with `config(enabled=...)` **and** the placeholder `if/else`. | Add it to the fixture's seeds + conform, a hand-calculated test, README "Optional inputs", SPEC §6.3. |
-| **The build fails with a `po_core:` error** | Search for the message in `macros/client_config/` and model headers. The message names the setting to fix. | A contract failure (not_null, accepted_values, refund sign ...) is in `models/1__input/_pocore_input.yml` + `tests/generic/`: fix the **conform**, not the engine. |
+| **The build fails with a `po_core:` error** | Search for the message in `macros/client_config/` and model headers. The message names the setting to fix. | A contract failure (not_null, accepted_values, refund sign ...) is in `models/1__input/_schema.yml` + `tests/generic/`: fix the **conform**, not the engine. |
 
 ---
 
