@@ -1,18 +1,11 @@
 {#
-  The client's tests (module__experiment.tests), checked and with defaults filled in (v0.18.0).
-
-      module__experiment:
-        tests:
-          - id: ye_appeal_2025          # required, unique: matches experiment_id in the assignments input
-            label: "Year-end appeal 2025"  # required
-            measure: gave               # optional, default gave (one of the engine's measures)
-            window_days: 90             # optional, default 90 (one of the measure's windows)
-            control_pct: 10             # required: the percent they meant to put in the control (0 < pct < 100)
-            segment_id: std_lapsed        # optional: the segment the list was drawn from
-
-  Returns a list of dicts with every key present (segment_id may be none). Anything wrong stops the
-  build and says what: an unknown setting, a missing id or label, a repeated id, a measure the engine
-  doesn't know, a window that measure doesn't have, or control_pct outside (0, 100).
+  The client's module__experiment.tests, checked, with defaults filled in. Each test:
+    id           required, unique; matches experiment_id in the assignments input
+    label        required
+    measure      default gave; one of pocore_engine_config__measure_ids()
+    window_days  default 90; one of the measure's windows
+    control_pct  required; the share meant for control, 0 < pct < 100
+    segment_id   optional; the segment the list was drawn from
 #}
 {% macro pocore_client_config__experiment_tests() %}
     {%- set tests = pocore_client_config__module('experiment').tests or [] -%}

@@ -1,35 +1,10 @@
 {#
-  Settings for the Supporter Insights report: the client's
-  `module__insights` block over the defaults in pocore_client_config__module, then checked.
-  Everything client-specific about the report lives here, in the client's dbt project, so the
-  report tool itself stays client-agnostic.
-
-    vars:
-      po_core:
-        module__insights:
-          client_name: "Acme Foundation"
-          window_days: 180          # 30, 90, 180 or 365: the cube's outcome window
-          holdout_pct: 15           # for the detectable-lift estimate
-          min_group_size: 5         # the report hides segments smaller than this
-          dimensions:               # the "Try a different segment" checkboxes (v0.19.0: name, label, section)
-            - {name: lifecycle_stage, label: "Lifecycle stage"}
-            - {name: lifetime_giving_band, label: "Lifetime giving"}
-            - {name: age_group, label: "Age", section: who}      # a column of the client's people model
-
-  A dimension is a column of the person or month-end snapshot, or of the client's own people model.
-  Bands live on columns, never here: the engine's band columns (first_gift_band, lifetime_giving_band,
-  listed in order automatically, as are lifecycle_stage's stage labels) or a case expression in the
-  client's conform model (its values listed alphabetically by the report).
-
-  Returns the module's settings with `dimensions` replaced by checked entries:
-    {'name', 'label', 'section', 'bands': [{'label', 'value', 'sql'}]}
-  where bands (despite the name) are the dimension's known values in order: the label the report shows, the
-  value the column holds (a lifecycle stage id; a band's label) and the SQL rule that selects it; empty for a
-  plain column.
-  section: who (who they are), giving (their giving), reach (how you reach them). Default: giving for
-  month-end columns, who for everything else.
-  At most 8 dimensions. Keep each to 8 values or fewer (a warn test counts them): every dimension
-  multiplies the cube, and a cube close to one row per person is a list of individuals.
+  The Supporter Insights report settings: pocore_client_config__module('insights'), checked.
+  Each dimension (name, label, optional section) is a column of the month-end snapshot, the person,
+  or the client's people model. Bands live on columns, never here. At most 8 dimensions.
+  Returns the settings with dimensions as {name, label, section, bands: [{label, value, sql}]}.
+  "bands" is the dimension's known values in order; empty for a plain column (the report lists what it finds).
+  section: who, giving or reach; default giving for month-end columns, else who.
 #}
 
 {% macro pocore_client_config__insights_settings() %}
@@ -64,8 +39,6 @@
         {%- if section not in ['who', 'giving', 'reach'] -%}
             {{ exceptions.raise_compiler_error("po_core: insights dimension '" ~ d.name ~ "' section must be who, giving or reach; got '" ~ section ~ "'") }}
         {%- endif -%}
-        {#- the checkbox values, in order, where the engine knows them: lifecycle stages (labels, rule on the
-            stage id) and band columns (rule on the band label). Otherwise the report lists what it finds. -#}
         {%- set bands = [] -%}
         {%- if d.name == 'lifecycle_stage' -%}
             {%- for st in pocore_engine_config__lifecycle_stages() -%}

@@ -1,17 +1,7 @@
 {#
-  Everything the Supporter Insights report needs that isn't a number (step 4: replaces the insights_settings,
-  _dimensions and _measures export tables). The report calls it through dbt
-  (adapter.execute_macro('pocore_report__settings')); nothing is stored in the warehouse.
-
-    settings      client_name, window_days, holdout_pct, min_group_size (module__insights), revenue_cap,
-                  engine_version, as_of (data through), fiscal_year_start_month, test_z (z for
-                  module__experiment.alpha, two-sided, + z for module__insights.power: every test size in the
-                  report), and test planning's baseline settings (module__insights: baseline_recent_anchors,
-                  baseline_typical_months, baseline_instability_threshold, max_plausible_relative_lift)
-    dimensions    the "Try a different segment" checkboxes in order: [{name, label, section, bands: [{label,
-                  value, sql}]}] (pocore_client_config__insights_settings)
-    measures      how each measure reads in text: [{kpi_id, phrase}] (pocore_engine_config__measures)
-  Segments, and their "Start from" boxes, are the client's segment_<id> saved queries (pocore-insights planning.py).
+  Everything the Supporter Insights report needs that isn't a number. The report calls it with
+  adapter.execute_macro('pocore_report__settings'); nothing is stored.
+  Returns {settings, dimensions, measures}. test_z = z for two-sided alpha + z for power.
 #}
 {% macro pocore_report__settings() %}
     {%- if not pocore_client_config__module_enabled('insights') -%}

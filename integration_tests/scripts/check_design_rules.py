@@ -1,4 +1,4 @@
-"""Check the design rules that can be read off the compiled project (DESIGN_pre_1_0.md). Run after `dbt parse` in
+"""Check the design rules that can be read off the compiled project (SPEC §4 and §6). Run after `dbt parse` in
 integration_tests:  ../.venv/bin/python scripts/check_design_rules.py
 Exits 1 and lists every broken rule.
 """

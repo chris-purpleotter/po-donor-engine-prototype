@@ -2,7 +2,7 @@
 -- In a real client this is where the per-client translation work lives.
 
 select
-    Id                                   as person_id,       -- household grain (D2)
+    Id                                   as person_id,       -- household grain
     cast(CreatedDate as date)            as created_at,
     MailingState                         as region,
     LeadSource                           as acquisition_channel,

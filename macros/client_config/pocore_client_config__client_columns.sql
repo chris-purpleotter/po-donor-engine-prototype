@@ -1,16 +1,8 @@
 {#
-  The client's own columns (step 4 / 1c of DESIGN_foundation_semantic.md): every column of their people or gifts
-  model that isn't a contract column. Nothing to configure: a client adds a column in their conform SQL and segment
-  rules and the report's dimensions can name it (people). The engine copies these
-  columns, unchanged, onto pocore__entity__person (people) and pocore__event__gift (gifts), and nowhere else. MetricFlow sees one
-  only when the client adds a `dimension:` line for it in their foundation__entity__person.yml / foundation__event__gift.yml.
-
-  Read from the warehouse when the model runs (dbt parses with none), like dbt_utils.star.
-
-    pocore_client_config__input_columns('people')                    -> every column name, lowercase
-    pocore_client_config__client_columns('people', engine_columns)   -> the client's own columns; stops the build
-                                                                        when one reuses an engine column name
-                                                                        (a segment rule would be ambiguous)
+  The client's own columns: every column of their people or gifts model that isn't a contract column.
+  The engine copies them unchanged onto pocore__entity__person and pocore__event__gift.
+  Read from the warehouse at run time (empty at parse), like dbt_utils.star.
+  client_columns stops the build if a client column reuses an engine column name.
 #}
 
 {% macro pocore_client_config__contract_columns(input) %}
@@ -38,7 +30,7 @@
     {%- set out = [] -%}
     {%- for name in pocore_client_config__input_columns(input) if name not in contract -%}
         {%- if name in engine -%}
-            {{ exceptions.raise_compiler_error("po_core: the client's " ~ input ~ " model has a column '" ~ name ~ "', which is also an engine column: rename it in the conform model (a segment rule or rollup naming it would be ambiguous).") }}
+            {{ exceptions.raise_compiler_error("po_core: the client's " ~ input ~ " model has a column '" ~ name ~ "', which is also an engine column: rename it in the conform model.") }}
         {%- endif -%}
         {%- do out.append(name) -%}
     {%- endfor -%}

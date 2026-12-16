@@ -1,16 +1,7 @@
 {#
-  The KPI outcome windows (days after an anchor date). FIXED by the engine, not a client var:
-  every window becomes a column name (gave_90d, retained_180d, ...), and finished
-  columns must be identical for every client (DESIGN_v0.2.0 §5 rule 6).
-
-      pocore_engine_config__kpi_windows()            -> [30, 90, 180, 365]   windows for gave / revenue
-      pocore_engine_config__kpi_windows('retained')  -> [90, 180, 365]       windows for retained
-
-  `retained` ("still paying at the end of the window") looks for a recurring payment in the
-  last `recurring_active_days` (default 45) of the window, so it is only defined for windows
-  longer than that. Its list is fixed too (not derived from the var), so changing
-  recurring_active_days can never add or remove columns; the build fails instead if the var
-  is too large for the shortest retained window.
+  Outcome windows in days: [30, 90, 180, 365], or [90, 180, 365] for retained. Each becomes a column name.
+  retained checks for a recurring payment in the window's last recurring_active_days, so that var must be
+  shorter than the shortest retained window.
 #}
 
 {% macro pocore_engine_config__kpi_windows(kpi=none) %}

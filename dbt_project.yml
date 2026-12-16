@@ -1,103 +1,67 @@
-# po_core — reusable giving analytics engine: conformed contract in, finished tables (pocore__*) out.
-# This is a dbt *package*: client projects install it via packages.yml.
-# See SPEC.md and DESIGN_v0.2.0.md for the design and decisions.
+# po_core: a dbt package. People and gifts in, finished tables (pocore__*) out. Rules: SPEC.md.
 
 name: 'po_core'
 version: '0.23.0'
 config-version: 2
 
-# Refuse to run on untested dbt versions (widen deliberately after testing).
 require-dbt-version: [">=1.12.0", "<3.0.0"]
-
-# No `profile:` — a package has no warehouse connection of its own;
-# it runs on whatever connection the installing client project uses.
 
 model-paths: ["models"]
 macro-paths: ["macros"]
-analysis-paths: ["analyses"]   # examples to copy (compiled, never built)
+analysis-paths: ["analyses"]
 seed-paths: ["seeds"]
 test-paths: ["tests"]
 
 models:
   po_core:
-    +schema: pocore_internal      # INTERNAL steps and modules: visible, unsupported, may change in any release
+    +schema: pocore_internal      # internal: visible, unsupported, may change in any release
     +materialized: table
-    +tags: ['pocore']             # select engine models with `tag:pocore` regardless of client folder layout
-    # --- the pipeline (always built):
-    #     input -> base: entity (who exists)   ------------------------> finished tables
-    #     input -> base: event (what happened) -> rollup (per person) -> finished tables
-    # Every `finished/` folder (and 4__finished) goes to schema `pocore`, tag pocore_finished: the
-    # pocore__<type>__<grain> tables (type: entity, event, snapshot, cohort, interval, bridge) the client's
-    # foundation__<type>__<grain> views read. Everything else is internal (schema pocore_internal).
+    +tags: ['pocore']
     1__input:
-      +materialized: view         # the contract: checks over the client's conform models; no need to copy data
+      +materialized: view
       +tags: ['pocore_input']
     2__base:
-      +tags: ['pocore_base']      # one row per person / per event, with the engine's definitions
+      +tags: ['pocore_base']
     3__rollup:
-      +tags: ['pocore_rollup']    # one person per period, from fact models only
+      +tags: ['pocore_rollup']
     4__finished:
       +schema: pocore
       +tags: ['pocore_finished']
-    # --- modules: use cases built on the finished tables. All are built; experiment only when the client has
-    #     test lists (experiment_assignments_model) and hasn't set module__experiment.enabled: false.
     5__modules:
       movement:
-        +tags: ['pocore_movement']    # yearly donor status
+        +tags: ['pocore_movement']
         finished:
           +schema: pocore
           +tags: ['pocore_finished']
       cohort:
-        +tags: ['pocore_cohort']      # people who started together, and how they aged
+        +tags: ['pocore_cohort']
         finished:
           +schema: pocore
           +tags: ['pocore_finished']
       experiment:
-        +tags: ['pocore_experiment']  # test results: test vs control (the client's own split)
+        +tags: ['pocore_experiment']
         finished:
           +schema: pocore
           +tags: ['pocore_finished']
     9__admin:
-      +schema: pocore             # ADMIN: sign-off and health tables, next to the finished tables
+      +schema: pocore
       +tags: ['pocore_admin']
+
+# Every client setting and its default (SPEC §2). Module settings: macros/client_config/pocore_client_config__module.sql
 vars:
   po_core:
-    # Every setting a client can change, grouped by WHAT IT CHANGES. Clients override any of these
-    # under `vars: po_core:` in their own dbt_project.yml.
-
-    # ── FOUNDATION: changes the star (every downstream table, BI tool and analyst sees it) ─────────
-    # Inputs: engine slot -> the client's conform model NAME (not a path)
     people_model: people
     gifts_model: gifts
-    # Optional (v0.13.0): acquisition spend, one row per month x channel (vendor optional), e.g.
-    # 'conform_spend'. Turns on cost per new donor and payback (cohort module). null = no spend.
     spend_model: null
-    # Optional (v0.18.0): who got the test treatment and who was the control in each test, one row per test x
-    # person (experiment_id, person_id, arm 'test' | 'control', assigned_date), e.g.
-    # 'conform_test_assignments'. Turns on the experiment module's results. null = no tests.
     experiment_assignments_model: null
-    # The client's own columns (and bands, as case expressions) live on their conform people / gifts models: their
-    # segment columns (client_segments) and module__insights.dimensions name them directly; a `dimension:` line on the
-    # client's model makes them MetricFlow dimensions. Nothing to list here (step 4 removed people_extra_columns,
-    # gifts_extra_columns and acquisition_channel_bands).
-    # Time
-    # Data through = yesterday (the build day minus one), automatically: nothing dated later enters the
-    # engine; report periods are query filters. No setting (var `as_of` exists only for the tests).
-    fiscal_year_start_month: 1        # 1 = calendar year; 4 = April, 7 = July ... (FY named by its end year)
-    snapshot_lookback_months: 72      # month-end rows kept (earlier history still counts in lifetime values)
-    # Definitions
-    recurring_active_days: 45         # a recurring payment this recent = an active sustainer (drives lifecycle_stage)
-    revenue_cap: 1000                 # per-person cap on the capped revenue_<N>d outcomes (outliers swamp means)
-
-    # ── MODULES: one block per module, `module__<name>`; write only what you change ──────────────────
-    # Every setting and its default: macros/client_config/pocore_client_config__module.sql
-    # Optional modules take `enabled: false` to switch off (the rest of the block can stay).
-    module__cohort: {}      # no switch (always built): survival_months, ltv_horizons_months, value_horizons_months
-    module__experiment: {}  # optional: test results (tests: id, label, measure, window_days, control_pct; alpha); needs experiment_assignments_model
-    module__insights: {}    # optional: the Supporter Insights report (client_name, window_days, dimensions, test planning ...)
-
-    # ── ADMIN: sign-off checks ───────────────────────────────────────────────────────────────────
-    # Optional client model/seed with one row per fiscal year (giving_year, finance_revenue).
-    # Null = not supplied; the finance_match checks say so.
+    touches_model: null
+    fiscal_year_start_month: 1
+    snapshot_lookback_months: 72
+    recurring_active_days: 45
+    revenue_cap: 1000
+    module__cohort: {}
+    module__experiment: {}
+    module__touches: {}
+    module__insights: {}
     finance_totals_model: null
-    finance_tolerance_pct: 1                # engine vs finance gap allowed before 'warn'
+    finance_tolerance_pct: 1

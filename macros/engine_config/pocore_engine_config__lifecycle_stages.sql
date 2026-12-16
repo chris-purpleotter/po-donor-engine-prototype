@@ -1,9 +1,5 @@
 {#
-  Lifecycle stages: ids and readable labels, in the order people think about them.
-  The stage LOGIC stays written out in pocore_rollup__person__month_end_lookback (first match wins); this list
-  only names the stages. Used for the Supporter Insights "Lifecycle stage" dropdown (as bands,
-  see pocore_client_config__insights_settings). integration_tests/tests/assert_labels_and_measures fails if the
-  snapshot produces a stage that isn't listed here.
+  Lifecycle stage ids and labels, in display order. The stage logic is in pocore_rollup__person__month_end_lookback.
 #}
 {% macro pocore_engine_config__lifecycle_stages() %}
     {{ return([

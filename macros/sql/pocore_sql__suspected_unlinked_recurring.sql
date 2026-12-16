@@ -1,15 +1,8 @@
 {#
-  Gifts that look like recurring payments but arrived as one_time (schedule linking broken).
-  Returns gift_id, person_id, gift_date, amount, pattern ('partial' | 'full').
-    partial: same donor + amount as one of their RECURRING gifts, ~1 month apart
-    full:    3+ one_time gifts of the identical amount at ~monthly intervals
-  "~ monthly" = 25 to 35 days apart. Refunds and KPI-ineligible gifts are ignored: the check protects the KPIs,
-  and ineligible gifts (an employer's matching gifts) repeat the same amount monthly by nature.
-  A gift can match both patterns, and then appears once per pattern.
-  Used by the pocore_suspected_unlinked_recurring test (warn) and pocore_admin__health.
-
-    gifts_relation  any relation with gift_id, person_id, gift_date, amount, gift_type, is_refund, is_kpi_eligible
-                    (the test passes the model it is attached to; health passes pocore_input__gifts)
+  one_time gifts that look like recurring payments whose schedule link broke.
+  Returns gift_id, person_id, gift_date, amount, pattern; a gift can appear once per pattern.
+  Ignores refunds and KPI-ineligible gifts (matching gifts repeat monthly by nature).
+  gifts_relation needs gift_id, person_id, gift_date, amount, gift_type, is_refund, is_kpi_eligible.
 #}
 
 {% macro pocore_sql__suspected_unlinked_recurring(gifts_relation) %}
@@ -22,9 +15,7 @@ with gifts as (
 
 ),
 
--- Partial pattern: a one_time gift with the same donor + amount as one of their RECURRING
--- gifts, ~1 month before or after it (the schedule link broke for some payments only).
--- distinct: one row per suspect gift even if it is near several recurring gifts.
+-- partial: same person and amount as one of their recurring gifts, 25-35 days apart.
 partial_break as (
 
     select distinct
@@ -40,10 +31,7 @@ partial_break as (
 
 ),
 
--- Full pattern: 3+ one_time gifts of the identical amount at ~monthly intervals (the whole
--- schedule may have arrived unlinked).
--- Step 1: days since the person's previous one_time gift of the same amount
--- (gift_id breaks ties between gifts on the same day).
+-- full: 3+ one_time gifts of the same amount 25-35 days apart. The gaps need not be back to back.
 one_time_gaps as (
 
     select
@@ -56,8 +44,6 @@ one_time_gaps as (
 
 ),
 
--- Step 2: person + amount series with 2+ monthly gaps (= 3+ gifts on a monthly rhythm).
--- The gaps need not be back to back.
 monthly_runs as (
 
     select person_id, amount
@@ -68,8 +54,7 @@ monthly_runs as (
 
 ),
 
--- Step 3: every one_time gift in those series is a suspect, including any that are not
--- themselves ~a month from the previous one.
+-- every gift in the series is a suspect, even one not a month from the previous.
 full_break as (
 
     select one_time_gaps.gift_id, one_time_gaps.person_id, one_time_gaps.gift_date, one_time_gaps.amount, 'full' as pattern

@@ -1,4 +1,4 @@
-# Copied from po_core's integration_reference/ ONLY when you set touches_model (DESIGN_pre_1_0.md §2).
+# Copied from po_core's integration_reference/ only when you set touches_model.
 # Replace this file whole when the reference changes.
 version: 2
 models:

@@ -38,7 +38,7 @@ models:
 
   - name: pocore_rollup__person__month_end_lookahead
     description: >
-      Outcomes in the N days after each month-end, one column per KPI x window (SPEC §4).
+      Outcomes in the N days after each month-end, one column per KPI x window.
       Only rows where is_complete_Nd is true are final.
     columns:
       - name: person_id

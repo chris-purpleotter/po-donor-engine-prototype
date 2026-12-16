@@ -1,10 +1,6 @@
 {#
-  Standard-normal quantile (z) for a probability (SPEC D11).
-  SQL has no inverse-normal function and dbt Jinja has no math module, so common
-  quantiles are listed here. An unsupported value fails the build clearly; add a row.
-
-      pocore_helpers__z(0.975) -> 1.959964   (two-sided alpha = 0.05)
-      pocore_helpers__z(0.8)   -> 0.841621   (power = 0.8)
+  Standard-normal quantile for a probability, from a lookup table (no inverse-normal in SQL or dbt Jinja).
+  pocore_helpers__z(0.975) -> 1.959964. A missing value fails the build: add a row.
 #}
 
 {% macro pocore_helpers__z(probability) %}

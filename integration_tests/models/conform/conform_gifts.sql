@@ -41,7 +41,7 @@ select
     is_refund,
     gift_category,
 
-    -- Which gifts count: the suggested default categories (SPEC §6.2) and this client's rule. The two columns
+    -- Which gifts count: the suggested default categories (SPEC §3) and this client's rule. The two columns
     -- must agree (exclusion_reason is null exactly when the gift counts). coalesce() matters: campaign_code is
     -- often null, and `null != 'X'` is NULL (not true), which would fail not_null.
     gift_category in ('cash', 'pledge_payment', 'daf')

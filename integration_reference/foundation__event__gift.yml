@@ -1,4 +1,4 @@
-# Copied from po_core's integration_reference/ (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Copied from po_core's integration_reference/.
 # Replace this file whole when the reference changes, except your own column lines: they go at the end of `columns:`,
 # under a `# ---- client columns ----` comment, and are carried over by hand.
 version: 2
@@ -14,7 +14,7 @@ models:
       enabled: true
       name: gift
     agg_time_dimension: gift_date
-    # Keys to the shape tables (DESIGN_pre_1_0.md §3 rule 6): their columns filter and group gift metrics.
+    # Keys to the shape tables (SPEC §6 rule 6): their columns filter and group gift metrics.
     # person_fiscal_year: the gift's fiscal year (individuals; organisations have no fiscal-year rows).
     # person_month: the month-end before the gift (where stage_at_gift comes from).
     derived_semantics:

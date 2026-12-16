@@ -1,14 +1,7 @@
 {#
-  The engine's money type, per warehouse (SPEC D14).
-
-  Why a macro: no single spelling works everywhere.
-    - Unqualified `numeric` has a different default precision per warehouse
-      (DuckDB 18,3; Snowflake 38,0 = cents dropped).
-    - BigQuery rejects parameterized types in CAST (`numeric(18,2)` fails),
-      but its plain NUMERIC is fixed at 38 digits / 9 decimal places, so it's
-      safe for cents.
-
-  Used in both the canonical model's cast and the contract's data_type.
+  The money type. Plain numeric has a different default scale per warehouse (Snowflake 38,0 drops cents),
+  and BigQuery rejects numeric(18,2) in CAST but its numeric keeps 9 decimals.
+  models/1__input/_schema.yml repeats this in the contract's data_type.
 #}
 
 {% macro pocore_helpers__type_money() %}
