@@ -1,5 +1,6 @@
 {#
-  One row per day, from the earliest gift, snapshot month or person created date to as_of.
+  One row per day, from the earliest event (gift, touch, test assignment), spend month, snapshot month or person
+  created date to as_of.
   MetricFlow's time spine: every date a semantic model uses must fall in this range.
 #}
 
@@ -11,6 +12,10 @@ pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollu
 
 pocore_base__person as (select * from {{ ref('pocore_base__person') }}),
 
+pocore_base__activity as (select * from {{ ref('pocore_base__activity') }}),
+
+pocore__event__spend as (select * from {{ ref('pocore__event__spend') }}),
+
 bounds as (
 
     select cast(min(first_day) as date) as first_day
@@ -20,6 +25,10 @@ bounds as (
         select cast({{ dbt.date_trunc('month', 'min(month_end_date)') }} as date) from pocore_rollup__person__month_end_lookback
         union all
         select cast(min(created_at) as date) from pocore_base__person
+        union all
+        select cast(min(activity_date) as date) from pocore_base__activity
+        union all
+        select cast(min(month) as date) from pocore__event__spend
     ) as candidate_starts
 
 ),

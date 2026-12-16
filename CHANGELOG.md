@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix: the date table covers every date in use.** `pocore__entity__date` also starts from the earliest event
+  (touches, test assignments) and spend month, so MetricFlow's time spine can't miss spend or touches older than the
+  first gift (test `assert_date_spine_covers_data`).
+- **Fix: a blank `household_id` means none** (as SPEC says): blanks fall back to `person_id` like nulls.
 - **Breaking: segment ids lose their `_v<N>` suffix.** `is_std_lapsed_v1` -> `is_std_lapsed` (and prospect, new,
   active, deep_lapsed, sustainer), `segment_std_lapsed_v1` -> `segment_std_lapsed`; client segments the same way
   (`cust_board_v1` -> `cust_board`). A standard rule changes only in an engine release (this CHANGELOG); to run two
