@@ -9,7 +9,7 @@ models:
       computed once for every type. For questions about contacts and what followed them ("people emailed in the
       30 days before they gave", "share of mailings followed by a gift within 90 days"). Money and gift counts come
       from the gift metrics (one definition each), never from here. Each row links to the person, to the person's
-      month-end row before the event (person_month: stage and segments as filters), to the gift for gift rows,
+      month-end row before the event (person_month: segments as filters; stage_before is the never-null stage), to the gift for gift rows,
       and to the touch detail (campaign, direction) for touch rows. next_gift_date, days_to_next_gift and
       days_observed look ahead of the event: outcomes, never features.
     semantic_model:
@@ -38,6 +38,9 @@ models:
         dimension: {type: time}
       - name: activity_type
         description: "gift, experiment_assignment, or the touch channel (email, mail, call, sms, event, petition)."
+        dimension: {type: categorical}
+      - name: stage_before
+        description: "The person's lifecycle stage at the month-end before the event; never null: 'not_yet_on_file' (no record then: a new sign-up or first-time giver) or 'before_history' (before the snapshot history). Use this for who a contact reached. Other person_month__ columns are null for those two groups: filter them with = true, never = false, which drops the groups silently."
         dimension: {type: categorical}
       - name: is_counted
         description: "The type's 'real event' rule (gift: eligible and not a refund; assignments and touches: always). Labels count only these."

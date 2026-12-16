@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Breaking: `stage_at_gift` is never null.** Where the person had no month-end row before the gift it now says
+  why: `not_yet_on_file` (no record then: a first-time giver who just joined) or `before_history` (that month-end is
+  before the snapshot history). A filter `stage_at_gift is null` matches nothing: use those labels. The same rule
+  gives `pocore__activity.stage_before` (macro `pocore_sql__stage_before`). Other month-end columns reached through
+  the month-end link (`person_month__...`) are still null for those two groups: filter them with `= true`, never
+  `= false`. Copy `foundation__gift.yml` and `foundation__activity.yml` from `integration_reference/` again.
 - **The event spine: `pocore__activity`** (from `pocore_event__activity`), one row per event of any type with shared
   columns (`activity_id` = `<type>:<source_id>`, `person_id`, `activity_date`, `activity_type`, `source_id`, `amount`,
   `is_counted`) and sequence labels computed once for every type: `activity_number`, `previous_same_type_date`,

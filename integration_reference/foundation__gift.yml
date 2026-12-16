@@ -53,7 +53,7 @@ models:
         description: "Eligible, non-refund gift more than 365 days after the person's previous one."
         dimension: {type: categorical}
       - name: stage_at_gift
-        description: "The person's lifecycle stage at the last month-end before the gift. Null for gifts before the snapshot history starts."
+        description: "The person's lifecycle stage at the last month-end before the gift. Never null: 'not_yet_on_file' when they had no record then (a first-time giver who just joined), 'before_history' when that month-end is before the snapshot history starts."
         dimension: {type: categorical}
     metrics:
       - name: gift_amount

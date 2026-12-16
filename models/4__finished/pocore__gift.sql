@@ -14,10 +14,9 @@
 
     stage_at_gift   the person's lifecycle stage at the last month-end BEFORE the gift's month,
                     i.e. before the gift could change it (a gift on 31 March reads the stage at
-                    28/29 February, not 31 March). Null when there is no snapshot for that
-                    month-end: gifts before the snapshot history starts, gifts dated after the month
-                    that follows the latest snapshot month-end (after as_of), and gifts by people
-                    whose record was created after that month-end.
+                    28/29 February, not 31 March). Never null: 'not_yet_on_file' when the person had no
+                    row at that month-end (they joined the file after it: a first-time giver), 'before_history'
+                    when that month-end is before the snapshot history starts (pocore_sql__stage_before).
 
   Then the client's own columns: every non-contract column of their gifts model, copied with its own name
   (0.21.0), so their foundation__gift carries it. A client column with an engine column's name stops the build.
@@ -31,6 +30,11 @@ with
 pocore_rollup__person__month_end_lookback as (select * from {{ ref('pocore_rollup__person__month_end_lookback') }}),
 
 pocore_event__gift as (select * from {{ ref('pocore_event__gift') }}),
+
+-- the first month-end of the snapshot history: earlier month-ends are 'before_history', not 'not_yet_on_file'
+history_start as (
+    select min(month_end_date) as first_month_end_date from pocore_rollup__person__month_end_lookback
+),
 
 client_gifts as (select * from {{ pocore_client_config__input_model('gifts') }})
 
@@ -57,7 +61,11 @@ select
     pocore_event__gift.is_reactivation_gift,
     pocore_event__gift.previous_gift_date,
     pocore_event__gift.days_since_previous_gift,
-    pocore_rollup__person__month_end_lookback.lifecycle_stage                    as stage_at_gift
+    {{ pocore_sql__stage_before(
+        'pocore_rollup__person__month_end_lookback.lifecycle_stage',
+        "cast(" ~ dbt.dateadd('day', -1, dbt.date_trunc('month', 'pocore_event__gift.gift_date')) ~ " as date)",
+        'history_start.first_month_end_date'
+    ) }}                                                                          as stage_at_gift
     {%- for column in client_columns %},
     client_gifts.{{ column }}
     {%- endfor %}
@@ -69,3 +77,4 @@ left join pocore_rollup__person__month_end_lookback
         = cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'pocore_event__gift.gift_date')) }} as date)
 left join client_gifts
     on cast(client_gifts.gift_id as {{ dbt.type_string() }}) = pocore_event__gift.gift_id
+cross join history_start

@@ -66,6 +66,9 @@ models:
     columns:
       - name: activity_id
         data_tests: [not_null]
+      - name: stage_before
+        description: "Lifecycle stage at the month-end before the event, never null ('not_yet_on_file', 'before_history' when there is no row; pocore_sql__stage_before)."
+        data_tests: [not_null]
       - name: person_id
         data_tests:
           - relationships:
@@ -119,7 +122,8 @@ models:
       - name: is_reactivation_gift
         description: "Eligible, non-refund gift more than 365 days after the person's previous one."
       - name: stage_at_gift
-        description: "The person's lifecycle stage at the last month-end before the gift. Null for gifts before the snapshot history starts."
+        description: "The person's lifecycle stage at the last month-end before the gift. Never null: 'not_yet_on_file' when they had no record then, 'before_history' when that month-end is before the snapshot history starts (pocore_sql__stage_before)."
+        data_tests: [not_null]
   - name: pocore__person__month_end
     description: >
       SNAPSHOT FACT (a moment). One row per person x month-end (the last snapshot_lookback_months
