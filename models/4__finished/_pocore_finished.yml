@@ -29,6 +29,9 @@ models:
         description: "When the person was added: created_at from the client's people input."
       - name: person_type
       - name: is_deceased
+      - name: household_id
+        description: "The person's household from the people contract; person_id when the client has none."
+        data_tests: [not_null]
       - name: is_segment_population
         description: "Everyone who isn't deceased, organisations included (filter person_type to leave them out): who every segment starts from (the standard segments on pocore__person__month_end and a client's own)."
       - name: region

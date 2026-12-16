@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`household_id`** (optional in the `people` contract): the client's column when their people model has one,
+  blanks and missing -> `person_id` (a household of one). On `pocore__person` and as a person dimension, for
+  household counts (count distinct). Household-level stage stays a second run with `person_id` = household id
+  (SPEC §6.0 rule 2). Copy `foundation__person.yml` from `integration_reference/` again.
 - **Gift = one payment.** The `gifts` contract now fails the build when a source payment (`source_system`,
   `source_record_id`) arrives twice: conform combines split lines and removes duplicates. New health check
   `possible_duplicate_gifts` (warn): real gifts by the same person on the same day for the same amount, beyond the

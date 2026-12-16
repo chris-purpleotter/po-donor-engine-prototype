@@ -25,9 +25,13 @@ models:
       - name: acquisition_theme
         data_type: string
         description: "Content theme at acquisition, if known."
+      - name: household_id
+        data_type: string
+        description: "Optional in the client's people model: the household the person belongs to (today's membership). Blank or missing -> person_id (a household of one). Household counts use it; household-level stage is a second run with person_id = household id (SPEC §6.0 rule 2)."
+        data_tests: [not_null]
       - name: person_type
         data_type: string
-        description: "individual | organization. Standard segments default to individuals."
+        description: "individual | organization. Organisations are in the segment population; acquisition and the fiscal-year donor journey are individuals only."
         data_tests:
           - not_null
           - accepted_values:

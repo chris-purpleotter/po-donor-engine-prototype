@@ -25,6 +25,9 @@ models:
         dimension: {type: categorical}
       - name: is_deceased
         dimension: {type: categorical}
+      - name: household_id
+        description: "The person's household (today's membership; a household of one when the client has none). Count households with count distinct; household-level stage is a second run with person_id = household id."
+        dimension: {type: categorical}
       - name: is_segment_population
         description: "Everyone who isn't deceased, organisations included (filter person_type to leave them out): who every segment starts from."
         dimension: {type: categorical}

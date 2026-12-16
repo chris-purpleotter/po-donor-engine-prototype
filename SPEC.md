@@ -336,7 +336,8 @@ credits only.
 |---|---|---|---|---|
 | `person_id` | string | yes | not_null, unique | everything |
 | `created_at` | date | yes | not_null | when a prospect exists; `prospect` stage |
-| `person_type` | string | yes | accepted: `individual`, `organization` | segment population; reconciliation breakdown |
+| `person_type` | string | yes | accepted: `individual`, `organization` | reconciliation breakdown; acquisition (individuals) |
+| `household_id` | string | optional column | blank or missing -> `person_id` | household counts (today's membership; household-level stage = a second run, §6.0 rule 2) |
 | `is_deceased` | boolean | yes | not_null | segment population (never in a treatment list) |
 | `region` | string | nullable | | person dimension |
 | `acquisition_channel` | string | nullable | | person dimension; spend and payback join on it |

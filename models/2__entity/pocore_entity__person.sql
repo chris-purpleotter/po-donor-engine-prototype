@@ -23,6 +23,7 @@ select
     pocore_input__people.person_id,
     pocore_input__people.created_at,
     pocore_input__people.person_type,
+    pocore_input__people.household_id,
     pocore_input__people.is_deceased,
     pocore_input__people.region,
     pocore_input__people.acquisition_channel,
