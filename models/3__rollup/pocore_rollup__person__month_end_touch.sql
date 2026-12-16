@@ -45,12 +45,18 @@ listed_touches as (
 coverage as (
     select
         touch_channel,
-        case touch_channel
-            {%- for channel, start in settings.coverage_start.items() %}
-            when '{{ channel }}' then cast('{{ start }}' as date)
-            {%- endfor %}
-            else min(touch_date)
-        end as coverage_start_date
+        {%- if settings.coverage_start | length > 0 %}
+        coalesce(
+            case touch_channel
+                {%- for channel, start in settings.coverage_start.items() %}
+                when '{{ channel }}' then cast('{{ start }}' as date)
+                {%- endfor %}
+            end,
+            min(touch_date)
+        )                                                                               as coverage_start_date
+        {%- else %}
+        min(touch_date)                                                                 as coverage_start_date
+        {%- endif %}
     from listed_touches
     group by touch_channel
 ),
