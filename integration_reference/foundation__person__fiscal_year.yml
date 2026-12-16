@@ -95,7 +95,7 @@ models:
       - name: fiscal_year_donors
         label: Donors (fiscal year)
         description: >
-          People who gave in the fiscal year: at least one eligible, non-refund gift, monthly payments included (givers,
+          People who gave in the fiscal year: at least one eligible, non-refund gift, monthly payments included (qualifying_donors,
           on the gift table, counts qualifying gifts only, so it leaves routine monthly payments out). By
           metric_time__fiscal_year only, like every fiscal_year_* metric. Matches pocore__year.total_donors.
         type: simple

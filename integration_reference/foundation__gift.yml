@@ -85,9 +85,9 @@ models:
         type: simple
         agg: sum
         expr: "case when is_qualifying then 1 else 0 end"
-      - name: givers
-        label: People who gave
-        description: "Distinct people with a qualifying gift in the period. A distinct count: never add it across rows of a breakdown."
+      - name: qualifying_donors
+        label: Donors who chose to give
+        description: "Distinct people with a qualifying gift in the period (a one-time gift or a new monthly sign-up; routine monthly payments don't count). Fewer than donors, which counts any eligible gift. A distinct count: never add it across rows of a breakdown."
         type: simple
         agg: count_distinct
         expr: "case when is_qualifying then person_id end"
@@ -97,9 +97,9 @@ models:
         type: simple
         agg: sum
         expr: "case when is_first_gift then 1 else 0 end"
-      - name: new_monthly_signups
-        label: New monthly sign-ups
-        description: "First payments of recurring schedules (a person can sign up more than once)."
+      - name: first_monthly_payments
+        label: First monthly payments
+        description: "Gifts that are the first payment of a recurring schedule, counted on the gift table (a person can sign up more than once). Not the same as sustainers_started, which counts monthly donors on the sustainer table."
         type: simple
         agg: sum
         expr: "case when is_first_recurring_payment then 1 else 0 end"
@@ -119,7 +119,7 @@ models:
         label: Donors
         description: >
           Distinct people with a KPI-eligible gift in the period, monthly payments included: the people net giving
-          comes from (givers counts qualifying gifts only, so it leaves routine monthly payments out). A distinct
+          comes from (qualifying_donors counts qualifying gifts only, so it leaves routine monthly payments out). A distinct
           count: never add it across rows of a breakdown or across periods.
         type: simple
         agg: count_distinct

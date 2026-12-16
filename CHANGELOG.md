@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Breaking: look-alike metrics renamed** so each name says what it counts. `givers` -> `qualifying_donors`
+  (people with a one-time gift or a new monthly sign-up; `donors` counts any eligible gift), `new_monthly_signups`
+  -> `first_monthly_payments` (gifts on the gift table; not `sustainers_started`). The `giving_by_month` saved
+  queries' columns change with them. Copy `foundation__gift.yml`, `_foundation__saved_queries.yml` and
+  `foundation__person__fiscal_year.yml` again.
 - **Breaking: three month-end columns removed.** `first_gift_year` and `last_gift_year` (use the year of
   `first_gift_date` / `last_gift_date`: `first_gift_date__year` in MetricFlow) and `is_recurring_active` (it is the
   sustainer rule: use `lifecycle_stage = 'sustainer'`). Copy `foundation__person__month_end.yml` again; a client

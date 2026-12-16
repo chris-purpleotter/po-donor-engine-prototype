@@ -6,7 +6,7 @@ version: 2
 #
 # Rules for every saved query, so the tables are safe in tools that add things up:
 #   - one row per period x breakdown, with the period always in the table
-#   - counts of PEOPLE (givers, donors) are correct per row but must not be added across a breakdown
+#   - counts of PEOPLE (donors, qualifying_donors) are correct per row but must not be added across a breakdown
 #     (someone in two rows is one person); dollars and gift counts add up freely
 #   - month-end snapshot counts are a moment: never add them across month-ends
 #   - rates are ratios of sums: to pool rows, add the numerator and denominator columns, never average rates
@@ -28,15 +28,15 @@ saved_queries:
     label: Giving by month
     description: "Net giving, gifts, people who gave, new donors, new monthly sign-ups and reactivations, per calendar month."
     query_params:
-      metrics: [eligible_gift_amount, qualifying_gifts, givers, new_donors_acquired, new_monthly_signups, reactivation_gifts]
+      metrics: [eligible_gift_amount, qualifying_gifts, qualifying_donors, new_donors_acquired, first_monthly_payments, reactivation_gifts]
       group_by:
         - "TimeDimension('metric_time', 'month')"
 
   - name: giving_by_month_and_channel
     label: Giving by month and recruitment channel
-    description: "As giving_by_month, split by how the person was recruited (acquisition_channel). One channel per person, so rows add up to the month (givers too)."
+    description: "As giving_by_month, split by how the person was recruited (acquisition_channel). One channel per person, so rows add up to the month (qualifying_donors too)."
     query_params:
-      metrics: [eligible_gift_amount, qualifying_gifts, givers, new_donors_acquired, new_monthly_signups, reactivation_gifts]
+      metrics: [eligible_gift_amount, qualifying_gifts, qualifying_donors, new_donors_acquired, first_monthly_payments, reactivation_gifts]
       group_by:
         - "TimeDimension('metric_time', 'month')"
         - "Dimension('person__acquisition_channel')"
