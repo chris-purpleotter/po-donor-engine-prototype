@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.24.0
 
 - **Fix: one first payment per recurring schedule.** When two payments share a schedule's first day, only the one
   with the lowest `gift_id` is `is_first_recurring_payment` / qualifying (gifts have dates, not times), so a sign-up
