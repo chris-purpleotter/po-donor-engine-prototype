@@ -20,6 +20,7 @@ vars:
     gifts_model: conform_gifts
     spend_model: conform_spend
     experiment_assignments_model: conform_test_assignments
+    touches_model: conform_touches
     # Fixed date so the expected lifecycle stages in tests/ never drift.
     as_of: '2026-09-30'
     # Finance-reported revenue for the sign-off check: 2024 matches, 2025 is deliberately off.

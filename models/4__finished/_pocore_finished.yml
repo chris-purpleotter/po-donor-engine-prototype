@@ -56,7 +56,7 @@ models:
       - name: vendor
   - name: pocore__activity
     description: >
-      EVENT SPINE. One row per event of any type (gift; experiment_assignment when that input is on): shared
+      EVENT SPINE. One row per event of any type (gift; experiment_assignment and touch channels when those inputs are on): shared
       columns and sequence labels computed once for every type. Each type's detail is in its own table, joined on
       source_id (gifts: pocore__gift). amount adds up freely within one activity_type; next_gift_date,
       days_to_next_gift and days_observed look ahead of the event (outcomes, never features).
@@ -65,6 +65,20 @@ models:
           arguments: {columns: ['activity_id']}
     columns:
       - name: activity_id
+        data_tests: [not_null]
+      - name: person_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('pocore__person'), field: person_id}
+  - name: pocore__touch
+    description: >
+      EVENT DETAIL (optional, touches_model). One row per touch: email sent, mail dropped, call, event attended,
+      petition signed. Contract columns only; sequence labels are on pocore__activity (source_id = touch_id).
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['touch_id']}
+    columns:
+      - name: touch_id
         data_tests: [not_null]
       - name: person_id
         data_tests:

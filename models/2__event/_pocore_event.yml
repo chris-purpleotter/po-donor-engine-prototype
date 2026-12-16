@@ -36,8 +36,8 @@ models:
 
   - name: pocore_event__activity
     description: >
-      The event spine (DESIGN_pre_1_0.md §2). One row per event of any type (gift; experiment_assignment when that
-      input is on), shared columns only, with sequence labels computed once for every type. Each type's detail
+      The event spine (DESIGN_pre_1_0.md §2). One row per event of any type (gift; experiment_assignment and one
+      type per touch channel when those inputs are on), shared columns only, with sequence labels computed once for every type. Each type's detail
       stays in its own table, keyed by source_id (gifts: pocore_event__gift). next_gift_date, days_to_next_gift
       and days_observed look AHEAD of the event: outcomes, never features.
     columns:
@@ -54,10 +54,10 @@ models:
       - name: activity_type
         data_tests:
           - not_null
-          - accepted_values:
-              arguments: {values: ['gift', 'experiment_assignment']}
+          - pocore_accepted_touch_channels:
+              arguments: {also: ['gift', 'experiment_assignment']}
       - name: source_id
-        description: "The row's key in its type's detail table: gift_id for gifts, experiment_id|person_id for assignments."
+        description: "The row's key in its type's detail table: gift_id for gifts, experiment_id|person_id for assignments, touch_id for touches (pocore_event__touch)."
         data_tests: [not_null]
       - name: amount
         description: "Money on the event (the gift amount, negative for refunds as in the contract); null for types with none."
@@ -81,3 +81,16 @@ models:
       - name: days_observed
         description: "Days from this event to as_of: how long a next gift could have been seen. Read with days_to_next_gift (censoring)."
         data_tests: [not_null]
+
+  - name: pocore_event__touch
+    description: >
+      One row per touch (optional, touches_model): the touch detail table. Contract columns for touches dated on
+      or before as_of by people in pocore_entity__person. Sequence labels are on the spine (pocore_event__activity,
+      source_id = touch_id).
+    columns:
+      - name: touch_id
+        data_tests: [unique, not_null]
+      - name: person_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('pocore_entity__person'), field: person_id}

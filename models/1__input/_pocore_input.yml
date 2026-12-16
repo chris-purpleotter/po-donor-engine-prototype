@@ -177,3 +177,50 @@ models:
         data_type: date
         description: "The day the list was drawn. Results count gifts after this day."
         data_tests: [not_null]
+
+  - name: pocore_input__touches
+    description: >
+      Optional contract, enabled by var touches_model: every contact with a person (email sent, mail dropped,
+      call, event attended, petition signed), one row per touch, from whatever sources the client has. Channels
+      from a fixed list (pocore_engine_config__touch_channels). Only touches that happened: conform drops bounces,
+      failed sends and no-shows; email opens are not touches.
+    columns:
+      - name: touch_id
+        data_type: string
+        data_tests: [unique, not_null]
+      - name: person_id
+        data_type: string
+        description: "The person, as in people.person_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pocore_input__people')
+                field: person_id
+              config: {severity: warn}
+      - name: touch_date
+        data_type: date
+        data_tests: [not_null]
+      - name: touch_channel
+        data_type: string
+        description: "One of email, mail, call, sms, event, petition (pocore_engine_config__touch_channels)."
+        data_tests:
+          - not_null
+          - pocore_accepted_touch_channels
+      - name: direction
+        data_type: string
+        description: "'outbound' (we contacted them) or 'inbound' (they did something)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['outbound', 'inbound']
+      - name: campaign
+        data_type: string
+        description: "Optional: appeal, message or event name."
+      - name: source_system
+        data_type: string
+        data_tests: [not_null]
+      - name: source_record_id
+        data_type: string
+        data_tests: [not_null]

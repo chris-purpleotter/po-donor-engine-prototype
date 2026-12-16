@@ -4,13 +4,15 @@
   typed detail table (gifts: pocore_event__gift), keyed by source_id; join it when a question needs the detail.
 
   Types today: gift (every gift and refund in pocore_event__gift), experiment_assignment (when
-  experiment_assignments_model is set; only people in pocore_entity__person). A new type is a new CTE here plus
-  its own input and detail table; the labels below need no change.
+  experiment_assignments_model is set; only people in pocore_entity__person), and one type per touch channel
+  (email, mail, call, sms, event, petition) when touches_model is set (detail: pocore_event__touch). A new type
+  is a new CTE here plus its own input and detail table; the labels below need no change.
 
     activity_id     '<activity_type>:<source_id>', the same on every rebuild
-    source_id       the key of the row in the type's detail table (gift_id; experiment_id|person_id)
+    source_id       the key of the row in the type's detail table (gift_id; experiment_id|person_id; touch_id)
     amount          money on the event, null when the type has none
-    is_counted      the type's "real event" rule. gift: eligible and not a refund. experiment_assignment: always.
+    is_counted      the type's "real event" rule. gift: eligible and not a refund. experiment_assignment and
+                    touches: always (conform sends only touches that happened).
                     The sequence labels count only these rows.
 
   Sequence labels, all as of the event (nothing after it):
@@ -31,6 +33,7 @@
 #}
 
 {%- set has_assignments = var('experiment_assignments_model', none) is not none %}
+{%- set has_touches = var('touches_model', none) is not none %}
 
 with
 
@@ -75,12 +78,37 @@ experiment_assignment_activities as (
 
 {%- endif %}
 
+{%- if has_touches %}
+
+pocore_event__touch as (select * from {{ ref('pocore_event__touch') }}),
+
+-- activity_type = the channel, so the labels number each person's emails, mailings ... separately.
+touch_activities as (
+
+    select
+        {{ dbt.concat(["touch_channel", "':'", "touch_id"]) }}       as activity_id,
+        person_id,
+        touch_date                                                   as activity_date,
+        touch_channel                                                as activity_type,
+        touch_id                                                     as source_id,
+        cast(null as {{ pocore_helpers__type_money() }})             as amount,
+        true                                                         as is_counted
+    from pocore_event__touch
+
+),
+
+{%- endif %}
+
 activities as (
 
     select * from gift_activities
     {%- if has_assignments %}
     union all
     select * from experiment_assignment_activities
+    {%- endif %}
+    {%- if has_touches %}
+    union all
+    select * from touch_activities
     {%- endif %}
 
 ),

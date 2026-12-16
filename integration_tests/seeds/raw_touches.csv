@@ -1,0 +1,8 @@
+TouchId,ContactId,TouchDate,Kind,Campaign
+T01,D01,2024-11-05,Email Send,YE-2024 email 1
+T02,D01,2024-11-20,Email Send,YE-2024 email 2
+T03,D01,2024-12-10,Direct Mail,YE-2024 letter
+T04,D03,2024-06-10,Event Attended,Gala 2024
+T05,D02,2026-09-30,Petition,Clean water
+T06,D02,2026-10-01,Email Send,After as_of
+T07,ZZ99,2025-01-01,Email Send,Unknown person
