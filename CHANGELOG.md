@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Health heuristics look at KPI-eligible gifts only.** `possible_duplicate_gifts` and
+  `suspected_unlinked_recurring` (health check and the warn test) skip ineligible gifts: an employer's matching
+  gifts repeat the same amount, often on the same day, by nature. Demo with matching gifts: 7,962 -> 93 suspects
+  and 256 -> 14 duplicates (the rest were all matching gifts). The gifts relation passed to
+  `pocore_sql__suspected_unlinked_recurring` now needs `is_kpi_eligible`.
 - **Breaking: every finished table is named for its type.** `pocore__<type>__<grain>`, type one of entity,
   event, snapshot, cohort, interval, bridge, so the name says how a table may be used (DESIGN_pre_1_0.md §1); the
   client's foundation views follow (`foundation__<type>__<grain>`). Semantic model names don't change, so saved

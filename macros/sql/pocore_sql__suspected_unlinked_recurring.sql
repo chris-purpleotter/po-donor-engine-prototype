@@ -3,11 +3,12 @@
   Returns gift_id, person_id, gift_date, amount, pattern ('partial' | 'full').
     partial: same donor + amount as one of their RECURRING gifts, ~1 month apart
     full:    3+ one_time gifts of the identical amount at ~monthly intervals
-  "~ monthly" = 25 to 35 days apart. Refunds are ignored.
+  "~ monthly" = 25 to 35 days apart. Refunds and KPI-ineligible gifts are ignored: the check protects the KPIs,
+  and ineligible gifts (an employer's matching gifts) repeat the same amount monthly by nature.
   A gift can match both patterns, and then appears once per pattern.
   Used by the pocore_suspected_unlinked_recurring test (warn) and pocore_admin__health.
 
-    gifts_relation  any relation with gift_id, person_id, gift_date, amount, gift_type, is_refund
+    gifts_relation  any relation with gift_id, person_id, gift_date, amount, gift_type, is_refund, is_kpi_eligible
                     (the test passes the model it is attached to; health passes pocore_input__gifts)
 #}
 
@@ -17,6 +18,7 @@ with gifts as (
     select gift_id, person_id, gift_date, amount, gift_type
     from {{ gifts_relation }}
     where not is_refund
+      and is_kpi_eligible
 
 ),
 

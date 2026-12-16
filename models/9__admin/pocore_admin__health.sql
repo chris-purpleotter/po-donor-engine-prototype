@@ -96,6 +96,7 @@ possible_duplicates as (
         select person_id, gift_date, amount, count(*) as gifts_in_set
         from gifts_to_as_of
         where not is_refund
+          and is_kpi_eligible   -- the KPIs' gifts: an employer's same-day matching gifts are separate payments
         group by person_id, gift_date, amount
         having count(*) > 1
     ) as same_day_same_amount
@@ -179,7 +180,7 @@ checks as (
 
     union all
     select 'possible_duplicate_gifts', 'all',
-           'Real gifts by the same person on the same day for the same amount (extra copies): source duplicates?',
+           'KPI-eligible gifts by the same person on the same day for the same amount (extra copies): source duplicates?',
            cast(n as {{ float }}), cast(0 as {{ float }}),
            case when n > 0 then 'warn' else 'ok' end,
            cast(null as {{ str }})
