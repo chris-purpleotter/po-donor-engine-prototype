@@ -1,51 +1,13 @@
 {#
-  pocore_rollup__person__month_end_lookahead — what each person did AFTER each month-end (SPEC §4).
-  One row per person x month_end_date (the lookback's month-ends; each is the anchor of its windows). Experiment
-  readouts will use the same windows anchored on the client's assigned_date, in their own
-  model (DESIGN §9.6), not as extra rows here. Wide: one column per KPI x window. Windows are FIXED by the engine
-  (pocore_engine_config__kpi_windows(): 30/90/180/365; retained only 90/180/365), so every client gets
-  the same columns.
-
-  Gifts: KPI-eligible gifts from pocore_base__gift (refunds included, so revenue is net); the
-  flags is_qualifying / is_first_recurring_payment / is_recurring_payment come from there too.
-  Every window is (anchor, anchor + N days]: the month-end itself is NOT included (it belongs to
-  the looking-back side), day anchor + N is.
-
-  KPIs (per-person; rate or capped mean — the KPI rule):
-    gave_Nd     1 if a QUALIFYING gift arrives in (anchor, anchor + N days], else 0.
-                Qualifying = non-refund eligible gift that is one-time, OR the first
-                payment of a recurring schedule (a new sign-up). Routine recurring
-                payments don't count; upgrades don't count (day one).
-    started_monthly_Nd  1 if the person signs up to a NEW monthly plan (the first payment of a
-                recurring schedule) in (anchor, anchor + N days], else 0. Converting one-time
-                donors (or prospects) to monthly giving.
-    revenue_Nd  net eligible giving in the window, floored at 0 and capped at
-                `revenue_cap`. revenue_uncapped_Nd kept for descriptive use.
-    retained_Nd 1 if the donor is still an active sustainer on day anchor + N: a recurring
-                payment in the `recurring_active_days` (45) days up to and including that day.
-                The same rule that puts donors in the sustainer segment (D6). The headline
-                KPI for sustainers, where "gave a qualifying gift" is the wrong question.
-                Needs N > recurring_active_days (only gifts after the anchor are looked at),
-                so there is no retained_30d.
-    is_complete_Nd  the whole window has elapsed by as_of. Incomplete windows are
-                    partial and must never be treated as final.
-    next_gave_date  the date of the first QUALIFYING gift in the 1095 days after the month-end (the
-                    longest window); null if none. The same gifts gave_Nd counts, so gave_Nd = 1
-                    exactly when next_gave_date <= anchor + N days.
-    days_to_next_gift   days from the month-end to next_gave_date; null if none.
-    days_observed   days from the month-end to as_of, at most 1095: how long we have watched. A null
-                    days_to_next_gift means "no gift in days_observed days", never "never gave"
-                    (survival data: the time to the event plus how long we watched).
-
-  LONG-RUN windows (pocore_engine_config__long_windows(): 730, 1095 days; v0.11.0): gave_Nd,
-  revenue_uncapped_Nd and is_complete_Nd only, with the same definitions. Not KPI windows: no
-  baselines, power or test options are built for them.
+  Outcomes after each month-end (the lookback's rows). Every window is (month_end_date, month_end_date + N days]:
+  the month-end day itself is excluded, day N is included.
+  A null days_to_next_gift means no qualifying gift in days_observed days, not "never gave".
 #}
 
 {%- set windows = pocore_engine_config__kpi_windows() -%}
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
 {%- set long_windows = pocore_engine_config__long_windows() -%}
-{%- set max_lookahead = long_windows | max -%}  {#- longest window of all (1095): bounds the gift join, next_gave_date and days_observed -#}
+{%- set max_lookahead = long_windows | max -%}  {#- longest window: bounds the gift join, next_gave_date and days_observed -#}
 {%- set revenue_cap = var('revenue_cap') -%}
 {%- if revenue_cap is none -%}
     {{ exceptions.raise_compiler_error("po_core: revenue_cap must be a number (it caps per-person revenue so outliers don't swamp means); null is not allowed") }}
@@ -65,7 +27,7 @@ month_ends as (
 
 ),
 
--- Eligible gifts (refunds included) with the engine's gift-level definitions (pocore_base__gift).
+-- Refunds stay in: revenue is net of them.
 eligible_gifts as (
 
     select
@@ -78,17 +40,14 @@ eligible_gifts as (
 
 ),
 
--- Each anchor joined to the person's gifts in the longest window after it (the join), then each
--- column narrows to its own window with a `gift_date <= anchor + N days` condition. A person with
--- no gifts in range keeps their row (left join): 0 for flags and revenue, null next_gave_date.
--- retained_Nd looks only at the last recurring_active_days of its window:
--- [anchor + N - recurring_active_days, anchor + N], the same test as is_recurring_active.
+-- The join takes the longest window; each column narrows to its own N.
+-- retained_Nd: a recurring payment in the last recurring_active_days of the window (same rule as is_recurring_active).
 outcomes as (
 
     select
         month_ends.person_id,
         month_ends.month_end_date,
-        min(case when eligible_gifts.is_qualifying then eligible_gifts.gift_date end)    as next_gave_date,  -- the join stops at 1095 days
+        min(case when eligible_gifts.is_qualifying then eligible_gifts.gift_date end)    as next_gave_date,
         {%- for w in windows %}
         max(case when eligible_gifts.is_qualifying
                   and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
@@ -106,8 +65,6 @@ outcomes as (
         {%- endif %}
         {%- if not loop.last %},{% endif %}
         {%- endfor %}
-        {#- long-run windows: gave and revenue only (a Jinja comment: the leading comma below
-            must not land inside a SQL comment) #}
         {%- for w in long_windows %},
         max(case when eligible_gifts.is_qualifying
                   and eligible_gifts.gift_date <= cast({{ dbt.dateadd('day', w, 'month_ends.month_end_date') }} as date)
@@ -124,7 +81,6 @@ outcomes as (
 
 )
 
--- Cap revenue (floor 0, ceiling revenue_cap) and mark which windows have fully elapsed by as_of.
 select
     person_id,
     month_end_date,

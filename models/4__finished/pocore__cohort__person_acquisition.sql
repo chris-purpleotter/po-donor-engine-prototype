@@ -1,32 +1,7 @@
 {#
-  pocore__cohort__person_acquisition — ONE ROW PER NEW DONOR (v0.13.0): what it cost to recruit
-  them. Every cost number in the cohort tables comes from here. Always built (no module): without
-  spend, the cost columns are null.
-
-    first_gift_date          date of the donor's first gift (the semantic model's time)
-    acquisition_year         fiscal year of the donor's first gift
-    first_gift_band          the engine's first-gift band of that gift (as on the month-end table; never changes)
-    first_monthly_month      month of the first recurring payment (= month 1 of pocore__cohort__person_sustainer_month);
-    first_monthly_year       and its fiscal year. Null for donors who never gave monthly. Converted donors
-                             (started_monthly false) have them too.
-    is_paid_acquisition      acquisition_cost above $0
-    days_to_first_gift       days from the person's created date (people.created_at) to their first gift: 0 = the
-                             same day, negative = the gift came first. Time to first gift (PO Benchmarks).
-    time_to_first_gift_band  days_to_first_gift in bands (pocore_engine_config__bands)
-    has_gift_history         created on or after the earliest first gift in the data: all their giving since they
-                             signed up is in the data. False = they signed up before the gift history starts, so
-                             days_to_first_gift may be too long (an earlier gift isn't in the data).
-    acquisition_channel      people.acquisition_channel ('unknown' when empty)
-    started_monthly          the first gift was a recurring payment
-    acquisition_cost         from spend (spend_model): the channel's spend in that fiscal year /
-                             the channel's new donors that year. Null without spend for that channel-year.
-                             Always this arithmetic (0.24.0 removed the per-person cost: clients rarely know
-                             it, and mixing the two over-allocated spend). A vendor paid per sign-up is loaded
-                             as spend. Used by every cohort, first-gift and monthly.
-
-  By fiscal year, not month: spend and first payments often fall in different months (sign up in
-  March, first payment in April). Spend for a channel-year with no new donors is not allocated
-  (see the test assert_spend_allocation). Individuals only, like every cohort.
+  One row per new individual donor. acquisition_cost = the channel's spend in the donor's acquisition
+  fiscal year / the channel's new donors that year (fiscal year, not month: spend and first gifts often
+  land in different months). Null without spend. Spend in a channel-year with no new donors is not allocated.
 #}
 
 {%- set has_spend = var('spend_model', none) is not none -%}
@@ -41,7 +16,6 @@ pocore__entity__person as (select * from {{ ref('pocore__entity__person') }}),
 
 pocore__cohort__person_sustainer_month as (select * from {{ ref('pocore__cohort__person_sustainer_month') }}),
 
--- One row per sustainer: their month 1.
 sustainer_starts as (
 
     select person_id, start_month as first_monthly_month, start_year as first_monthly_year

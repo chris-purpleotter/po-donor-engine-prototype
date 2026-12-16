@@ -1,26 +1,10 @@
 {{ config(enabled=pocore_client_config__module_enabled('experiment')) }}
 
 {#
-  pocore__cohort__person_experiment — ONE ROW PER TEST x PERSON (v0.18.0): each person on a test list, which
-  side they were on, and what they did after the list was drawn. Tests come from config
-  (module__experiment.tests); who was on which side comes from the client (pocore_input__experiment_assignment).
-  Assignments for a test id that isn't configured are left out.
-
-  The outcome uses the SAME definitions as the segment outcomes (pocore_rollup__person__month_end_lookahead),
-  anchored on assigned_date instead of a month-end: gifts in (assigned_date, assigned_date + window_days].
-    outcome            1/0 for the test's measure:
-                         gave             a qualifying gift (one-time, or the first payment of a new monthly plan)
-                         started_monthly  the first payment of a new monthly plan
-                         retained         a monthly payment in the recurring_active_days up to the window's last day
-    revenue            net eligible giving in the window, floored at 0 and capped at revenue_cap
-    revenue_uncapped   the same, not capped
-    gave_before        1/0: a qualifying gift in the 365 days up to and including assigned_date
-                       (were the two sides alike before the test?)
-    result_date        assigned_date + window_days: the outcome is final from this day
-    is_complete        result_date <= as_of
-
-  Gifts are not cut at as_of here: rows that are not complete yet can show partial outcomes, and
-  pocore__entity__experiment only reports rates once every row of a test is complete.
+  One row per test x person on a configured test (module__experiment.tests): their side (from the client's
+  assignments; the engine never draws the split) and what they did in (assigned_date, assigned_date + window_days].
+  Outcome definitions match pocore_rollup__person__month_end_lookahead.
+  Rows that aren't complete yet (is_complete false) show partial outcomes.
 #}
 
 {%- set tests = pocore_client_config__experiment_tests() -%}
@@ -34,7 +18,7 @@ pocore_input__experiment_assignment as (select * from {{ ref('pocore_input__expe
 
 pocore__event__gift as (select * from {{ ref('pocore__event__gift') }}),
 
--- One row per configured test. With no tests configured: an empty table with the same columns.
+-- No tests configured: an empty table with the same columns.
 tests as (
     {%- if tests | length == 0 %}
     select cast(null as {{ dbt.type_string() }}) as experiment_id, cast(null as {{ dbt.type_string() }}) as measure,
@@ -50,8 +34,7 @@ tests as (
     {%- endif %}
 ),
 
--- The client's assignments for configured tests, with each test's measure and window.
--- result_date = assigned_date + window_days.
+-- Assignments for a test id that isn't configured are dropped.
 assigned as (
 
     select
@@ -68,7 +51,7 @@ assigned as (
 
 ),
 
--- KPI-eligible gifts (refunds included, as negative amounts), any date.
+-- Refunds are included as negative amounts.
 eligible_gifts as (
 
     select person_id, gift_date, amount, is_qualifying, is_recurring_payment, is_first_recurring_payment
@@ -77,14 +60,8 @@ eligible_gifts as (
 
 ),
 
--- Per test x person, from all their gifts:
---   outcome           1 if any gift in (assigned_date, result_date] meets the test's measure:
---                       gave             is_qualifying
---                       started_monthly  is_first_recurring_payment
---                       retained         is_recurring_payment, and also no earlier than
---                                        result_date - recurring_active_days (still paying at the end)
---   revenue_uncapped  net amount of every gift in (assigned_date, result_date]
---   gave_before       1 if a qualifying gift in (assigned_date - 365 days, assigned_date]
+-- The window excludes assigned_date itself. retained = a recurring payment in the last
+-- recurring_active_days of the window (still paying at the end).
 outcomes as (
 
     select
@@ -120,7 +97,7 @@ select
     assigned.window_days,
     assigned.result_date,
     outcomes.outcome,
-    -- floored at 0 (net refunds) and capped at revenue_cap, so one big gift can't decide a test
+    -- floored at 0 and capped at revenue_cap, so one big gift can't decide a test
     {{ pocore_helpers__clamp('outcomes.revenue_uncapped', 0, revenue_cap) }}                  as revenue,
     outcomes.revenue_uncapped,
     outcomes.gave_before,

@@ -1,11 +1,11 @@
 version: 2
 
-# MODULE experiment: finished tables (schema `pocore`), built when the module is on. Keys tested, relationships declared (entities) and tested.
+# Built only when module__experiment is enabled.
 
 models:
   - name: pocore__cohort__person_experiment
     description: >
-      One row per test x person: the side they were on (test / control), and what they did in the window after assigned_date, with the same definitions as the segment outcomes (DESIGN §9.6).
+      One row per test x person: their side (test / control) and what they did in the window after assigned_date.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -21,6 +21,7 @@ models:
                   - test
                   - control
       - name: outcome
+        description: 1/0 for the test's measure (gave, started_monthly or retained) in the window.
         data_tests:
           - not_null
       - name: person_id
@@ -38,13 +39,14 @@ models:
                 to: ref('pocore__entity__experiment')
                 field: experiment_id
       - name: is_complete
+        description: result_date <= as_of. False = the outcome may still change.
       - name: assigned_date
       - name: result_date
+        description: assigned_date + window_days.
   - name: pocore__entity__experiment
     description: >
-      One row per test in module__experiment.tests: people on each side, and (once the window has passed for everyone) each side's rate, the difference with its range, whether it is real (result), and the
-      extra capped revenue. Checks: was the control share what was intended, and were the two sides alike before the test (gave in the 365 days before)? Both true = is_trustworthy. The engine reads the
-      client's split; it never draws one (DESIGN §9.6). The readout values are DIMENSIONS of the test (shown, never summed or recalculated under a filter).
+      One row per configured test: each side's rate, the difference with its range, and the result, once the
+      window has passed for everyone. Readout values are per test; don't sum them or recompute them under a filter.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -55,8 +57,7 @@ models:
         data_tests:
           - not_null
       - name: result
-        description: >
-          'lift', 'drop', 'no_difference', or 'not_finished' (the window hasn't passed for everyone).
+        description: not_finished until the window has passed for everyone.
         data_tests:
           - not_null
           - accepted_values:
@@ -74,6 +75,7 @@ models:
       - name: test_people
       - name: control_people
       - name: control_share
+        description: control_people / all people on the test.
       - name: is_finished
       - name: test_rate
       - name: control_rate
@@ -81,13 +83,19 @@ models:
       - name: difference_low
       - name: difference_high
       - name: test_revenue_per_person
+        description: Capped at revenue_cap.
       - name: control_revenue_per_person
       - name: extra_revenue
+        description: (test - control revenue per person) * test_people.
       - name: test_gave_before_rate
+        description: Share who made a qualifying gift in the 365 days up to assigned_date.
       - name: control_gave_before_rate
       - name: is_split_as_intended
+        description: control_share is within split_tolerance of intended_control_pct.
       - name: is_balanced
+        description: The gave-before rates differ by no more than the margin of error (same z as the readout).
       - name: is_trustworthy
+        description: is_split_as_intended and is_balanced; null until both sides have people.
       - name: first_assigned_date
       - name: last_assigned_date
       - name: result_date

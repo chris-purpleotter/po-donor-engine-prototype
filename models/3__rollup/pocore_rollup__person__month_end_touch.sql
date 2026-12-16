@@ -1,19 +1,8 @@
 {{ config(enabled=var('touches_model', none) is not none) }}
 {#
-  pocore_rollup__person__month_end_touch — ONE ROW PER PERSON x MONTH-END (the lookback's rows): contact pressure
-  as of each month-end, for the channels in module__touches.channels. Looking BACK only (features).
-
-  Per listed channel:
-    <channel>_count_3m          touches in the 3 calendar months ending at the month-end
-    <channel>_count_12m         touches in the 12 calendar months ending at the month-end
-    days_since_last_<channel>   days from the person's latest touch on or before the month-end; null when none
-
-  Coverage: a channel's history starts at module__touches.coverage_start.<channel>, or its earliest touch. A count
-  is null unless its whole window is on or after that date; days_since_last is null before it. Null means "we
-  can't know", never zero.
-
-  Cost: touches are totalled per person x channel x month first, then laid alongside the month-end rows and
-  windowed, so a touch is never copied onto every later month-end (DESIGN_touches.md, spike).
+  Touch counts and recency per person x month-end (the lookback's rows) for module__touches.channels.
+  A value is null, not 0, when its window starts before the channel's coverage start
+  (module__touches.coverage_start, else the channel's earliest touch).
 #}
 {%- set settings = pocore_client_config__module('touches') -%}
 {%- set channels = settings.channels -%}
@@ -41,7 +30,6 @@ listed_touches as (
     where touch_channel in ({% for channel in channels %}'{{ channel }}'{{ ", " if not loop.last }}{% endfor %})
 ),
 
--- Where each channel's history starts: the setting, else its earliest touch.
 coverage as (
     select
         touch_channel,
@@ -61,7 +49,6 @@ coverage as (
     group by touch_channel
 ),
 
--- Touches per person x channel x calendar month.
 monthly_touches as (
     select
         person_id,
@@ -73,7 +60,8 @@ monthly_touches as (
     group by person_id, touch_channel, {{ dbt.datediff("cast('1970-01-01' as date)", "touch_date", "month") }}
 ),
 
--- Every month-end row once per listed channel, with no touches of its own.
+-- One zero-touch row per month-end per channel, stacked with the monthly touches below so the
+-- window functions count back by month without copying touches onto every later month-end.
 month_end_rows as (
     select
         pocore_rollup__person__month_end_lookback.person_id,
@@ -112,8 +100,7 @@ windowed as (
     from stacked
 ),
 
--- Only the month-end rows, with coverage applied: a window counts only if it starts on or after the channel's
--- coverage start (the window's first day is the first of the month 2 or 11 months back).
+-- Keep the month-end rows; a count is null unless its window's first day is on or after coverage start.
 per_channel as (
     select
         windowed.person_id,
@@ -146,7 +133,7 @@ group by pocore_rollup__person__month_end_lookback.person_id, pocore_rollup__per
 
 {%- else %}
 
--- no listed channels: the keys only
+-- no channels listed: keys only
 month_end_keys as (select person_id, month_end_date from pocore_rollup__person__month_end_lookback)
 
 select * from month_end_keys

@@ -1,10 +1,7 @@
 {{ config(enabled=var('touches_model', none) is not none) }}
 {#
-  pocore_base__touch — ONE ROW PER TOUCH: the touch detail table (DESIGN_pre_1_0.md §2). Touches dated on or
-  before as_of, by people in pocore_base__person (a touch whose person isn't in people is warned about at the
-  input and left out here, so every touch on the spine has a person).
-  The sequence labels (number per channel, days since the last gift, next gift) are on the spine,
-  pocore_base__activity, where activity_type = touch_channel and source_id = touch_id.
+  One row per touch dated by as_of. Touches whose person isn't in pocore_base__person are dropped
+  (the input only warns). Sequence labels are on pocore_base__activity.
 #}
 {%- if var('touches_model', none) is not none %}
 

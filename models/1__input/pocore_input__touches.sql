@@ -1,13 +1,5 @@
 {{ config(enabled=var('touches_model', none) is not none) }}
--- Contract gate for touches (optional): every contact with a person, from any source. One row per touch.
---   touch_id          unique
---   person_id         from identity, as with gifts
---   touch_date        the day it happened (an email's send date, a mailing's drop date, the day they signed)
---   touch_channel     one of pocore_engine_config__touch_channels() (lower case; conform maps the source's words)
---   direction         'outbound' (we contacted them) or 'inbound' (they did something: signed, attended, called)
---   campaign          optional: appeal, message or event name
---   source_system, source_record_id   lineage
--- Only touches that happened: conform drops bounces, failed sends and no-shows. Email opens are not touches.
+-- One row per contact with a person that happened (no bounces, failed sends, no-shows or email opens).
 {%- if var('touches_model', none) is not none %}
 select
     cast(touch_id as {{ dbt.type_string() }})          as touch_id,
@@ -20,6 +12,6 @@ select
     cast(source_record_id as {{ dbt.type_string() }})  as source_record_id
 from {{ pocore_client_config__input_model("touches") }}
 {%- else %}
--- disabled: no touches_model (models are parsed even when disabled, so the ref above must not run)
+-- disabled models are still parsed, so the ref above must not render
 select 1 as placeholder
 {%- endif %}

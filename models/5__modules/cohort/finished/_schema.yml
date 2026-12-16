@@ -1,12 +1,10 @@
 version: 2
 
-# MODULE cohort: finished tables (schema `pocore`), always built. Keys tested, relationships declared (entities) and tested.
-
 models:
   - name: pocore__cohort__person_sustainer_month
     description: >
-      One row per sustainer x month since their first recurring payment (month 1), for months that have started by as_of: gave (a real recurring payment that month), amount (net recurring revenue), is_observed
-      (the month is over). Donor-level: restarts keep the original start.
+      One row per sustainer x calendar month since their first recurring payment (month 1), for months started by
+      as_of. A stop and restart keeps the original start.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -22,21 +20,23 @@ models:
                 to: ref('pocore__entity__person')
                 field: person_id
       - name: start_month
-        description: The month the monthly gift started (the cohort).
+        description: Month of the first recurring payment.
       - name: month_number
-        description: 'Months since the start: 1 is the start month.'
+        description: 1 is the start month.
         data_tests:
           - not_null
       - name: is_observed
+        description: The month has ended on or before as_of.
         data_tests:
           - not_null
       - name: start_year
       - name: gave
+        description: At least one recurring payment that month (refunds don't count).
       - name: month_start
   - name: pocore__cohort__person_donor_age
     description: >
-      One row per donor x age (module__cohort.value_horizons_months, months since the first gift): given_to_date (net eligible giving in [first gift date, first gift date + age), uncapped), capped_given_to_date (the same, lowered to the cohort's 95th-percentile cap_amount), gave_again (another
-      qualifying gift in that window), is_observed (the whole window has happened). Every donor has a row for every age.
+      One row per donor x age (months since first gift, from module__cohort.value_horizons_months). Every donor has
+      a row for every age; the window is [first_gift_date, window_end).
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -45,9 +45,11 @@ models:
               - age_months
     columns:
       - name: given_to_date
+        description: Net KPI-eligible giving in the window, all gift types, refunds subtracted. Uncapped.
         data_tests:
           - not_null
       - name: is_observed
+        description: The whole window has happened.
         data_tests:
           - not_null
       - name: person_id
@@ -60,22 +62,21 @@ models:
       - name: cohort_year
       - name: age_months
       - name: gave_again
+        description: Another qualifying gift in the window after the first (one-time, or a new recurring start; not routine payments).
       - name: first_gift_date
       - name: window_end
       - name: cap_amount
         description: >
-          The cohort's cap at this age: the 95th percentile of given_to_date over the cohort's observed donors who gave
-          more than $0 (nearest rank). Null until someone has given.
+          95th percentile (nearest rank) of given_to_date over the cohort_year's observed donors above $0, per age.
+          Null until someone has given.
       - name: capped_given_to_date
         description: given_to_date lowered to cap_amount where above it.
         data_tests:
           - not_null
   - name: pocore__cohort__person_lead_age
     description: >
-      One row per lead x age (3, 6, 12, 24, 36, 60 months since sign-up): did the lead make a first gift inside
-      [created_date, created_date + age)? A lead is an individual with a created date and no gift on or before it.
-      is_observed: the whole window has happened. Every lead has a row for every age. Lead-to-donor conversion
-      (PO Benchmarks).
+      One row per lead x age (3, 6, 12, 24, 36, 60 months since sign-up). A lead is an individual with a created
+      date and no gift on or before it. Every lead has a row for every age.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -95,25 +96,22 @@ models:
       - name: signup_year
       - name: age_months
       - name: window_end
+        description: created_date + age_months; the window is [created_date, window_end).
       - name: first_gift_date
-        description: Their first gift; null if they never gave.
+        description: Null if they never gave.
       - name: converted
         description: The first gift falls inside the window.
         data_tests: [not_null]
       - name: is_observed
+        description: The whole window has happened.
         data_tests: [not_null]
       - name: has_gift_history
-        description: Signed up on or after the earliest first gift in the data. False = their conversion is unknown (an earlier gift isn't in the data).
+        description: Signed up on or after the earliest gift in the data. False = conversion unknown; filter to true.
         data_tests: [not_null]
   - name: pocore__cohort__channel_payback
     description: >
-      One row per acquisition channel x recruiting year (no rows without recruitment costs in the data). Did recruiting
-      through the channel pay for itself, and how fast? cost_per_new_donor next to raised_per_donor at 3 / 6 / 12 / 24
-      months (everything given since the first gift, per donor), and payback_months (the first month raised per donor
-      reached the cost). Only finished numbers: a checkpoint is null until every donor in the row has reached it, so a
-      row never mixes finished and unfinished donors. Before the cost of looking after donors. The numbers are
-      DIMENSIONS of the channel-year (shown, never summed: payback is a search over months, not a sum), like the
-      experiment readout.
+      One row per acquisition channel x recruiting year, donors with a recruitment cost only (no rows without
+      spend_model). Numbers are null until every donor in the row has reached that month; don't sum them across rows.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -122,7 +120,7 @@ models:
               - recruiting_year
     columns:
       - name: acquisition_channel
-        description: people.acquisition_channel ('unknown' when empty).
+        description: "'unknown' when empty."
         data_tests:
           - not_null
       - name: recruiting_year
@@ -130,24 +128,17 @@ models:
         data_tests:
           - not_null
       - name: new_donors
-        description: New donors with a recruitment cost, recruited that year through the channel.
       - name: cost_per_new_donor
-        description: >
-          Their recruitment cost / new_donors: the channel's spend that year / its new donors that year, or the client's
-          own per-person cost.
+        description: The channel's spend that year / its new donors that year.
       - name: raised_per_donor_3m
-        description: Everything they gave in the 3 months from their first gift / new_donors. Null until every donor has reached 3 months.
+        description: Net giving (all types, refunds subtracted) in the 3 months from each first gift / new_donors. Null until every donor has reached 3 months.
       - name: raised_per_donor_6m
         description: As raised_per_donor_3m, 6 months.
       - name: raised_per_donor_12m
-        description: >
-          Everything they gave in the 12 months from their first gift (one-time and monthly, refunds subtracted) /
-          new_donors. Null until every donor has reached 12 months.
+        description: As raised_per_donor_3m, 12 months.
       - name: raised_per_donor_24m
         description: As raised_per_donor_12m, 24 months.
       - name: payback_months
-        description: >
-          The first month (since the first gift) by which raised per donor reached cost_per_new_donor. Null = not paid
-          back in the months_finished so far.
+        description: First finished month in which raised per donor reached cost_per_new_donor. Null = not paid back yet.
       - name: months_finished
         description: How many months every donor in the row has reached (up to 60).

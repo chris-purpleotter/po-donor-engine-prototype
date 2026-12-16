@@ -1,28 +1,10 @@
-{#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
-
+{#- Always built: the cohort module has no switch. -#}
 {#
-  pocore__cohort__person_sustainer_month — ONE ROW PER SUSTAINER x MONTH SINCE THEY STARTED.
-
-    start_month    calendar month of the donor's first recurring payment (= month 1)
-    month_number   1, 2, 3 ... up to the longest of module__cohort.survival_months and
-                   module__cohort.ltv_horizons_months
-    gave           at least one real recurring payment that calendar month
-    amount         net recurring revenue that month (refunds of recurring gifts subtract)
-    is_observed    the month has fully happened (ends on or before as_of)
-
-  Only months that have started by as_of get a row, so a sustainer who started this month
-  still counts as a starter (one row, is_observed = false).
-
-  Sustainer = donor-level, not schedule-level: a donor who stops and restarts (a new
-  schedule) keeps their original start; their later payments count as "still giving".
-  Revenue is recurring payments only (one-time gifts from sustainers are not sustainer LTV).
-  Individuals only, KPI-eligible gifts only (consistent with the other metrics).
-
-  Months are counted on the calendar, not from the payment day: a first payment on 28 March makes
-  March month 1 and April month 2. Inputs: pocore__event__gift, pocore__entity__person.
+  One row per sustainer (individual) x calendar month since their first recurring payment (month 1), for months
+  started by as_of. Donor-level: a stop and restart keeps the original start. Recurring payments only, net of
+  recurring refunds; one-time gifts don't count.
 #}
 
-{#- the longest horizon anyone asks for: survival_months and ltv_horizons_months are both lists -#}
 {%- set max_months = (pocore_client_config__module('cohort').survival_months + pocore_client_config__module('cohort').ltv_horizons_months) | max -%}
 
 with
@@ -31,8 +13,6 @@ pocore__event__gift as (select * from {{ ref('pocore__event__gift') }}),
 
 pocore__entity__person as (select * from {{ ref('pocore__entity__person') }}),
 
--- Recurring gifts and recurring refunds of individuals, up to as_of, tagged with their calendar
--- month. is_payment = a real payment (not a refund, more than $0).
 recurring_gifts as (
 
     select
@@ -49,8 +29,7 @@ recurring_gifts as (
 
 ),
 
--- One row per sustainer: the month of their first real recurring payment (month 1). A refund
--- alone never starts anyone.
+-- A refund alone never starts anyone.
 starts as (
 
     select person_id, min(month_start) as start_month
@@ -60,8 +39,6 @@ starts as (
 
 ),
 
--- One row per sustainer x calendar month with any recurring activity: net amount (refunds
--- subtract) and the number of real payments.
 gift_months as (
 
     select
@@ -74,7 +51,6 @@ gift_months as (
 
 ),
 
--- 1 .. max_months
 month_numbers as (
 
     select cast(generated_number as {{ dbt.type_int() }}) as month_number
@@ -82,8 +58,7 @@ month_numbers as (
 
 ),
 
--- Every sustainer x month number, with that month's first day: month n starts n - 1 months after
--- start_month. Months after as_of are dropped in the final where clause.
+-- Calendar months: a first payment on 28 March makes March month 1 and April month 2.
 sustainer_months as (
 
     select
@@ -104,13 +79,12 @@ select
     sustainer_months.month_start,
     coalesce(gift_months.payments, 0) > 0                                         as gave,
     coalesce(gift_months.amount, 0)                                               as amount,
-    -- month n is over when the first day of the NEXT month is at most the day after as_of
-    -- (i.e. the month's last day is on or before as_of)
+    -- observed = the month's last day is on or before as_of
     cast({{ dbt.dateadd('month', 1, 'sustainer_months.month_start') }} as date)
         <= cast({{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }} as date)          as is_observed
 from sustainer_months
 left join gift_months
     on  gift_months.person_id    = sustainer_months.person_id
     and gift_months.month_start = sustainer_months.month_start
--- only months that have started by as_of (the current month is kept, is_observed = false)
+-- the current month is kept (is_observed = false), so this month's starters count
 where sustainer_months.month_start <= {{ pocore_client_config__as_of_date() }}

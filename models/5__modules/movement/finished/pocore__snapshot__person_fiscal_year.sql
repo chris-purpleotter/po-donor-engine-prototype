@@ -1,46 +1,12 @@
-{#- Always built, whatever the module switch says: the switch turns off only the module's summary tables (DESIGN_foundation_semantic.md, step 2: dbt v2 can't build a project whose metrics sit on a switched-off semantic model). -#}
+{#- Always built: the movement module has no switch. -#}
 {#
-  pocore__snapshot__person_fiscal_year — ONE ROW PER PERSON x FISCAL YEAR (the donor JOURNEY), from the fiscal year the person
-  first appears (created or first gift, whichever is earlier) to the current fiscal year.
-  Individuals only; deceased people
-  are kept, because they gave in those years.
+  One row per individual x fiscal year, from the year they first appear (created or first gift, whichever
+  is earlier) to the current year. Deceased people are kept.
 
-  What happened in each person's year, and where they were on their journey:
-    gave / gifts / amount_given   that year's KPI-eligible giving (SUMMABLE across years and people);
-                                  amount_given is net of every refund dated that year, even in a year
-                                  with no gift, so it ties to eligible_gift_amount by fiscal year
-    last_year_*                   the person's own previous year (null in their first year):
-                                  amount_given (for the dollar bridge: upgrade / downgrade / lost),
-                                  was_new, and the same-period columns
-    gave_same_period / amount_given_same_period
-                                  that year's giving up to same_period_end_date (as_of moved into
-                                  the year), to compare a year in progress with the same point
-                                  last year
-    giving_change                 for people who gave last year: up / same / down (gave this year,
-                                  more / the same / less than last year) or stopped (Lost). Null
-                                  for everyone else. Revenue minus last year's revenue, split by
-                                  it, is the dollar bridge.
-    has_full_history              5+ years of giving data before this year (New / Reactivated
-                                  are over-counted in the first years of any dataset)
-    movement_status               New / Second year / Continuing / Reactivated /
-                                  Reactivated - second year (they gave), Lost (gave last year,
-                                  not this year), Not giving (gave before, not last year or
-                                  this year), Never given (no gift yet)
-    stage                         lifecycle stage at stage_date: the fiscal year's last month-end
-                                  (for the current year: the latest month-end)
-    stage_1y_ago / _2y_ago / _3y_ago   the stage 12 / 24 / 36 months before stage_date
-                                  (null before the snapshot history starts)
-
-  The donor journey (Sankey): filter ONE fiscal_year and count people by stage_1y_ago -> stage.
-  Clicking a flow gives the people behind it.
-
-  How a year they gave gets its status: look back at the person's previous giving year (prev_year) and the one
-  before that (prev_prev_year), counting only years they gave (at least one real, non-refund gift). The gap between
-  giving years decides this year's status (1 = gave last year too; 2-4 = Reactivated; 5+ or none = New); when they
-  also gave last year, the gap before LAST year decides Second year (after New), Reactivated - second year (after
-  Reactivated) or Continuing.
-
-  Inputs: pocore__event__gift, pocore__entity__person, pocore__snapshot__person_month_end (lifecycle stage at each month-end), pocore__entity__date.
+  movement_status in a year they gave (at least one non-refund gift), by years since their previous giving year:
+    none or 5+ = New; 2-4 = Reactivated; 1 = decided by the gap before last year's gift:
+      none or 5+ = Second year; 2-4 = Reactivated - second year; 1 = Continuing.
+  In a year they didn't give: gave last year = Lost; gave in an earlier year = Not giving; never = Never given.
 #}
 
 with
@@ -53,15 +19,13 @@ pocore__snapshot__person_month_end as (select * from {{ ref('pocore__snapshot__p
 
 pocore__entity__date as (select * from {{ ref('pocore__entity__date') }}),
 
--- Each fiscal year's last day, or as_of for the year in progress (the date table ends at as_of):
--- the table's time in MetricFlow, so its metrics land in their own metric_time__fiscal_year.
+-- The date table ends at as_of, so the current year ends at as_of.
 fiscal_year_ends as (
     select fiscal_year, max(date_day) as fiscal_year_end_date
     from pocore__entity__date
     group by fiscal_year
 ),
 
--- Individuals (who they are: the person entity).
 people as (
 
     select person_id, created_at
@@ -70,8 +34,7 @@ people as (
 
 ),
 
--- Their KPI-eligible gifts and refunds, with the gift's fiscal year and same_period_end_date: as_of moved into that
--- fiscal year (as_of itself in the current year; a Feb 29 as_of becomes Feb 28 in other years).
+-- same_period_end_date: as_of moved into the gift's fiscal year (a Feb 29 as_of becomes Feb 28 in other years).
 gifts as (
 
     select
@@ -90,8 +53,7 @@ gifts as (
 
 ),
 
--- One row per person x fiscal year they gave in (at least one real, non-refund gift), with the person's previous two
--- GIVING years (not calendar years: gaps are skipped).
+-- prev_year / prev_prev_year are previous GIVING years, not calendar years.
 giving_years as (
 
     select
@@ -109,8 +71,7 @@ giving_years as (
 
 ),
 
--- Years with refunds but no real gift (a refund landing after the year it refunds): not a giving year,
--- but the money still counts, so amount_given ties to the gift metrics (eligible_gift_amount).
+-- Refund-only years are not giving years, but the refunds still count in amount_given.
 refund_only_years as (
 
     select
@@ -124,7 +85,6 @@ refund_only_years as (
 
 ),
 
--- The years each person gave, with their donor_status in that year (rules in the header).
 giving as (
 
     select
@@ -149,8 +109,6 @@ bounds as (
     select {{ pocore_helpers__fiscal_year(pocore_client_config__as_of_date()) }} as current_year
 ),
 
--- Each person's first fiscal year on the journey: the earlier of their created year and first gift
--- year. cohort_year = the first gift year (null if they never gave).
 starts as (
 
     select
@@ -169,7 +127,7 @@ starts as (
 
 ),
 
--- Every person x every fiscal year from their start to now (the series allows up to 200 years).
+-- generate_series(200): supports up to 200 years of history.
 person_years as (
 
     select
@@ -184,7 +142,6 @@ person_years as (
 
 ),
 
--- The month-end that represents each fiscal year: its last month-end in the snapshot history.
 year_dates as (
 
     select {{ pocore_helpers__fiscal_year('month_end_date') }} as fiscal_year, max(month_end_date) as stage_date
@@ -212,7 +169,7 @@ with_giving as (
         (giving.person_id is not null)                                               as gave,
         coalesce(giving.amount_given_same_period, refund_only_years.amount_given_same_period, 0) as amount_given_same_period,
         coalesce(giving.gave_same_period, false)                                     as gave_same_period,
-        -- every person has a row in every year from their start, so the previous row is last year
+        -- no gaps in person_years, so the previous row is last year
         lag(coalesce(giving.amount_given, refund_only_years.amount_given, 0)) over (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_amount_given,
         lag(coalesce(giving.donor_status = 'New', false)) over (
@@ -221,10 +178,8 @@ with_giving as (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_amount_given_same_period,
         lag(coalesce(giving.gave_same_period, false)) over (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_gave_same_period,
-        -- the first year anyone gave, for has_full_history
+        -- across everyone, not per person
         min(person_years.cohort_year) over ()                                        as first_giving_year,
-        -- the latest year they gave BEFORE this one (null = never gave before): decides Lost vs
-        -- Not giving vs Never given in the years they didn't give
         max(case when giving.person_id is not null then person_years.fiscal_year end) over (
             partition by person_years.person_id order by person_years.fiscal_year
             rows between unbounded preceding and 1 preceding)                   as last_gave_year_before,
@@ -254,8 +209,6 @@ select
     with_giving.amount_given_same_period,
     cast({{ dbt.dateadd('year', '(with_giving.fiscal_year - bounds.current_year)', pocore_client_config__as_of_date()) }} as date) as same_period_end_date,
     (with_giving.fiscal_year - with_giving.first_giving_year >= 5)             as has_full_history,
-    -- gave this year: the yearly status. Otherwise: gave last year -> Lost; gave some earlier year
-    -- -> Not giving; never gave -> Never given
     case
         when with_giving.gave                                       then with_giving.donor_status
         when with_giving.last_gave_year_before = with_giving.fiscal_year - 1  then 'Lost'
@@ -287,9 +240,7 @@ left join year_dates
 left join stages as stages_now
     on stages_now.person_id = with_giving.person_id and stages_now.month_end_date = year_dates.stage_date
 {%- for n in [1, 2, 3] %}
--- the month-end N years before stage_date: first day of stage_date's month, moved 12N - 1 months
--- back, minus one day. Done via the first of the month so Feb 28 2025 maps to Feb 29 2024 (a
--- plain dateadd of 12N months would give Feb 28 2024, which is not a month-end)
+-- month-end N years back, via the first of the month so Feb 28 2025 maps to Feb 29 2024 (a month-end)
 left join stages as stages_{{ n }}y_ago
     on  stages_{{ n }}y_ago.person_id = with_giving.person_id
     and stages_{{ n }}y_ago.month_end_date = cast({{ dbt.dateadd('day', -1,

@@ -1,23 +1,16 @@
 version: 2
 
-# BASE: the engine's own definitions, one row per thing, before any rollup. Internal (pocore_internal).
-#   ENTITY rows (pocore_base__person): one row per thing that exists, with its attributes as they are now.
-#     Reads input only; everything downstream reads people from here.
-#   EVENT rows (pocore_base__gift, __touch, __activity): one row per thing that happened, labelled with the
-#     engine's definitions. No aggregation. The rollups and finished tables read events ONLY from here.
+# BASE: the engine's own definitions, one row per person or event, no aggregation.
 
 models:
   - name: pocore_base__person
-    description: "One row per person: contract attributes and lineage, joined once. The slot for engine-standard person attributes."
+    description: "One row per person who exists by as_of (created, or has a gift, by then)."
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id']}
 
   - name: pocore_base__gift
-    description: >
-      One row per gift: every gift and refund in the contract, eligible or not. The gift's own
-      columns (amount, type, refund, eligibility, lineage) plus the engine's
-      gift-level definitions below. The single source of those definitions, so they can't drift.
+    description: "One row per gift dated by as_of, refunds and ineligible gifts included, with the engine's gift-level flags."
     columns:
       - name: gift_id
         data_tests: [unique, not_null]
@@ -27,31 +20,25 @@ models:
           - relationships:
               arguments: {to: ref('pocore_base__person'), field: person_id}
       - name: is_qualifying
-        description: "Counts as 'gave' (measure `gave`): eligible, not a refund, and one-time or the first payment of a recurring schedule (a new sign-up). Routine recurring payments are false."
+        description: "Counts as 'gave': eligible, not a refund, and one-time or the first payment of a recurring schedule. Later recurring payments are false."
       - name: is_recurring_payment
-        description: "An eligible, non-refund recurring payment (measure `retained`, sustainer status)."
+        description: "Any eligible, non-refund recurring payment."
       - name: is_first_recurring_payment
-        description: "The first eligible payment we can see in a recurring schedule: a new monthly sign-up (measure `started_monthly`)."
+        description: "The first eligible, non-refund payment we can see in a recurring schedule: a new sign-up."
       - name: gift_number
         description: "1, 2, 3 ... among the person's eligible, non-refund gifts, by date then gift_id. Null for refunds and ineligible gifts."
-      - name: is_first_gift
-        description: "gift_number = 1: the person's first eligible, non-refund gift."
       - name: previous_gift_date
         description: "The date of the person's previous eligible, non-refund gift. Null for the first gift."
-      - name: days_since_previous_gift
-        description: "Days from previous_gift_date to this gift."
       - name: is_reactivation_gift
-        description: "A win-back: an eligible, non-refund gift more than 365 days (pocore_engine_config__active_days) after the person's previous one. First gifts never count."
+        description: "An eligible, non-refund gift more than pocore_engine_config__active_days() (365) days after the person's previous one. False for first gifts."
 
   - name: pocore_base__activity
     description: >
-      The event spine (DESIGN_pre_1_0.md §2). One row per event of any type (gift; experiment_assignment and one
-      type per touch channel when those inputs are on), shared columns only, with sequence labels computed once for every type. Each type's detail
-      stays in its own table, keyed by source_id (gifts: pocore_base__gift). next_gift_date, days_to_next_gift
-      and days_observed look AHEAD of the event: outcomes, never features.
+      One row per event of any type (gift; experiment_assignment and one type per touch channel when those
+      inputs are on), shared columns only, with sequence labels. Each type's detail is in its own table, joined on source_id.
     columns:
       - name: activity_id
-        description: "'<activity_type>:<source_id>', the same on every rebuild."
+        description: "'<activity_type>:<source_id>', stable across rebuilds."
         data_tests: [unique, not_null]
       - name: person_id
         data_tests:
@@ -66,39 +53,32 @@ models:
           - pocore_accepted_touch_channels:
               arguments: {also: ['gift', 'experiment_assignment']}
       - name: source_id
-        description: "The row's key in its type's detail table: gift_id for gifts, experiment_id|person_id for assignments, touch_id for touches (pocore_base__touch)."
+        description: "Key in the type's detail table: gift_id, experiment_id|person_id, or touch_id."
         data_tests: [not_null]
       - name: amount
-        description: "Money on the event (the gift amount, negative for refunds as in the contract); null for types with none."
+        description: "Gift amount (negative for refunds); null for other types."
       - name: is_counted
-        description: "The type's 'real event' rule. gift: eligible and not a refund. experiment_assignment: always true. Sequence labels count only these."
+        description: "Gift: eligible and not a refund. All other types: always true. Sequence labels count only these rows."
         data_tests: [not_null]
       - name: previous_month_end_date
-        description: "The last month-end before the event's month: joins pocore__snapshot__person_month_end (person_id, month_end_date) for the person's state before the event."
+        description: "Last month-end before the event's month. Join to pocore__snapshot__person_month_end for the person's state before the event."
         data_tests: [not_null]
       - name: activity_number
-        description: "1, 2, 3 ... among the person's counted events of this type, by date then activity_id. Null when not counted. Equals gift_number for gifts."
+        description: "1, 2, 3 ... among the person's counted events of this type, by date then activity_id. Null when not counted."
       - name: previous_same_type_date
-        description: "Date of the person's previous counted event of this type (same-day events in activity_id order). Equals previous_gift_date for gifts."
-      - name: days_since_previous_same_type
-        description: "Days from previous_same_type_date to this event."
+        description: "Date of the person's previous counted event of this type (same-day events ordered by activity_id)."
       - name: last_gift_date
-        description: "The person's latest counted gift on an earlier day (same-day gifts excluded)."
-      - name: days_since_last_gift
-        description: "Days from last_gift_date to this event. Null when the person had no earlier gift."
+        description: "The person's latest counted gift on a strictly earlier day."
       - name: next_gift_date
-        description: "LOOK-AHEAD (outcome). The person's first counted gift on a later day, up to as_of."
+        description: "Look-ahead (outcome, not a feature): the person's first counted gift on a strictly later day, up to as_of."
       - name: days_to_next_gift
-        description: "LOOK-AHEAD (outcome). Days from this event to next_gift_date; null when none was seen."
+        description: "Look-ahead (outcome, not a feature). Null when no next gift was seen."
       - name: days_observed
-        description: "Days from this event to as_of: how long a next gift could have been seen. Read with days_to_next_gift (censoring)."
+        description: "Days from this event to as_of: how long a next gift could have been seen (censoring)."
         data_tests: [not_null]
 
   - name: pocore_base__touch
-    description: >
-      One row per touch (optional, touches_model): the touch detail table. Contract columns for touches dated on
-      or before as_of by people in pocore_base__person. Sequence labels are on the spine (pocore_base__activity,
-      source_id = touch_id).
+    description: "Optional (var touches_model): one row per touch dated by as_of whose person is in pocore_base__person."
     columns:
       - name: touch_id
         data_tests: [unique, not_null]

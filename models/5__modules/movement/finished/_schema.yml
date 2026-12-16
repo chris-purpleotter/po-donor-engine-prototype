@@ -1,13 +1,10 @@
 version: 2
 
-# MODULE movement: finished tables (schema `pocore`), always built. Keys tested, relationships declared (entities) and tested.
-
 models:
   - name: pocore__snapshot__person_fiscal_year
     description: >
-      The donor journey: one row per person x fiscal year (individuals; from the year they first appear to now). That year's giving (gave, gifts, amount_given: net of every refund dated that year, so it ties to the gifts), movement_status (New / Second year / Continuing
-      / Reactivated / Reactivated - second year / Lost / Not giving / Never given), and the stage at the year's last month-end and 1, 2, 3 years before. For a Sankey, filter ONE fiscal_year and count people
-      by stage_1y_ago -> stage.
+      One row per individual x fiscal year, from the year they first appear to now: that year's giving,
+      movement_status, and lifecycle stage now and 1, 2, 3 years before.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -23,15 +20,13 @@ models:
                 to: ref('pocore__entity__person')
                 field: person_id
       - name: fiscal_year
-        description: >
-          Fiscal year, named by the calendar year it ends in. In MetricFlow use metric_time__fiscal_year: this table's
-          time is fiscal_year_end_date, so each row lands in its own fiscal year.
+        description: Named by the calendar year it ends in.
       - name: fiscal_year_end_date
-        description: >
-          The fiscal year's last day, or as_of for the year in progress. The table's time in MetricFlow.
+        description: The fiscal year's last day, or as_of for the year in progress.
         data_tests:
           - not_null
       - name: cohort_year
+        description: Fiscal year of the first gift; null if they never gave.
       - name: stage
       - name: is_partial_year
       - name: movement_status
@@ -49,36 +44,28 @@ models:
                   - Not giving
                   - Never given
       - name: stage_date
-        description: >
-          The month-end the stage describes: the fiscal year's last month-end (the latest month-end for the current year).
+        description: The month-end the stage describes - the fiscal year's last month-end, or the latest for the current year.
       - name: stage_1y_ago
-        description: >
-          Lifecycle stage 12 months before stage_date. Null before the snapshot history starts or before the person existed.
+        description: Stage 12 months before stage_date (2y / 3y likewise). Null before the snapshot history starts or before the person existed.
       - name: gave
+        description: At least one non-refund gift that year.
       - name: stage_2y_ago
       - name: stage_3y_ago
       - name: giving_change
         description: >
-          For people who gave last year: up / same / down (gave this year, more / the same / less than last year) or
-          stopped (gave nothing this year: movement_status Lost). Null for everyone else. fiscal_year_revenue_change
-          split by it is the dollar bridge: up = upgrade, down = downgrade, stopped = revenue lost.
+          Only for people who gave last year: up / same / down (amount_given vs last year) or stopped (did not
+          give this year). Null for everyone else.
         data_tests:
           - accepted_values:
               arguments:
                 values: [up, same, down, stopped]
       - name: has_full_history
         description: >
-          5+ years of giving data before this fiscal year, so New and Reactivated are reliable (the first years of any
-          dataset over-count New). The same for every row of a year.
+          5+ years of giving data (anyone's) before this fiscal year. Without it New and Reactivated are over-counted.
       - name: same_period_end_date
-        description: >
-          as_of moved into this fiscal year (as_of itself for the year in progress): the end of the "same period" that
-          gave_same_period and amount_given_same_period cover. The same for every row of a year.
+        description: as_of moved into this fiscal year; the end of the period gave_same_period and amount_given_same_period cover.
       - name: last_year_amount_given
-        description: amount_given the year before (null in the person's first year).
+        description: Null in the person's first year (same for the other last_year_ columns).
       - name: last_year_was_new
-        description: Last year's movement_status was New (null in the person's first year).
       - name: last_year_amount_given_same_period
-        description: amount_given_same_period the year before (null in the person's first year).
       - name: last_year_gave_same_period
-        description: gave_same_period the year before (null in the person's first year).

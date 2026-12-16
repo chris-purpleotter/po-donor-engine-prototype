@@ -1,42 +1,11 @@
 {{ config(enabled=pocore_client_config__module_enabled('experiment')) }}
 
 {#
-  pocore__entity__experiment — ONE ROW PER TEST (v0.18.0): did the test side do something different from
-  the control side?
-  Every test in module__experiment.tests gets a row, even before anyone is assigned to it.
-
-    experiment_id, experiment_label, segment_id, measure, window_days, intended_control_pct   from config
-    test_people, control_people     people on each side
-    control_share                        control_people / all people on the test
-    first_assigned_date, last_assigned_date
-    result_date                            last_assigned_date + window_days: results are final from this day
-    is_finished                            result_date <= as_of, and both sides have people
-  Finished numbers only (null until is_finished):
-    test_rate, control_rate         share of each side whose outcome is 1 (pocore__cohort__person_experiment)
-    rate_difference                        test_rate - control_rate
-    difference_low, difference_high        rate_difference -/+ z * se, where z is the z for
-                                           module__experiment.alpha (two-sided) and se the two-proportion standard error
-                                           with the two sides pooled: sqrt(p (1 - p) (1/n_test + 1/n_control)),
-                                           p = both sides' outcomes / both sides' people
-    result                                 'lift' (difference_low > 0), 'drop' (difference_high < 0),
-                                           'no_difference', or 'not_finished'
-    test_revenue_per_person, control_revenue_per_person   capped (revenue_cap), in the window
-    extra_revenue                          (test - control revenue per person) * test_people
-  Checks (were the two sides drawn fairly?), available as soon as people are assigned:
-    test_gave_before_rate, control_gave_before_rate   share who gave in the 365 days before the list
-    is_split_as_intended                   |control_share - intended_control_pct / 100| <= split_tolerance
-    is_balanced                            the gave-before difference is within z * se (same formula)
-    is_trustworthy                         is_split_as_intended and is_balanced (null until both sides
-                                           have people)
-
-  The pooled standard error, in words: if the test made no difference, both sides share one true
-  rate p, best estimated from everyone together. The spread of (test rate - control rate) is then
-  sqrt(p (1 - p) (1/n_test + 1/n_control)); z of those either side of the difference is the range.
-  A range entirely above 0 is a lift, entirely below 0 a drop. The same formula, on gave_before,
-  checks that the two sides were alike before the test.
-
-  Input: pocore__cohort__person_experiment (one row per test x person). Settings: module__experiment.tests
-  (via pocore_client_config__experiment_tests), module__experiment.split_tolerance and module__experiment.alpha.
+  One row per configured test (module__experiment.tests), even before anyone is assigned: did the test side do
+  something different from control? Readout numbers are null until is_finished (last person's window ended by
+  as_of and both sides have people); the fairness checks are filled as soon as both sides have people.
+  Range = difference -/+ z * pooled two-proportion standard error, z from module__experiment.alpha (two-sided).
+  'lift' = range entirely above 0, 'drop' = entirely below 0.
 #}
 
 {%- set tests = pocore_client_config__experiment_tests() -%}
@@ -50,8 +19,7 @@ with
 
 pocore__cohort__person_experiment as (select * from {{ ref('pocore__cohort__person_experiment') }}),
 
--- One row per configured test (so a test shows up before anyone is assigned). With no tests
--- configured: an empty table with the same columns.
+-- No tests configured: an empty table with the same columns.
 tests as (
     {%- if tests | length == 0 %}
     select cast(null as {{ dbt.type_string() }}) as experiment_id, cast(null as {{ dbt.type_string() }}) as experiment_label,
@@ -71,7 +39,6 @@ tests as (
     {%- endif %}
 ),
 
--- Per test: people, outcomes, capped revenue and gave-before counts on each side, and dates.
 sides as (
 
     select
@@ -92,8 +59,6 @@ sides as (
 
 ),
 
--- Every configured test with its side totals (counts 0 when nobody is assigned yet).
--- Finished = the last person's window has passed, and both sides have people.
 joined as (
 
     select
@@ -122,8 +87,7 @@ joined as (
 
 ),
 
--- Rates per side, the pooled rate (both sides together), and 1/n_test + 1/n_control.
--- All null unless both sides have people. *_raw = before the is_finished gate in the final select.
+-- *_raw = before the is_finished gate in the final select.
 rates as (
 
     select
@@ -146,7 +110,7 @@ rates as (
 
 ),
 
--- Margin = z * pooled standard error, for the outcome and for the gave-before check.
+-- z * sqrt(p (1 - p) (1/n_test + 1/n_control)), p pooled across both sides
 margins as (
 
     select
@@ -175,7 +139,6 @@ select
     case when is_finished then test_rate_raw end                                        as test_rate,
     case when is_finished then control_rate_raw end                                        as control_rate,
     case when is_finished then test_rate_raw - control_rate_raw end                   as rate_difference,
-    -- the range: rate_difference -/+ rate_margin
     case when is_finished then test_rate_raw - control_rate_raw - rate_margin end     as difference_low,
     case when is_finished then test_rate_raw - control_rate_raw + rate_margin end     as difference_high,
     case
@@ -186,7 +149,6 @@ select
     end                                                                                      as result,
     case when is_finished then cast(test_revenue as {{ float }}) / test_people end as test_revenue_per_person,
     case when is_finished then cast(control_revenue as {{ float }}) / control_people end as control_revenue_per_person,
-    -- the per-person revenue difference, scaled up to everyone on the test side
     case when is_finished then
         (cast(test_revenue as {{ float }}) / test_people
          - cast(control_revenue as {{ float }}) / control_people) * test_people end as extra_revenue,
@@ -198,7 +160,7 @@ select
     -- 1e-9: a float tolerance, so equal rates with a zero margin still count as balanced
     case when gave_before_margin is not null then
         abs(test_gave_before_rate - control_gave_before_rate) <= gave_before_margin + 1e-9 end as is_balanced,
-    -- the two checks above repeated (a column can't be referenced in the same select)
+    -- repeats the two checks above (can't reference a column alias in the same select)
     case when test_people > 0 and control_people > 0 then
         abs(cast(control_people as {{ float }}) / (test_people + control_people)
             - intended_control_pct / 100) <= {{ settings.split_tolerance }}

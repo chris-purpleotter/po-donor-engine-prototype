@@ -1,24 +1,11 @@
 version: 2
 
-# The engine's finished tables (pocore__*): the STAR. Two dimensions (person, date) and three facts, plus one optional fact:
-#   pocore__event__activity            the event spine: one row per event of any type (gifts included), shared columns
-#   pocore__event__gift                "what happened": one row per gift; sum freely over people AND time
-#   pocore__snapshot__person_month_end   "where they stood": a moment; sum across people at ONE month-end only
-#   pocore__event__spend               acquisition spend per month x channel x vendor (no rows without spend_model)
-# No business opinions: join the dimensions (person_id; a date to date_day). The client's own people and gift
-# columns are copied into pocore__entity__person / pocore__event__gift with their own names.
-# Grain = the table name; keys are tested unique; every foreign key is tested.
-#
-# The client's foundation is a view over each of these (foundation__<grain>), and the SEMANTIC LAYER (MetricFlow:
-# semantic models, metrics, saved queries) is the YAML on those views: both live in integration_reference/, which
-# clients copy. This file keeps only descriptions and tests (DESIGN_foundation_semantic.md, "Revision 2026-12-14").
+# Keys are tested unique and every foreign key is tested. Clients read these through foundation__* views.
 
 models:
   - name: pocore__entity__person
     description: >
-      DIMENSION. One row per person: everyone in the `people` contract, with or without gifts.
-      Who they are now (contract attributes, current values) and
-      where the record came from (source_system, source_record_id). No state or measures.
+      One row per person in the `people` contract, gifts or not, with current attribute values and lineage.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id']}
@@ -26,45 +13,37 @@ models:
       - name: person_id
         data_tests: [not_null]
       - name: created_at
-        description: "When the person was added: created_at from the client's people input."
       - name: person_type
       - name: is_deceased
       - name: household_id
-        description: "The person's household from the people contract; person_id when the client has none."
+        description: "person_id when the client has no household."
         data_tests: [not_null]
       - name: is_segment_population
-        description: "Everyone who isn't deceased, organisations included: who a client's own segments start from."
+        description: "Not deceased, organisations included: the population for a client's own segments."
       - name: is_standard_segment_population
-        description: "The individuals in is_segment_population: who the standard segments (is_std_* on pocore__snapshot__person_month_end) start from, and the report's group builder counts."
+        description: "Individuals who aren't deceased: the population for the is_std_* segments."
       - name: region
       - name: acquisition_channel
-        description: "How the person was recruited, in the client's own words (one per person)."
+        description: "In the client's own words; one per person."
       - name: acquisition_theme
       - name: source_system
-        description: "Lineage: the system this person record came from."
       - name: source_record_id
-        description: "Lineage: the record's id in source_system."
   - name: pocore__event__spend
     description: >
-      PERIODIC FACT (v0.13.0; no rows without spend_model). One row per month x channel x vendor:
-      acquisition spend as the client reported it, summed (vendor 'unspecified' where none was given),
-      with the month's fiscal_year. Adds up freely. Cost per new donor is worked out from it in the
-      cohort module (pocore__cohort__person_acquisition), by channel and fiscal year.
+      One row per month x channel x vendor: reported acquisition spend, summed. No rows without spend_model.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['month', 'channel', 'vendor']}
     columns:
       - name: month
-        description: "The month the money was spent."
       - name: channel
-        description: "Same values as person.acquisition_channel: compare spend and new donors by channel, never join them."
+        description: "Same values as acquisition_channel on pocore__entity__person: compare by channel, don't join."
       - name: vendor
   - name: pocore__event__activity
     description: >
-      EVENT SPINE. One row per event of any type (gift; experiment_assignment and touch channels when those inputs are on): shared
-      columns and sequence labels computed once for every type. Each type's detail is in its own table, joined on
-      source_id (gifts: pocore__event__gift). amount adds up freely within one activity_type; next_gift_date,
-      days_to_next_gift and days_observed look ahead of the event (outcomes, never features).
+      One row per event of any type (gifts; experiment assignments and touches when those inputs are on). Each type's
+      detail is joined on source_id. amount adds up only within one activity_type. next_gift_date, days_to_next_gift
+      and days_observed are outcomes, never features.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['activity_id']}
@@ -72,7 +51,7 @@ models:
       - name: activity_id
         data_tests: [not_null]
       - name: stage_before
-        description: "Lifecycle stage at the month-end before the event, never null ('not_yet_on_file', 'before_history' when there is no row; pocore_sql__stage_before)."
+        description: "Lifecycle stage at the month-end before the event; 'not_yet_on_file' or 'before_history' when there is no snapshot row."
         data_tests: [not_null]
       - name: person_id
         data_tests:
@@ -80,8 +59,8 @@ models:
               arguments: {to: ref('pocore__entity__person'), field: person_id}
   - name: pocore__event__touch
     description: >
-      EVENT DETAIL (optional, touches_model). One row per touch: email sent, mail dropped, call, event attended,
-      petition signed. Contract columns only; sequence labels are on pocore__event__activity (source_id = touch_id).
+      One row per touch; built only when touches_model is set. Sequence labels are on pocore__event__activity
+      (source_id = touch_id).
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['touch_id']}
@@ -94,11 +73,8 @@ models:
               arguments: {to: ref('pocore__entity__person'), field: person_id}
   - name: pocore__event__gift
     description: >
-      TRANSACTION FACT. One row per gift: every gift and refund in the `gifts` contract, eligible
-      or not, so totals tie exactly to the input. Contract columns, lineage,
-      and the engine's gift-level definitions: is_qualifying (counts as "gave"),
-      is_recurring_payment, gift_number / is_first_gift, is_reactivation_gift,
-      days_since_previous_gift, and stage_at_gift. Amounts add up freely over any period.
+      One row per gift or refund dated on or before as_of, eligible or not, so totals tie to the input.
+      Amounts add up over any period.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['gift_id']}
@@ -115,40 +91,31 @@ models:
       - name: is_refund
       - name: is_kpi_eligible
       - name: is_qualifying
-        description: "Counts as 'gave' (KPI gave): eligible, not a refund, and one-time or the first payment of a recurring schedule (a new sign-up). Routine recurring payments are false."
+        description: "Counts as 'gave': eligible, not a refund, and one-time or the first payment of a recurring schedule. Later recurring payments are false."
       - name: is_first_recurring_payment
-        description: "The first eligible payment we can see in a recurring schedule: a new monthly sign-up (measure started_monthly)."
+        description: "Eligible payment on its schedule's earliest payment date in the data: a new monthly sign-up."
       - name: is_recurring_payment
-        description: "Eligible, non-refund recurring payment (the basis of sustainer status and the retained KPI)."
+        description: "Any eligible, non-refund recurring payment."
       - name: gift_number
-        description: "1, 2, 3 ... among the person's eligible, non-refund gifts. Null for refunds and ineligible gifts."
+        description: "1, 2, 3 ... over the person's eligible, non-refund gifts; null for refunds and ineligible gifts."
       - name: is_first_gift
-        description: "The person's first eligible, non-refund gift: counting these by period = new donors acquired."
+        description: "The person's first eligible, non-refund gift."
       - name: is_reactivation_gift
         description: "Eligible, non-refund gift more than 365 days after the person's previous one."
       - name: fiscal_year
-        description: "The gift's fiscal year (fiscal_year_start_month). With person_id, the key to pocore__snapshot__person_fiscal_year."
+        description: "Named by the year it ends in. With person_id, the key to pocore__snapshot__person_fiscal_year."
         data_tests: [not_null]
       - name: previous_month_end_date
-        description: "The month-end before the gift's month. With person_id, the key to pocore__snapshot__person_month_end (no row there when stage_at_gift is not_yet_on_file or before_history)."
+        description: "The month-end before the gift's month. With person_id, the key to pocore__snapshot__person_month_end."
         data_tests: [not_null]
       - name: stage_at_gift
-        description: "The person's lifecycle stage at the last month-end before the gift. Never null: 'not_yet_on_file' when they had no record then, 'before_history' when that month-end is before the snapshot history starts (pocore_sql__stage_before)."
+        description: "Lifecycle stage at the month-end before the gift's month; 'not_yet_on_file' when they had no row then, 'before_history' when that month-end is before the snapshot history."
         data_tests: [not_null]
   - name: pocore__snapshot__person_month_end
     description: >
-      SNAPSHOT FACT (a moment). One row per person x month-end (the last snapshot_lookback_months
-      month-ends, from when the person existed). Looking BACK: state as of that date from earlier
-      gifts only (derived values next to ingredients). Looking AHEAD:
-      outcomes in the 30/90/180/365 days after it (gave_<N>d, revenue_<N>d, retained_<N>d for 90+,
-      is_complete_<N>d), and the next gift as survival data: next_gave_date / days_to_next_gift (first
-      qualifying gift in the 1095 days after, or null) with days_observed (days watched, at most 1095).
-      Long run (v0.11.0): gave_730d / gave_1095d, revenue_uncapped_730d / _1095d, is_complete_730d /
-      _1095d (within 2 and 3 years; same definitions, not test windows).
-      Never sum across month-ends; sum across people at one month-end.
-      For prediction models: features are the looking-back columns only. The looking-ahead columns (every
-      *_<N>d column, is_complete_*, next_gave_date, days_to_next_gift, days_observed) are targets; using one as a
-      feature leaks the answer.
+      One row per person x month-end over the last snapshot_lookback_months, from the person's created month.
+      Sum across people at one month-end, never across month-ends. Looking-ahead columns (*_<N>d, is_complete_*,
+      next_gave_date, days_to_next_gift, days_observed) are outcomes, never model features.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id', 'month_end_date']}
@@ -159,57 +126,52 @@ models:
           - relationships:
               arguments: {to: ref('pocore__entity__person'), field: person_id}
       - name: month_end_date
-        description: "The month-end this row describes the person at."
         data_tests: [not_null]
       - name: next_gave_date
-        description: "The first qualifying gift in the 1095 days after month_end_date (the same gifts gave_<N>d counts); null if none in days_observed days. Looking ahead: a target, never a feature."
+        description: "First qualifying gift within 1095 days after month_end_date; null if none within days_observed."
       - name: days_to_next_gift
-        description: "Days from month_end_date to next_gave_date; null if no qualifying gift within days_observed days. With days_observed, this is survival data (time to the event, how long we watched): never average only the non-null rows."
+        description: "Days to next_gave_date; null if none within days_observed. Survival data: don't average only the non-null rows."
       - name: days_observed
-        description: "Days from month_end_date to as_of, at most 1095: how long the engine has watched this row. days_to_next_gift is never more than this."
+        description: "Days from month_end_date to as_of, capped at 1095."
         data_tests: [not_null]
       - name: gave_1095d
-        description: "1 if a qualifying gift arrived within 1095 days (3 years) after month_end_date (long run, v0.11.0; the same rule as gave_<N>d). Also gave_730d. Check is_complete_1095d."
+        description: "1 if a qualifying gift arrived within 1095 days after month_end_date, else 0. Same for gave_730d. Check is_complete_1095d."
       - name: lifecycle_stage
-        description: "The person's lifecycle stage at the month-end."
       - name: previous_lifecycle_stage
-        description: "The lifecycle stage at the person's previous month-end; null at their first month-end. Where people came from: entered this month-end (months_since_stage_entered = 0) by previous_lifecycle_stage (v0.22.0)."
+        description: "Stage at the person's previous month-end; null at their first."
       - name: stage_entered_month_end
-        description: "The first month-end of the person's current unbroken run in lifecycle_stage."
+        description: "First month-end of the current unbroken run in lifecycle_stage."
         data_tests: [not_null]
       - name: months_since_stage_entered
-        description: "Months from stage_entered_month_end to month_end_date: 0 = entered at this month-end (who entered a stage: lifecycle_stage = X and months_since_stage_entered = 0, which also counts people at their first month-end). A lower bound when is_stage_entered_before_data."
+        description: "0 = entered at this month-end. Count entrants with lifecycle_stage = X and this = 0 (previous_lifecycle_stage <> X misses people at their first month-end). A minimum when is_stage_entered_before_data."
         data_tests: [not_null]
       - name: stage_tenure_band
-        description: "months_since_stage_entered in bands (engine band config): Entered this month, 1 - 2 months, 3 - 5 months, 6 - 11 months, 1 - 2 years, 2 years+."
         data_tests:
           - accepted_values:
               arguments: {values: ['Entered this month', '1 - 2 months', '3 - 5 months', '6 - 11 months', '1 - 2 years', '2 years+']}
       - name: is_stage_entered_before_data
-        description: "True when the run starts at the first month-end the engine looks at and the person may have existed before it: the real entry is earlier and unknown, so months_since_stage_entered is only a minimum. Leave these rows out of 'how long' numbers."
+        description: "The run starts at the first month-end in the data and the person existed before it, so the real entry date is unknown. Leave these out of 'how long' numbers."
         data_tests: [not_null]
       - name: is_std_prospect
-        description: "Standard segment: in the standard segment population (pocore__entity__person.is_standard_segment_population: individuals, not deceased) and a prospect at the month-end. Likewise is_std_new, is_std_active, is_std_lapsed, is_std_deep_lapsed and is_std_sustainer for those stages."
+        description: "is_standard_segment_population and lifecycle_stage = 'prospect'. Same for is_std_new, _active, _lapsed, _deep_lapsed, _sustainer."
       - name: is_new_donor
       - name: is_reactivated
       - name: first_gift_band
       - name: lifetime_giving_band
       - name: is_complete_30d
       - name: is_complete_90d
-        description: "True when the 90 days after month_end_date have fully happened by as_of. Rows where this is false have partial outcomes: never treat them as final. (Same for each window.)"
+        description: "False while the 90 days after month_end_date haven't all passed by as_of: outcomes are partial. Same for each window."
       - name: is_complete_180d
       - name: is_complete_365d
       - name: gave_90d
-        description: "1 when the person gave a qualifying gift in the 90 days after month_end_date, else 0. A dimension too, to split any snapshot metric into givers and non-givers. (Same for each window.)"
+        description: "1 if a qualifying gift arrived within 90 days after month_end_date, else 0. Same for each window."
       - name: gave_30d
       - name: gave_180d
       - name: gave_365d
   - name: pocore__entity__date
     description: >
-      DIMENSION. One row per day, from the earliest gift or snapshot month to as_of: month start/end, calendar year,
-      quarter and month, fiscal_year, is_month_end, is_latest_month_end, is_complete_month (false for the
-      partial latest month). Join a fact's date to
-      date_day to group by any period, or pin the month-end snapshot to one moment.
+      One row per day from the earliest gift, snapshot month or person created date to as_of. Join a fact's date
+      to date_day to group by any period.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['date_day']}
@@ -217,18 +179,16 @@ models:
       - name: date_day
         data_tests: [not_null]
       - name: fiscal_year
-        description: "The fiscal year the day falls in (var fiscal_year_start_month), named by the calendar year it ends in. MetricFlow's custom granularity: group any metric by metric_time__fiscal_year."
+        description: "Named by the calendar year it ends in (var fiscal_year_start_month)."
       - name: is_complete_month
-        description: "The day's month has ended by as_of (data through). False for the partial latest month: drop or label it when reporting by month."
+        description: "False for the partial latest month: drop or label it when reporting by month."
 
 
 
   - name: pocore__cohort__person_acquisition
     description: >
-      One row per new donor (v0.13.0): what it cost to recruit them, the one source of every cost number in the
-      cohort tables. acquisition_cost = the channel's spend in the donor's acquisition fiscal year / the channel's
-      new donors that year (spend_model); null without spend for that channel-year. Always this arithmetic: there
-      is no per-person cost (removed in 0.24.0). Used by every cohort, first-gift and monthly.
+      One row per new individual donor. acquisition_cost = the channel's spend in the acquisition fiscal year /
+      the channel's new donors that year; null without spend.
     data_tests:
       - pocore_unique_combination:
           arguments:
@@ -243,23 +203,22 @@ models:
                 to: ref('pocore__entity__person')
                 field: person_id
       - name: first_gift_date
-        description: The donor's first gift (metric_time for the metrics below).
         data_tests: [not_null]
       - name: acquisition_year
       - name: first_gift_band
-        description: "The engine's band of the first gift's amount (as first_gift_band on the month-end table, which never changes once the first gift is made). Here so one-row-per-person and one-row-per-year tables can filter by it."
+        description: "Band of the first gift's amount; same as first_gift_band on the month-end table."
       - name: started_monthly
-        description: "The first gift was a recurring payment (true), or one-time (false; a later monthly donor converted)."
+        description: "True if the first gift was a recurring payment; false if one-time, including donors who later went monthly."
       - name: first_monthly_month
-        description: "Month of the first recurring payment (month 1 of pocore__cohort__person_sustainer_month). Null for donors who never gave monthly."
+        description: "Month of the first recurring payment; null if never monthly."
       - name: first_monthly_year
         description: "Fiscal year of first_monthly_month."
       - name: is_paid_acquisition
-        description: "acquisition_cost above $0."
+        description: "acquisition_cost > 0; false when it is null."
       - name: days_to_first_gift
-        description: "Days from the person's created date to their first gift: 0 = the same day, negative = the gift came first. Null without a created date."
+        description: "Days from created date to first gift: 0 = same day, negative = gift came first. Null without a created date."
       - name: time_to_first_gift_band
-        description: "days_to_first_gift in bands (pocore_engine_config__bands). Mostly 'Same day' means the created date is the day a gift was entered, not a sign-up date."
+        description: "Mostly 'Same day' usually means the created date is when a gift was entered, not a sign-up date."
         data_tests: [not_null]
       - name: has_gift_history
         description: "Created on or after the earliest first gift in the data. False = signed up before the gift history starts, so days_to_first_gift may be too long."

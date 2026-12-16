@@ -1,59 +1,45 @@
 version: 2
 
-# ROLLUP: one row per person per month-end, aggregated from the entity and event layers only
-# (pocore_base__person, pocore_base__gift).
-# _month_end_lookback / _lookahead: a MOMENT (as of / after a month-end): never sum across time.
+# One row per person per month-end: never sum a value across month-ends.
 
 models:
   - name: pocore_rollup__person__month_end_lookback
     description: >
-      One row per person per month-end snapshot date. Every value is computed as of that
-      month-end from KPI-eligible gifts only (SPEC §5). This column list is the menu
-      for segment rules.
+      As-of giving facts per person per month-end, from KPI-eligible gifts dated on or before that month-end.
     columns:
       - name: person_id
         data_tests: [not_null]
       - name: month_end_date
-        description: "The month-end this row describes."
         data_tests: [not_null]
       - name: lifecycle_stage
-        description: "Exactly one stage, D6 rules, first match wins: sustainer, new, active, lapsed, deep_lapsed, prospect."
+        description: "First match wins, in this order: sustainer, new, active, lapsed, deep_lapsed, prospect."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['sustainer', 'new', 'active', 'lapsed', 'deep_lapsed', 'prospect']
       - name: days_since_last_gift
-        description: "Days from the last positive eligible gift to month_end_date. Null for prospects."
+        description: "Days from the last non-refund gift to month_end_date."
       - name: days_since_created
-        description: "Days from the person's created date (people.created_at) to month_end_date: file age. For prospects, how long they have been in the file without giving (e.g. new prospects: lifecycle_stage = 'prospect' and days_since_created <= 90). Only meaningful where created_at is a real sign-up date, not the day a first gift was entered."
+        description: "Days from people.created_at to month_end_date; only meaningful where created_at is a real sign-up date."
         data_tests: [not_null]
-      - name: days_since_first_gift
-        description: "Days from the first positive eligible gift to month_end_date. Building block for custom 'new' definitions, e.g. `days_since_first_gift <= 180`. Null for prospects."
-      - name: days_since_last_recurring
-        description: "Days from the last recurring payment to month_end_date. Building block for custom sustainer windows, e.g. `days_since_last_recurring <= 60`. Null if never recurring."
       - name: gift_count_12m
-        description: "Positive gifts in the 12 calendar months ending at month_end_date."
+        description: "Non-refund gifts in the 12 calendar months ending at month_end_date."
       - name: net_giving_12m
-        description: "Net eligible giving (refunds subtracted) in the 12 calendar months ending at month_end_date."
+        description: "Giving net of refunds in the 12 calendar months ending at month_end_date."
       - name: gave_prior_year_not_ytd
-        description: "Calendar-year LYBUNT. Depends on the time of year: early in the year almost everyone qualifies, so it is most meaningful from about Q3."
+        description: "Calendar-year LYBUNT; most meaningful from about Q3, since early in the year almost everyone qualifies."
       - name: is_recurring_active
-        description: "Heuristic: a recurring payment within recurring_active_days (default 45) of month_end_date."
+        description: "A recurring payment within recurring_active_days (default 45) of month_end_date."
       - name: is_new_donor
         description: "First gift within 90 days of month_end_date."
       - name: is_reactivated
-        description: "Gave in the last 365 days after a gap of more than 365 days."
+        description: "Made a gift in the last 365 days that came more than 365 days after the previous one."
 
   - name: pocore_rollup__person__month_end_lookahead
     description: >
-      What each person did AFTER each month-end (SPEC §4). One row per person x month_end_date
-      (the lookback's month-ends; each is the anchor of its outcome windows).
-      One column per KPI x window (fixed windows 30/90/180/365 days; retained only 90/180/365). gave_Nd counts
-      only qualifying gifts (one-time, or the first payment of a new recurring schedule);
-      revenue_Nd is net eligible giving floored at 0 and capped at revenue_cap.
-      Use only rows where is_complete_Nd is true for final results. next_gave_date / days_to_next_gift: the first
-      qualifying gift in the 1095 days after; days_observed: days to as_of, at most 1095 (survival data).
+      Outcomes in the N days after each month-end, one column per KPI x window (SPEC §4).
+      Only rows where is_complete_Nd is true are final.
     columns:
       - name: person_id
         data_tests: [not_null]
@@ -62,10 +48,8 @@ models:
 
   - name: pocore_rollup__person__month_end_touch
     description: >
-      Optional (touches_model): contact pressure per person x month-end for module__touches.channels:
-      <channel>_count_3m, <channel>_count_12m (touches in the 3 / 12 calendar months ending at the month-end) and
-      days_since_last_<channel>. Null before the channel's coverage start (module__touches.coverage_start, else its
-      earliest touch), never 0. One row per lookback row.
+      Built only with touches_model: touch counts and recency per person x month-end for module__touches.channels.
+      Null, not 0, before the channel's coverage start.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['person_id', 'month_end_date']}

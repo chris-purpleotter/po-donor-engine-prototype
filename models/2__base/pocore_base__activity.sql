@@ -1,42 +1,7 @@
 {#
-  pocore_base__activity — ONE ROW PER EVENT, every type: the event spine (DESIGN_pre_1_0.md §2).
-  EVENT layer: one row per thing that happened to a person, with shared columns only. Each type keeps its own
-  typed detail table (gifts: pocore_base__gift), keyed by source_id; join it when a question needs the detail.
-
-  Types today: gift (every gift and refund in the contract dated on or before as_of; read from pocore_input__gifts,
-  because pocore_base__gift takes its sequence labels from here), experiment_assignment (when
-  experiment_assignments_model is set; only people in pocore_base__person), and one type per touch channel
-  (email, mail, call, sms, event, petition) when touches_model is set (detail: pocore_base__touch). A new type
-  is a new CTE here plus its own input and detail table; the labels below need no change.
-
-    activity_id     '<activity_type>:<source_id>', the same on every rebuild
-    source_id       the key of the row in the type's detail table (gift_id; experiment_id|person_id; touch_id)
-    amount          money on the event, null when the type has none
-    is_counted      the type's "real event" rule. gift: eligible and not a refund. experiment_assignment and
-                    touches: always (conform sends only touches that happened).
-                    The sequence labels count only these rows.
-
-  Link to the month-end table:
-    previous_month_end_date         the last month-end BEFORE the event's month (a gift on 31 March reads 28/29
-                                    February), as pocore__event__gift.stage_at_gift does: the person's state before the
-                                    event could change it. Joins pocore__snapshot__person_month_end on person_id and
-                                    month_end_date; no row there when it is outside the snapshot history.
-
-  Sequence labels, all as of the event (nothing after it):
-    activity_number                 1, 2, 3 ... among the person's counted events of the same type, by date then
-                                    activity_id. Null when not counted. For gifts this equals gift_number.
-    previous_same_type_date         the date of the person's previous counted event of the same type (same-day
-                                    events count, in activity_id order). For gifts this equals previous_gift_date.
-    days_since_previous_same_type   days from previous_same_type_date to this event
-    last_gift_date                  the person's latest counted gift on an EARLIER day (same-day gifts excluded,
-                                    their order against other events that day is unknown)
-    days_since_last_gift            days from last_gift_date to this event
-
-  Outcome columns (look-ahead: they use data after the event, so never use them as features for a model that
-  predicts them):
-    next_gift_date      the person's first counted gift on a LATER day, up to as_of
-    days_to_next_gift   days from this event to next_gift_date; null when none yet
-    days_observed       days from this event to as_of: how long a next gift could have been seen (censoring)
+  One row per event of any type (gift, experiment_assignment, one type per touch channel), with sequence
+  labels computed once for every type. Detail stays in each type's own table, joined on source_id.
+  next_gift_date, days_to_next_gift and days_observed look ahead of the event: outcomes, not features.
 #}
 
 {%- set has_assignments = var('experiment_assignments_model', none) is not none %}
@@ -44,6 +9,7 @@
 
 with
 
+-- Gifts come from the input, not pocore_base__gift: that model reads its sequence labels from here.
 pocore_input__gifts as (
     select * from {{ ref('pocore_input__gifts') }}
     where gift_date <= {{ pocore_client_config__as_of_date() }}
@@ -92,7 +58,7 @@ experiment_assignment_activities as (
 
 pocore_base__touch as (select * from {{ ref('pocore_base__touch') }}),
 
--- activity_type = the channel, so the labels number each person's emails, mailings ... separately.
+-- activity_type = the channel, so each channel is numbered separately.
 touch_activities as (
 
     select
@@ -123,7 +89,7 @@ activities as (
 
 ),
 
--- A whole-number day for each event, so the window frames below can say "an earlier day" and "a later day".
+-- Day number, so the range frames below can mean "an earlier day" / "a later day".
 activity_days as (
 
     select
@@ -153,6 +119,7 @@ gift_neighbours as (
 
     select
         activity_id,
+        -- strictly earlier / later days: same-day gifts are left out, their order is unknown
         max(counted_gift_date) over (
             partition by person_id order by activity_day
             range between unbounded preceding and 1 preceding
@@ -173,6 +140,7 @@ select
     activities.source_id,
     activities.amount,
     activities.is_counted,
+    -- last month-end before the event's month: the person's state before the event (a gift on 31 March -> end of February)
     cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'activities.activity_date')) }} as date) as previous_month_end_date,
 
     counted_sequence.activity_number,

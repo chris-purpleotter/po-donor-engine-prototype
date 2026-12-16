@@ -1,8 +1,7 @@
 {{ config(enabled=var('touches_model', none) is not none) }}
 {#
-  pocore__event__touch — ONE ROW PER TOUCH (optional, touches_model): the touch detail table, finished. Contract columns
-  only; the sequence labels are on pocore__event__activity (source_id = touch_id). Built only when touches_model is set
-  (SPEC §6.6: no empty table that reads as zero touches).
+  Built only when touches_model is set, so a missing table can't read as zero touches.
+  Sequence labels are on pocore__event__activity (source_id = touch_id).
 #}
 {%- if var('touches_model', none) is not none %}
 select

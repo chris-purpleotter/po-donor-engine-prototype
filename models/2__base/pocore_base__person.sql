@@ -1,20 +1,6 @@
 {#
-  pocore_base__person — ONE ROW PER PERSON: everyone in the `people` contract, with or without
-  gifts. ENTITY layer: one row per thing that exists, with its attributes as they are now
-  (contract columns and lineage). The client's own columns are added after this, on pocore__entity__person
-  (pocore_client_config__client_columns). Everything downstream
-  reads people from here, never from pocore_input__*.
-
-  DATA THROUGH: a person enters the engine once they exist by as_of: created on or before it, or with
-  a gift on or before it (so every gift the engine sees has its person).
-
-  The slot for engine-standard person attributes: if the engine ever derives one for every
-  client (an age band from a birth date, a standard region), it is computed here.
-    is_segment_population   everyone who isn't deceased, organisations included: who a client's own segments
-                            start from (SPEC §6.7).
-    is_standard_segment_population
-                            the individuals in it: who the standard segments on
-                            pocore__snapshot__person_month_end start from (they are individual-donor playbooks).
+  One row per person, gifts or not. A person is in if created by as_of or has a gift by as_of.
+  is_segment_population: not deceased (organisations included). is_standard_segment_population: also individual.
 #}
 
 with

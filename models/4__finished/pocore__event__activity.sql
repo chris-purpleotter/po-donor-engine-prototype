@@ -1,13 +1,7 @@
 {#
-  pocore__event__activity — ONE ROW PER EVENT, every type: the event spine (pocore_base__activity), finished.
-  Shared columns and sequence labels only; each type's detail is in its own table, joined on source_id
-  (gifts: pocore__event__gift.gift_id). Person attributes are NOT copied: join pocore__entity__person on person_id.
-  next_gift_date / days_to_next_gift / days_observed look ahead of the event: outcomes, never features.
-
-  stage_before: the person's lifecycle stage at previous_month_end_date, never null ('not_yet_on_file' when they
-  joined the file after it, 'before_history' when it is before the snapshot history; pocore_sql__stage_before).
-  Use it for "who was this contact sent to". Other month-end columns reached through the month-end link are null
-  for those two groups: filter them with = true, never = false (that drops the groups silently).
+  One row per event of any type; each type's detail is in its own table, joined on source_id.
+  Snapshot columns joined via previous_month_end_date are null for 'not_yet_on_file' / 'before_history':
+  filter them with = true, not = false, or those rows drop out.
 #}
 
 with
