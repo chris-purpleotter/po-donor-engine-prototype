@@ -25,7 +25,14 @@ Every event type lands in one spine, `pocore_event__activity`: one row per event
 
 Each type keeps its own typed input contract and a detail table keyed by `activity_id` (gift details: refund, eligibility, schedule, qualifying; email details; mail details). The gift contract stays exactly as strict. A new event type is a new input and detail table, never a change to the spine or to gifts.
 
-Open: the mechanics. Which rollups read the spine and which read the typed tables; the `activity_id` scheme; whether `amount` belongs on the spine; how a client without touches sees it (gift rows only). Starting point: `DESIGN_touches.md`, "one event spine?". This must be built and proven (fixture compare at 0 rows different) before 0.0.1.
+Mechanics (decided 2026-12-16):
+- `activity_id` = `<type>:<id from the typed table>`, the same on every rebuild.
+- `amount` is on the spine, null for events with no money. The spine is an event table, so metric rule 1 holds.
+- Each type sets `is_counted`, its "real event" rule (gifts: eligible and not a refund). The spine's labels count only those, so one routine serves every type.
+- Sequence labels are computed once on the spine. Stage, eligibility and the gift rules keep reading the gift detail table, so the gift contract stays strict and the rollups don't move.
+- Spend is not on the spine (not tied to a person). Experiment assignments are.
+- A client with gifts only has a spine of gift rows; nothing else changes for them.
+- Built additively first: the spine sits beside the existing models, and tests prove its gift labels equal the gift table's before anything reads from it.
 
 ## 3. Metric rules
 
