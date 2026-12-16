@@ -22,7 +22,8 @@
   (0.21.0), so their foundation__gift carries it. A client column with an engine column's name stops the build.
 #}
 
-{%- set engine_columns = (adapter.get_columns_in_relation(ref('pocore_event__gift')) | map(attribute='name') | list) + ['stage_at_gift'] if execute else [] -%}
+{%- set engine_columns = (adapter.get_columns_in_relation(ref('pocore_event__gift')) | map(attribute='name') | list) + ['stage_at_gift', 'fiscal_year', 'previous_month_end_date'] if execute else [] -%}
+{%- set previous_month_end_sql = "cast(" ~ dbt.dateadd('day', -1, dbt.date_trunc('month', 'pocore_event__gift.gift_date')) ~ " as date)" -%}
 {%- set client_columns = pocore_client_config__client_columns('gifts', engine_columns) if execute else [] %}
 
 with
@@ -63,9 +64,15 @@ select
     pocore_event__gift.days_since_previous_gift,
     {{ pocore_sql__stage_before(
         'pocore_rollup__person__month_end_lookback.lifecycle_stage',
-        "cast(" ~ dbt.dateadd('day', -1, dbt.date_trunc('month', 'pocore_event__gift.gift_date')) ~ " as date)",
+        previous_month_end_sql,
         'history_start.first_month_end_date'
-    ) }}                                                                          as stage_at_gift
+    ) }}                                                                          as stage_at_gift,
+
+    -- keys to the shape tables, so their columns filter gift metrics (DESIGN_pre_1_0.md §3 rule 6):
+    -- (person_id, fiscal_year) -> pocore__person__fiscal_year (individuals); (person_id, previous_month_end_date)
+    -- -> pocore__person__month_end, the month-end before the gift (where stage_at_gift comes from)
+    {{ pocore_helpers__fiscal_year('pocore_event__gift.gift_date') }}            as fiscal_year,
+    {{ previous_month_end_sql }}                                                  as previous_month_end_date
     {%- for column in client_columns %},
     client_gifts.{{ column }}
     {%- endfor %}
@@ -73,8 +80,7 @@ from pocore_event__gift
 -- the stage at the month-end before the gift's month (the first of the gift's month, minus one day)
 left join pocore_rollup__person__month_end_lookback
     on  pocore_rollup__person__month_end_lookback.person_id     = pocore_event__gift.person_id
-    and pocore_rollup__person__month_end_lookback.month_end_date
-        = cast({{ dbt.dateadd('day', -1, dbt.date_trunc('month', 'pocore_event__gift.gift_date')) }} as date)
+    and pocore_rollup__person__month_end_lookback.month_end_date = {{ previous_month_end_sql }}
 left join client_gifts
     on cast(client_gifts.gift_id as {{ dbt.type_string() }}) = pocore_event__gift.gift_id
 cross join history_start

@@ -14,6 +14,17 @@ models:
       enabled: true
       name: gift
     agg_time_dimension: gift_date
+    # Keys to the shape tables (DESIGN_pre_1_0.md §3 rule 6): their columns filter and group gift metrics.
+    # person_fiscal_year: the gift's fiscal year (individuals; organisations have no fiscal-year rows).
+    # person_month: the month-end before the gift (where stage_at_gift comes from).
+    derived_semantics:
+      entities:
+        - name: person_fiscal_year
+          type: foreign
+          expr: "concat(person_id, '|', cast(fiscal_year as string))"
+        - name: person_month
+          type: foreign
+          expr: "concat(person_id, '|', cast(previous_month_end_date as string))"
     columns:
       - name: gift_id
         entity:

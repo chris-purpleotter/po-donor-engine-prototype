@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Gifts point at the shape tables.** `pocore__gift` gains `fiscal_year` and `previous_month_end_date`, and the
+  reference `foundation__gift.yml` makes them keys: `person_fiscal_year` (the person's fiscal-year row) and
+  `person_month` (the month-end before the gift). So fiscal-year and month-end columns filter gift metrics:
+  `donors` by `person_fiscal_year__movement_status`, `eligible_gift_amount` where `person_month__is_std_lapsed_v1`.
+  Organisations have no fiscal-year rows (that table is individuals). Copy `foundation__gift.yml` again.
 - **`household_id`** (optional in the `people` contract): the client's column when their people model has one,
   blanks and missing -> `person_id` (a household of one). On `pocore__person` and as a person dimension, for
   household counts (count distinct). Household-level stage stays a second run with `person_id` = household id

@@ -124,6 +124,12 @@ models:
         description: "The person's first eligible, non-refund gift: counting these by period = new donors acquired."
       - name: is_reactivation_gift
         description: "Eligible, non-refund gift more than 365 days after the person's previous one."
+      - name: fiscal_year
+        description: "The gift's fiscal year (fiscal_year_start_month). With person_id, the key to pocore__person__fiscal_year."
+        data_tests: [not_null]
+      - name: previous_month_end_date
+        description: "The month-end before the gift's month. With person_id, the key to pocore__person__month_end (no row there when stage_at_gift is not_yet_on_file or before_history)."
+        data_tests: [not_null]
       - name: stage_at_gift
         description: "The person's lifecycle stage at the last month-end before the gift. Never null: 'not_yet_on_file' when they had no record then, 'before_history' when that month-end is before the snapshot history starts (pocore_sql__stage_before)."
         data_tests: [not_null]
