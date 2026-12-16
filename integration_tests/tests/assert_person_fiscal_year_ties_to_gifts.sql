@@ -25,5 +25,8 @@ from person_years
 full outer join gift_years
     on gift_years.fiscal_year = person_years.fiscal_year
 where coalesce(person_years.amount_given, 0) <> coalesce(gift_years.amount_given, 0)
+{%- if var('fiscal_year_start_month', 1) | int == 1 %}
+   -- the hand-worked case (calendar years): D09's refund alone in 2022
    or (person_years.fiscal_year = 2022
        and person_years.amount_given <> -10)
+{%- endif %}
