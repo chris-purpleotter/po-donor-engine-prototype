@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `_foundation__metrics.yml` is gone: its 14 metrics moved to their home table's YAML (activity, gift, month-end
+  snapshot). Names unchanged. Copy those three YAML files again and delete your `_foundation__metrics.yml`.
+
 ## 0.24.0
 
 - **Fix: one first payment per recurring schedule.** When two payments share a schedule's first day, only the one

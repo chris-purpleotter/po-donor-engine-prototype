@@ -362,4 +362,15 @@ models:
         agg: sum
         expr: "revenue_365d * revenue_365d"
         non_additive_dimension: {name: month_end_date, window_agg: max}
-
+      - name: gave_rate_90d
+        label: Gave within 90 days (rate)
+        description: "Of the people at the month-end, the share who gave in the next 90 days. Filter is_complete_90d = true."
+        type: ratio
+        numerator: snapshot_gave_90d
+        denominator: snapshot_people
+      - name: gave_rate_365d
+        label: Gave within 365 days (rate)
+        description: "Of the people at the month-end, the share who gave in the next 365 days. Filter is_complete_365d = true."
+        type: ratio
+        numerator: snapshot_gave_365d
+        denominator: snapshot_people
