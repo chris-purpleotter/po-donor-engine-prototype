@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Breaking: segment ids lose their `_v<N>` suffix.** `is_std_lapsed_v1` -> `is_std_lapsed` (and prospect, new,
+  active, deep_lapsed, sustainer), `segment_std_lapsed_v1` -> `segment_std_lapsed`; client segments the same way
+  (`cust_board_v1` -> `cust_board`). A standard rule changes only in an engine release (this CHANGELOG); to run two
+  rules side by side, give the new one a descriptive id. Copy `_foundation__segments.yml` and
+  `foundation__snapshot__person_month_end.yml` again and rename your `cust_*` columns and saved queries.
+- **Breaking: organisations are in no standard segment.** New `pocore__entity__person.is_standard_segment_population`
+  (not deceased and `person_type = 'individual'`) is what the `is_std_*` columns and the report's group builder start
+  from; `is_segment_population` (organisations included) stays for a client's own segments. Organisations keep their
+  stage. Fixture: D08 leaves `std_prospect`. Copy `foundation__entity__person.yml` again.
 - **Health heuristics look at KPI-eligible gifts only.** `possible_duplicate_gifts` and
   `suspected_unlinked_recurring` (health check and the warn test) skip ineligible gifts: an employer's matching
   gifts repeat the same amount, often on the same day, by nature. Demo with matching gifts: 7,962 -> 93 suspects

@@ -1,7 +1,7 @@
 version: 2
 
 # Segments for the report: one saved query per segment, named segment_<id>. The segment itself is a true / false
-# column (the standard ones, is_std_*_v1, on the engine's person-month table; yours in your client_segments model):
+# column (the standard ones, is_std_*, on the engine's person-month table; yours in your client_segments model):
 # the `where` just points at it, exactly
 # {{ Dimension('person_month__<column>') }} = true (pocore-insights stops on anything else). config.meta says what a
 # test on it would aim to move:
@@ -11,12 +11,12 @@ version: 2
 # its band labels), for "Start from". pocore-insights stops if the boxes don't select the same people as the column.
 # The report's Test planning tab works out each segment's size, usual rate and test size from these
 # (pocore-insights planning.py). Run one to see the segment's size each month-end:
-#     mf query --saved-query segment_std_lapsed_v1
-# These are the standard segments: copy this file whole. Add your own in your own YAML, named segment_cust_<name>_v1.
+#     mf query --saved-query segment_std_lapsed
+# These are the standard segments: copy this file whole. Add your own in your own YAML, named segment_cust_<name>.
 
 saved_queries:
 
-  - name: segment_std_prospect_v1
+  - name: segment_std_prospect
     label: "Prospects (no gifts yet)"
     config:
       meta: {primary_kpi: gave, primary_window_days: 365, boxes: {lifecycle_stage: [prospect]}}
@@ -25,9 +25,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_std_prospect_v1') }} = true"
+        - "{{ Dimension('person_month__is_std_prospect') }} = true"
 
-  - name: segment_std_new_v1
+  - name: segment_std_new
     label: "New donors (first gift < 90 days)"
     config:
       meta: {primary_kpi: gave, primary_window_days: 90, boxes: {lifecycle_stage: [new]}}
@@ -36,9 +36,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_std_new_v1') }} = true"
+        - "{{ Dimension('person_month__is_std_new') }} = true"
 
-  - name: segment_std_active_v1
+  - name: segment_std_active
     label: "Active donors (gave in last 12 months)"
     config:
       meta: {primary_kpi: gave, primary_window_days: 365, boxes: {lifecycle_stage: [active]}}
@@ -47,9 +47,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_std_active_v1') }} = true"
+        - "{{ Dimension('person_month__is_std_active') }} = true"
 
-  - name: segment_std_lapsed_v1
+  - name: segment_std_lapsed
     label: "Lapsed donors (13-24 months)"
     config:
       meta: {primary_kpi: gave, primary_window_days: 180, boxes: {lifecycle_stage: [lapsed]}}
@@ -58,9 +58,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_std_lapsed_v1') }} = true"
+        - "{{ Dimension('person_month__is_std_lapsed') }} = true"
 
-  - name: segment_std_deep_lapsed_v1
+  - name: segment_std_deep_lapsed
     label: "Deep lapsed donors (24+ months)"
     config:
       meta: {primary_kpi: gave, primary_window_days: 365, boxes: {lifecycle_stage: [deep_lapsed]}}
@@ -69,9 +69,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_std_deep_lapsed_v1') }} = true"
+        - "{{ Dimension('person_month__is_std_deep_lapsed') }} = true"
 
-  - name: segment_std_sustainer_v1
+  - name: segment_std_sustainer
     label: "Sustainers (active monthly donors)"
     config:
       meta: {primary_kpi: retained, primary_window_days: 365, boxes: {lifecycle_stage: [sustainer]}}
@@ -80,4 +80,4 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_std_sustainer_v1') }} = true"
+        - "{{ Dimension('person_month__is_std_sustainer') }} = true"

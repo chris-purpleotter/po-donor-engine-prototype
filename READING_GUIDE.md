@@ -14,7 +14,7 @@ months)*:
 flowchart LR
     A["1 conform<br/>(client)"] --> B["2 input<br/>contract"] --> C["3-4 person, gift<br/>entity / event"]
     C --> D["5 lookback<br/>lifecycle_stage"] & E["6 lookahead<br/>gave_180d"]
-    D & E --> F["7 pocore__snapshot__person_month_end<br/>is_std_lapsed_v1"]
+    D & E --> F["7 pocore__snapshot__person_month_end<br/>is_std_lapsed"]
     F --> G["8 foundation view<br/>+ semantic YAML (client)"] --> H["9 planning.py<br/>one MetricFlow query"] --> I["10 template<br/>the sentence"]
 ```
 
@@ -79,7 +79,7 @@ No gift after the month-end is ever used, so nothing peeks ahead.
 
 **7. The finished table.** [pocore__snapshot__person_month_end.sql](models/4__finished/pocore__snapshot__person_month_end.sql) joins the
 two rollups 1:1 on person and month-end. Under `-- the standard segments` it adds
-`is_std_lapsed_v1 = is_segment_population and lifecycle_stage = 'lapsed'`. Now one row holds the whole question:
+`is_std_lapsed = is_segment_population and lifecycle_stage = 'lapsed'`. Now one row holds the whole question:
 who they were at the month-end, and what they did after it.
 
 ## The client's project again: how it is counted
@@ -90,11 +90,11 @@ who they were at the month-end, and what they did after it.
   models.
 - [foundation__snapshot__person_month_end.yml](../demo-client/models/foundation/foundation__snapshot__person_month_end.yml) declares:
   - the `person_month` entity;
-  - `is_std_lapsed_v1` and `gave_180d` as dimensions;
+  - `is_std_lapsed` and `gave_180d` as dimensions;
   - the metrics `snapshot_people` (sum of 1), `snapshot_complete_180d` and `snapshot_revenue_180d`. These are sums
     across people at one month-end, never across month-ends.
 - [_foundation__segments.yml](../demo-client/models/foundation/_foundation__segments.yml): the saved query
-  `segment_std_lapsed_v1`. Its `where` points at the column (`{{ Dimension('person_month__is_std_lapsed_v1') }} = true`),
+  `segment_std_lapsed`. Its `where` points at the column (`{{ Dimension('person_month__is_std_lapsed') }} = true`),
   and `config.meta` sets the segment's KPI: `primary_kpi: gave`, `primary_window_days: 180`.
 
 ## The report: arithmetic and wording
@@ -106,7 +106,7 @@ who they were at the month-end, and what they did after it.
   the dbt connection):
   - metrics: `snapshot_people`, `snapshot_complete_180d`, `snapshot_revenue_180d`;
   - grouped by: month-end, every segment column, and `gave_180d`.
-- `month_ends` adds up, per month-end, the rows where `is_std_lapsed_v1` is true. That gives people, successes (the
+- `month_ends` adds up, per month-end, the rows where `is_std_lapsed` is true. That gives people, successes (the
   rows with `gave_180d = 1`), and whether every window is finished.
 - `plan`:
   - keeps the finished month-ends;
@@ -129,13 +129,13 @@ The page works out no numbers.
 ## Check it yourself
 
 One query against the engine's table, the same arithmetic as `pool`. It reads about 70 MB.
-`is_std_lapsed_v1` arrives with engine 0.23.0, so until prod is on that, run it on dev
+`is_std_lapsed` arrives with engine 0.23.0, so until prod is on that, run it on dev
 (`demo_client__foundation__dev`).
 
 ```sql
  select month_end_date, count(*) as people, sum(gave_180d) as gave, countif(is_complete_180d) as finished
  from `purple-otter-demo.demo_client__foundation.foundation__snapshot__person_month_end`
- where is_std_lapsed_v1 and month_end_date in ('2025-10-31', '2025-11-30', '2025-12-31')
+ where is_std_lapsed and month_end_date in ('2025-10-31', '2025-11-30', '2025-12-31')
  group by rollup(month_end_date) order by 1
 ```
 
@@ -152,7 +152,7 @@ The same through MetricFlow (add up the three rows):
 
 ```bash
 mf query --metrics snapshot_people,snapshot_gave_180d --group-by metric_time__day \
-  --where "{{ Dimension('person_month__is_std_lapsed_v1') }} = true"
+  --where "{{ Dimension('person_month__is_std_lapsed') }} = true"
 ```
 
 ## Reading it critically

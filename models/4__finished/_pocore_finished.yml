@@ -33,7 +33,9 @@ models:
         description: "The person's household from the people contract; person_id when the client has none."
         data_tests: [not_null]
       - name: is_segment_population
-        description: "Everyone who isn't deceased, organisations included (filter person_type to leave them out): who every segment starts from (the standard segments on pocore__snapshot__person_month_end and a client's own)."
+        description: "Everyone who isn't deceased, organisations included: who a client's own segments start from."
+      - name: is_standard_segment_population
+        description: "The individuals in is_segment_population: who the standard segments (is_std_* on pocore__snapshot__person_month_end) start from, and the report's group builder counts."
       - name: region
       - name: acquisition_channel
         description: "How the person was recruited, in the client's own words (one per person)."
@@ -186,8 +188,8 @@ models:
       - name: is_stage_entered_before_data
         description: "True when the run starts at the first month-end the engine looks at and the person may have existed before it: the real entry is earlier and unknown, so months_since_stage_entered is only a minimum. Leave these rows out of 'how long' numbers."
         data_tests: [not_null]
-      - name: is_std_prospect_v1
-        description: "Standard segment: in the segment population (pocore__entity__person.is_segment_population) and a prospect at the month-end. Likewise is_std_new_v1, is_std_active_v1, is_std_lapsed_v1, is_std_deep_lapsed_v1 and is_std_sustainer_v1 for those stages."
+      - name: is_std_prospect
+        description: "Standard segment: in the standard segment population (pocore__entity__person.is_standard_segment_population: individuals, not deceased) and a prospect at the month-end. Likewise is_std_new, is_std_active, is_std_lapsed, is_std_deep_lapsed and is_std_sustainer for those stages."
       - name: is_new_donor
       - name: is_reactivated
       - name: first_gift_band

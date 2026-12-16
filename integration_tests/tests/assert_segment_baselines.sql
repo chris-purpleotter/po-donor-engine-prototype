@@ -5,34 +5,34 @@
 -- D10 active (121d; capital gift later is excluded), D04 new, D05 prospect;
 -- D02 deep_lapsed; D08 org and D09 deceased excluded; D07 not yet created.
 --
--- std_lapsed_v1, gave, 180d, all: {D03}; D03 gives 2025-11-20 (51d) -> n=1, rate 1.0
--- std_active_v1, gave, 365d, all: {D01, D06, D10}; no eligible gift by 2026-09-30
+-- std_lapsed, gave, 180d, all: {D03}; D03 gives 2025-11-20 (51d) -> n=1, rate 1.0
+-- std_active, gave, 365d, all: {D01, D06, D10}; no eligible gift by 2026-09-30
 --                                 -> n=3, rate 0.0; window ends 2026-09-30 = as_of -> complete
--- cust_givers_web_v1 (has given, recruited on the web): givers at 2025-09-30 on the web = D01, D04,
+-- cust_givers_web (has given, recruited on the web): givers at 2025-09-30 on the web = D01, D04,
 --   D06 (n=3). None gives an eligible gift in the next 365 days -> rate 0.0.
 
 with expected as (
-    select 'std_lapsed_v1' as segment_id, 180 as outcome_window_days, 1 as n, 1.0 as value, 1 as is_window_complete union all
-    select 'std_active_v1',               365, 3, 0.0, 1 union all
-    select 'cust_givers_web_v1',          365, 3, 0.0, 1
+    select 'std_lapsed' as segment_id, 180 as outcome_window_days, 1 as n, 1.0 as value, 1 as is_window_complete union all
+    select 'std_active',               365, 3, 0.0, 1 union all
+    select 'cust_givers_web',          365, 3, 0.0, 1
 ),
 
 month_ends as (select * from {{ ref('foundation__snapshot__person_month_end') }}),
 
 members as (
-    select 'std_lapsed_v1' as segment_id, person_id, month_end_date from {{ ref('foundation__snapshot__person_month_end') }} where is_std_lapsed_v1
+    select 'std_lapsed' as segment_id, person_id, month_end_date from {{ ref('foundation__snapshot__person_month_end') }} where is_std_lapsed
     union all
-    select 'std_active_v1', person_id, month_end_date from {{ ref('foundation__snapshot__person_month_end') }} where is_std_active_v1
+    select 'std_active', person_id, month_end_date from {{ ref('foundation__snapshot__person_month_end') }} where is_std_active
     union all
-    select 'cust_givers_web_v1', person_id, month_end_date from {{ ref('client_segments') }} where is_cust_givers_web_v1
+    select 'cust_givers_web', person_id, month_end_date from {{ ref('client_segments') }} where is_cust_givers_web
 ),
 
 actual as (
     select
         members.segment_id,
         count(*)                                                                                  as n,
-        avg(case when members.segment_id = 'std_lapsed_v1' then month_ends.gave_180d else month_ends.gave_365d end) as value,
-        min(case when (case when members.segment_id = 'std_lapsed_v1' then month_ends.is_complete_180d
+        avg(case when members.segment_id = 'std_lapsed' then month_ends.gave_180d else month_ends.gave_365d end) as value,
+        min(case when (case when members.segment_id = 'std_lapsed' then month_ends.is_complete_180d
                             else month_ends.is_complete_365d end) then 1 else 0 end)             as is_window_complete
     from members
     inner join month_ends

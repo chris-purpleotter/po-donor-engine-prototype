@@ -6,7 +6,7 @@ version: 2
 
 saved_queries:
 
-  - name: segment_cust_lapsed_100_v1
+  - name: segment_cust_lapsed_100
     label: "Lapsed, $100+ lifetime"
     config:
       meta:
@@ -21,9 +21,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_cust_lapsed_100_v1') }} = true"
+        - "{{ Dimension('person_month__is_cust_lapsed_100') }} = true"
 
-  - name: segment_cust_board_v1
+  - name: segment_cust_board
     label: "Board members (who've served)"
     config:
       meta: {primary_kpi: gave, primary_window_days: 180}
@@ -32,9 +32,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_cust_board_v1') }} = true"
+        - "{{ Dimension('person_month__is_cust_board') }} = true"
 
-  - name: segment_cust_could_go_monthly_v1
+  - name: segment_cust_could_go_monthly
     label: "Not giving monthly yet"
     config:
       meta: {primary_kpi: started_monthly, primary_window_days: 90}
@@ -43,9 +43,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_cust_could_go_monthly_v1') }} = true"
+        - "{{ Dimension('person_month__is_cust_could_go_monthly') }} = true"
 
-  - name: segment_cust_big_gift_v1
+  - name: segment_cust_big_gift
     label: "Gave $100+ in one gift"
     config:
       meta: {primary_kpi: gave, primary_window_days: 180}
@@ -54,9 +54,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_cust_big_gift_v1') }} = true"
+        - "{{ Dimension('person_month__is_cust_big_gift') }} = true"
 
-  - name: segment_cust_givers_v1
+  - name: segment_cust_givers
     label: "Has given"
     config:
       meta: {primary_kpi: gave, primary_window_days: 180}
@@ -65,9 +65,9 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_cust_givers_v1') }} = true"
+        - "{{ Dimension('person_month__is_cust_givers') }} = true"
 
-  - name: segment_cust_givers_web_v1
+  - name: segment_cust_givers_web
     label: "Has given, recruited on the web"
     config:
       meta: {primary_kpi: gave, primary_window_days: 180}
@@ -76,4 +76,4 @@ saved_queries:
       group_by:
         - "TimeDimension('metric_time', 'day')"
       where:
-        - "{{ Dimension('person_month__is_cust_givers_web_v1') }} = true"
+        - "{{ Dimension('person_month__is_cust_givers_web') }} = true"

@@ -213,7 +213,7 @@ with no gifts before), then check it in `pocore__event__gift` (answer: `prospect
 
 **Read, in order**
 1. SPEC §5a, §6.7 and §3.1.
-2. The standard segment columns (`is_std_*_v1`) at the end of `models/4__finished/pocore__snapshot__person_month_end.sql`, `is_segment_population` in `models/2__base/pocore_base__person.sql`, then `integration_reference/_foundation__segments.yml` (one `segment_<id>` saved query each, `config.meta` with `primary_kpi`, `primary_window_days`, `boxes`).
+2. The standard segment columns (`is_std_*`) at the end of `models/4__finished/pocore__snapshot__person_month_end.sql`, `is_segment_population` in `models/2__base/pocore_base__person.sql`, then `integration_reference/_foundation__segments.yml` (one `segment_<id>` saved query each, `config.meta` with `primary_kpi`, `primary_window_days`, `boxes`).
 3. `integration_tests/models/client_segments.sql` + `_segments.yml` (custom segments, one with boxes).
 4. `pocore-insights/src/pocore_insights/planning.py`: `segment_definitions`, `month_ends`, `pool`, `plan`, `start_from_boxes`, `check_boxes`. Then `macros/client_config/pocore_report__settings.sql` (settings and `test_z`) and `macros/helpers/pocore_helpers__z.sql`.
 5. `integration_tests/explore/05_segments.sql`; `integration_tests/tests/assert_segment_membership_2026_09_30.sql`, `assert_segment_baselines.sql`; `pocore-insights/scripts/check_engine_fixture.py`.
@@ -225,21 +225,21 @@ with no gifts before), then check it in `pocore__event__gift` (answer: `prospect
 - `value_per_point = people × 0.01 × revenue gap`, where the gap is observational (successes' revenue minus the rest), not causal. Decide whether the page's wording is honest about that.
 
 **Self-check**
-1. At 2026-09-30 there are two prospects (D07, D08) but `std_prospect_v1` has 1 person. Why?
+1. At 2026-09-30 there are two prospects (D07, D08) but `std_prospect` has 1 person. Why?
 2. Where would "lapsed less than 6 months" go, and does it need an engine release?
 3. What does `is_testable = false` mean in plain words?
 4. What happens if a segment's `boxes` select different people from its column?
 
 <details><summary>Answers</summary>
 
-1. D08 is an organisation; the population is individuals only. (Likewise D09 is deceased, so `std_deep_lapsed_v1` has 1 person, D02, not 2.)
+1. D08 is an organisation; the population is individuals only. (Likewise D09 is deceased, so `std_deep_lapsed` has 1 person, D02, not 2.)
 2. A `client_segments` column, `is_segment_population and lifecycle_stage = 'lapsed' and months_since_stage_entered < 6`, plus a `segment_cust_..._v1` saved query. No engine release.
 3. The smallest lift a test could prove is more than `max_plausible_relative_lift` (default +50% relative) of the planning rate, so the test would almost certainly come back inconclusive.
 4. pocore-insights stops the report build (`check_boxes`: "N people now, its boxes select M").
 </details>
 
-**Exercise.** Predict who is in `std_lapsed_v1` at 2026-09-30 (answer: D01, D04, D06, D10), then check with
-`explore/run.py 05` and `mf query --saved-query segment_std_lapsed_v1 --where "{{ TimeDimension('person_month__month_end_date') }} = '2026-09-30'"`
+**Exercise.** Predict who is in `std_lapsed` at 2026-09-30 (answer: D01, D04, D06, D10), then check with
+`explore/run.py 05` and `mf query --saved-query segment_std_lapsed --where "{{ TimeDimension('person_month__month_end_date') }} = '2026-09-30'"`
 (4). Then by hand: p = 0.10, n = 10,000, holdout 15%, α 0.05, power 0.8 (z total = 1.959964 + 0.841621 = 2.801585).
 Detectable lift ≈ 2.8016 × sqrt(0.09 × (1/8500 + 1/1500)) ≈ 0.0235, i.e. 10% → 12.35%. Find the same formula in
 `planning.py` (`plan`) and in `detectableLift` in `template.html`.
@@ -443,7 +443,7 @@ what you'd add to the seeds to cover a downgrade.
 |---|---|---|
 | **A number looks wrong on the page** | RECIPES.md: the saved query, filter and formula. Rerun it with `mf query --saved-query ...` (add `--explain` for the SQL). If it's right, the bug is in `data.py` (the reader) or `template.html` (browser arithmetic). | If the query is wrong: the finished table it reads (e.g. `pocore__snapshot__person_fiscal_year`), then the rollups, then **conform** ("when a number looks wrong, look here first"). `pocore_admin__reconciliation` ties gift totals to the input; `pocore_admin__health` flags patchy loads. |
 | **A client wants a new column** | Raw data: a column on their conform people / gifts model, plus a `dimension:` line. Worked out from the foundation: a `client_people` (or other `client_*`) model at an engine grain (SPEC §6.7). To show it in the report: `module__insights.dimensions`. | Needs a person's history, and every client wants it: engine logic in the lookback rollup (or entity), add it to `macros/columns/`, document it, a hand-worked test, MINOR release. |
-| **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>_v1` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: an `is_std_*` column in `pocore__snapshot__person_month_end` + `_foundation__segments.yml` (engine release); changing an existing rule = a new `_vN` id. |
+| **A new segment** | A column in `client_segments` (`is_segment_population and <rule>`) and a `segment_cust_<name>` saved query with `primary_kpi`, `primary_window_days`, optional `boxes`. | A standard one for everyone: an `is_std_*` column in `pocore__snapshot__person_month_end` + `_foundation__segments.yml` (engine release); changing an existing rule = a new `_vN` id. |
 | **A new optional input** | Follow `spend` or `experiment_assignments`: a `*_model` var defaulting to null, a `models/1__input/pocore_input__<x>.sql` with `config(enabled=...)` **and** the placeholder `if/else`. | Add it to the fixture's seeds + conform, a hand-calculated test, README "Optional inputs", SPEC §6.3. |
 | **The build fails with a `po_core:` error** | Search for the message in `macros/client_config/` and model headers. The message names the setting to fix. | A contract failure (not_null, accepted_values, refund sign ...) is in `models/1__input/_pocore_input.yml` + `tests/generic/`: fix the **conform**, not the engine. |
 
@@ -458,7 +458,7 @@ from the code, not run on a real warehouse. Decide for each one: fix, document o
 2. **Disabled models are still parsed.** Hence the placeholder `if/else` in `pocore_input__spend` and `pocore_input__experiment_assignment`. "Nothing outside a module may ref() into it" is convention only. Worth a CI job that builds with every optional module off.
 3. **"YTD" and "prior year" are calendar, not fiscal.** `net_giving_ytd`, `net_giving_prior_year`, `gave_prior_year_not_ytd` use `extract(year ...)`; movement uses `pocore_helpers__fiscal_year`. For a July fiscal-year client, the month-end "YTD" won't match the Scoreboard.
 4. **The same words mean different things.** "Reactivated" is a 365+ day gap on gifts but a 2-4 fiscal-year gap in movement. "New" is a first gift within 90 days for the stage, but first gift ever *or* a 5+ year gap in movement. `age_months` differs between cohort tables. Each is defensible, but the report shows several side by side.
-5. **`recurring_active_days` is a client var but drives `lifecycle_stage`.** D6 says stage thresholds are fixed, yet this var changes who is a sustainer (and `std_sustainer_v1`, `retained_*`) per client. demo-client's `conform_gifts` also hard-codes 45 days for its derived schedule breaks.
+5. **`recurring_active_days` is a client var but drives `lifecycle_stage`.** D6 says stage thresholds are fixed, yet this var changes who is a sustainer (and `std_sustainer`, `retained_*`) per client. demo-client's `conform_gifts` also hard-codes 45 days for its derived schedule breaks.
 6. **Refunds and donor counts.** A fully refunded donor counts as a donor that year with $0 (D06 is "New" in 2025) and is "lapsed" rather than "prospect". A refund after an outcome window leaves "gave" at 1 (D4). Confirm these are the definitions you'd defend to a client.
 7. **The experiment module reads input directly** (`pocore__cohort__person_experiment` refs `pocore_input__experiment_assignment`), unlike every other module. The interval uses a pooled SE (fine for a test of no difference; unpooled is more usual for an interval); the balance check is a significance test (about 1 in 20 fair splits will "fail"); and the experiment population isn't filtered to individuals who aren't deceased.
 8. **`is_partial_year` on the fiscal year-end.** It is `fiscal_year = FY(as_of)`, so a run on the year's last day still marks it partial.

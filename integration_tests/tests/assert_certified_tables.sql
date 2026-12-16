@@ -1,6 +1,6 @@
 -- The lapsed segment at the latest month-end (2026-09-30), from the segment columns and stage tenure. Zero rows = pass.
 --
--- std_lapsed_v1 at 2026-09-30 = {D01, D04, D06, D10} (see assert_segment_membership_2026_09_30).
+-- std_lapsed at 2026-09-30 = {D01, D04, D06, D10} (see assert_segment_membership_2026_09_30).
 --   08-31 lapsed: D01, D06, D10. D04 was still active (only gift 2025-09-01 -> 364 days).
 --   09-30: D04 is at 394 days -> lapsed. So 1 person ENTERS lapsed (D04) and nobody leaves.
 
@@ -8,14 +8,14 @@ with month_ends as (select * from {{ ref('foundation__snapshot__person_month_end
 
 checks as (
 
-    select 'people in std_lapsed_v1' as check_name,
+    select 'people in std_lapsed' as check_name,
            (select count(*) from month_ends
-             where is_std_lapsed_v1 and month_end_date = cast('2026-09-30' as date)) as actual,
+             where is_std_lapsed and month_end_date = cast('2026-09-30' as date)) as actual,
            4 as expected
     union all
-    select 'D01+D04+D06+D10 in std_lapsed_v1',
+    select 'D01+D04+D06+D10 in std_lapsed',
            (select count(*) from month_ends
-             where is_std_lapsed_v1 and month_end_date = cast('2026-09-30' as date)
+             where is_std_lapsed and month_end_date = cast('2026-09-30' as date)
                and person_id in ('D01', 'D04', 'D06', 'D10')),
            4
     union all

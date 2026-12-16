@@ -122,7 +122,7 @@ _by_year_and_channel)`, `new_donor_value_by_age(_and_channel)`, `new_donor_value
 `experiment_results`. Values worked out per segment, test or channel (is testable, the readout, the payback month) are
 dimensions of that entity, never metrics: shown or grouped by, not added up.
 
-**Segments** are true / false columns, not tables: the standard ones (`is_std_*_v1`) on `pocore__snapshot__person_month_end`, a
+**Segments** are true / false columns, not tables: the standard ones (`is_std_*`) on `pocore__snapshot__person_month_end`, a
 client's own in their `client_segments` model, and one saved query each, `segment_<id>` (§5a, §6.7).
 
 **Admin** (schema `pocore`): `pocore_admin__reconciliation` (sign-off totals, every gift once) and
@@ -285,11 +285,15 @@ is that column (how and why: §6.7).
 | **Custom** | the client's `client_segments` model + their own `segment_cust_*` saved queries | you and the client, per client | `cust_` |
 
 - Every column is `is_segment_population and <rule>`; `is_segment_population` (on `pocore__entity__person`) is everyone who
-  isn't deceased, organisations included (decided 2026-12-16; filter `person_type` to leave them out). The rule uses facts as of the month-end only (never the outcome columns).
+  isn't deceased, organisations included. Standard segments start from `is_standard_segment_population` (its individuals: they are
+  individual-donor playbooks, decided 2026-12-16), and so does the report's group builder. A custom segment can
+  include organisations. The rule uses facts as of the month-end only (never the outcome columns).
 - Standard segments can't be edited per client. "Lapsed, but our way" becomes a custom segment
-  (`cust_lapsed_clientx_v1`), so standard segments stay comparable across clients.
-- **Naming:** lowercase snake_case, `std_` / `cust_` prefix, ending in `_v<N>`. **Versioning:** to change a rule, add a
-  new id with the next `_v<N>`; never edit an existing one. **Overlap is allowed.**
+  (`cust_lapsed_clientx`), so standard segments stay comparable across clients.
+- **Naming:** lowercase snake_case, `std_` / `cust_` prefix, named for who is in it. **Changing a rule:** a standard rule
+  changes only in an engine release (CHANGELOG entry; clients pinned to the old version keep the old rule, and history
+  is recomputed under the new one). To run two rules side by side, give the new one its own descriptive id
+  (`cust_lapsed_18m` next to `std_lapsed`), not a version number. **Overlap is allowed.**
 - The saved query's `config.meta`: `primary_kpi`, `primary_window_days`, and optionally `boxes` (the report
   checkboxes that make up the segment exactly, for "Start from"; pocore-insights stops if they select different people).
 - How long someone has been in a segment: for lifecycle segments, the stage tenure columns on the month-end table
@@ -523,7 +527,7 @@ MetricFlow joins it one-to-one and every metric that reaches that entity can fil
 
 Names: `client_<thing>` is the client's own model at an engine grain.
 
-**Segments** are true / false columns at person x month-end: the standard ones (`is_std_*_v1`) on
+**Segments** are true / false columns at person x month-end: the standard ones (`is_std_*`) on
 `pocore__snapshot__person_month_end`, the client's in `client_segments`, each `is_segment_population and <rule>`
 (`is_segment_population`, on `pocore__entity__person`: everyone who isn't deceased, organisations included). `client_segments` reads
 `foundation__snapshot__person_month_end` and `foundation__entity__person`, one row per person x month-end. The report finds them through saved queries named `segment_<id>` (`_foundation__segments.yml`, and the

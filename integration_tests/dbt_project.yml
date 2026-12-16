@@ -38,7 +38,7 @@ vars:
     # Test results (v0.18.0): tests from config, sides from conform_test_assignments. See assert_experiment_readout.
     module__experiment:
       tests:
-        - {id: ye_2024, label: "Year-end appeal 2024", window_days: 90, control_pct: 50, segment_id: cust_givers_v1}
+        - {id: ye_2024, label: "Year-end appeal 2024", window_days: 90, control_pct: 50, segment_id: cust_givers}
         - {id: spring_2025, label: "Spring renewal (who's refunded)", window_days: 30, control_pct: 50}
         - {id: monthly_2026, label: "Monthly ask 2026", measure: started_monthly, window_days: 90, control_pct: 20}
         - {id: planned_2027, label: "Planned, nobody assigned yet", control_pct: 10}

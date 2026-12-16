@@ -37,9 +37,10 @@
   CONTACT PRESSURE (optional, touches_model + module__touches.channels): per listed channel <channel>_count_3m,
   <channel>_count_12m, days_since_last_<channel> (pocore_rollup__person__month_end_touch). Null before the
   channel's coverage start, never 0.
-  STANDARD SEGMENTS (SPEC §6.7): is_std_<stage>_v1 is true when the person is in the segment population
-  (pocore__entity__person.is_segment_population: everyone who isn't deceased, organisations included) and in that lifecycle stage at the
-  month-end. The report's segment_std_* saved queries point at them; a client's own segments are columns in their
+  STANDARD SEGMENTS (SPEC §6.7): is_std_<stage> is true when the person is in the standard segment population
+  (pocore__entity__person.is_standard_segment_population: individuals who aren't deceased) and in that lifecycle
+  stage at the month-end. Organisations keep their stage but are in no standard segment (the segments are individual-donor
+  playbooks); a client's own segments can include them. The report's segment_std_* saved queries point at them; a client's own segments are columns in their
   client_segments model.
 
   So MetricFlow can count who entered a stage at a month-end (lifecycle_stage = 'lapsed' and months_since_stage_entered = 0;
@@ -146,8 +147,8 @@ select
     -- the standard segments
     {#- one per stage in pocore_engine_config__lifecycle_stages(), so a new stage can't miss its segment #}
     {%- for stage in pocore_engine_config__lifecycle_stages() %}
-    pocore__entity__person.is_segment_population
-        and pocore_rollup__person__month_end_lookback.lifecycle_stage = '{{ stage.id }}'          as is_std_{{ stage.id }}_v1,
+    pocore__entity__person.is_standard_segment_population
+        and pocore_rollup__person__month_end_lookback.lifecycle_stage = '{{ stage.id }}'          as is_std_{{ stage.id }},
     {%- endfor %}
 
     -- contact pressure as of month_end_date (module__touches.channels; null before a channel's coverage start)
