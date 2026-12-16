@@ -12,8 +12,8 @@
 --   gifts_total 17, donors_total 11 (D11 created after as_of), gifts_after_as_of 1 (G018)
 --   suspected_unlinked_recurring 0 -> ok
 --   recurring_share_drop  Sep 2026: 1 of 1 recurring = 1.0;
---                         Sep 2025-Aug 2026: 2 of 5 real gifts recurring = 0.4 -> 2.5 -> ok
---   active_donors_12m   eligible real gifts after 2025-09-30: D03 (G005), D05 (G007-9) -> 2
+--                         Sep 2025-Aug 2026: 2 of 5 non-refund gifts recurring = 0.4 -> 2.5 -> ok
+--   active_donors_12m   eligible non-refund gifts after 2025-09-30: D03 (G005), D05 (G007-9) -> 2
 --   eligible_share_12m  window net 150 + 60 + 5000 = 5210; eligible 210 -> 0.0403
 --   empty_segments      std_new only (no first gift in the last 90 days) -> 1, warn
 

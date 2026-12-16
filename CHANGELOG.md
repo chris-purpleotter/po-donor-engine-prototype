@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fix: one first payment per recurring schedule.** When two payments share a schedule's first day, only the one
+  with the lowest `gift_id` is `is_first_recurring_payment` / qualifying (gifts have dates, not times), so a sign-up
+  can't count twice. The sign-up date doesn't change. Test `assert_one_first_payment_per_schedule`.
+- Health checks' `real_gifts` renamed `non_refund_gifts`: "real gift" now means one thing everywhere (KPI-eligible,
+  not a refund).
 - **Fix: the date table covers every date in use.** `pocore__entity__date` also starts from the earliest event
   (touches, test assignments) and spend month, so MetricFlow's time spine can't miss spend or touches older than the
   first gift (test `assert_date_spine_covers_data`).

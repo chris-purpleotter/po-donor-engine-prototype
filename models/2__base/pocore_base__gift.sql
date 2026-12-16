@@ -19,13 +19,20 @@ with
 
     ),
 
-    -- first real payment of each recurring schedule = the sign-up date
+    -- first real payment of each recurring schedule = the sign-up; same-day ties go to the lowest gift_id (no times)
     schedule_starts as (
 
-        select recurring_schedule_id, min(gift_date) as first_payment_date
-        from pocore_input__gifts
-        where is_kpi_eligible and gift_type = 'recurring' and not is_refund
-        group by recurring_schedule_id
+        select recurring_schedule_id, gift_date as first_payment_date, gift_id as first_payment_gift_id
+        from (
+            select
+                recurring_schedule_id,
+                gift_date,
+                gift_id,
+                row_number() over (partition by recurring_schedule_id order by gift_date, gift_id) as payment_order
+            from pocore_input__gifts
+            where is_kpi_eligible and gift_type = 'recurring' and not is_refund
+        ) as schedule_payments
+        where payment_order = 1
 
     )
 
@@ -44,13 +51,13 @@ select
     pocore_input__gifts.source_system,
     pocore_input__gifts.source_record_id,
 
-    -- coalesce: first_payment_date is null when there is no schedule, which would make the flag null
+    -- coalesce: first_payment_gift_id is null when there is no schedule, which would make the flag null
     coalesce(
         pocore_input__gifts.is_kpi_eligible
         and not pocore_input__gifts.is_refund
         and (
             pocore_input__gifts.gift_type = 'one_time'
-            or pocore_input__gifts.gift_date = schedule_starts.first_payment_date
+            or pocore_input__gifts.gift_id = schedule_starts.first_payment_gift_id
         ),
         false
     ) as is_qualifying,
@@ -63,7 +70,7 @@ select
         pocore_input__gifts.is_kpi_eligible
         and not pocore_input__gifts.is_refund
         and pocore_input__gifts.gift_type = 'recurring'
-        and pocore_input__gifts.gift_date = schedule_starts.first_payment_date,
+        and pocore_input__gifts.gift_id = schedule_starts.first_payment_gift_id,
         false
     ) as is_first_recurring_payment,
 

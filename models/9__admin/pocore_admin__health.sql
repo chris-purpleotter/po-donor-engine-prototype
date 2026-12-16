@@ -30,12 +30,11 @@ gifts_to_as_of as (
     select * from all_gifts where gift_date <= {{ pocore_client_config__as_of_date() }}
 ),
 
--- real_gifts here = not refunds (eligibility ignored)
 gifts_by_month as (
     select
         cast({{ dbt.date_trunc('month', 'gift_date') }} as date)                       as gift_month,
         count(*)                                                                         as gifts,
-        count(case when not is_refund then 1 end)                                        as real_gifts,
+        count(case when not is_refund then 1 end)                                        as non_refund_gifts,
         count(case when not is_refund and gift_type = 'recurring' then 1 end)            as recurring_gifts
     from gifts_to_as_of
     group by cast({{ dbt.date_trunc('month', 'gift_date') }} as date)
@@ -60,13 +59,13 @@ empty_months as (
 recurring_share as (
     select
         max(case when gift_month = {{ last_complete_month_sql }}
-                 then cast(recurring_gifts as {{ float }}) / nullif(real_gifts, 0) end)        as latest_share,
+                 then cast(recurring_gifts as {{ float }}) / nullif(non_refund_gifts, 0) end)        as latest_share,
         cast(sum(case when gift_month <  {{ last_complete_month_sql }}
                        and gift_month >= cast({{ dbt.dateadd('month', -12, last_complete_month_sql) }} as date)
                       then recurring_gifts end) as {{ float }})
           / nullif(sum(case when gift_month <  {{ last_complete_month_sql }}
                              and gift_month >= cast({{ dbt.dateadd('month', -12, last_complete_month_sql) }} as date)
-                            then real_gifts end), 0)                                          as prior_12m_share
+                            then non_refund_gifts end), 0)                                          as prior_12m_share
     from gifts_by_month
 ),
 
