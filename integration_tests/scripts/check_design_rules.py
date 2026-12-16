@@ -34,12 +34,12 @@ for name, node in engine_models.items():
     if not finished and not INTERNAL.match(name):
         problems.append(f"internal model {name}: not pocore_<input|base|rollup|admin>__<name>")
 
-# 2. Reference foundation views mirror a finished table of the same type and grain.
+# 2. Reference foundation models mirror a finished table of the same type and grain, or are built by an engine macro.
 for path in sorted((ENGINE / "integration_reference").glob("foundation__*.sql")):
     name = path.stem
     if not FOUNDATION.match(name):
         problems.append(f"reference view {name}: not foundation__<type>__<grain>")
-    elif "pocore__" + name.removeprefix("foundation__") not in engine_models:
+    elif "pocore__" + name.removeprefix("foundation__") not in engine_models and "pocore_sql__" not in path.read_text():
         problems.append(f"reference view {name}: no finished table pocore__{name.removeprefix('foundation__')}")
 
 # 3. Every model entry in the engine's _schema.yml files names a model that exists.
@@ -87,9 +87,6 @@ for name, metric in metrics.items():
             problems.append(f"ratio {name}: numerator from {sorted(numerator)}, denominator from {sorted(denominator)} (rule 4)")
 
 # 7. Segment ids carry no version suffix.
-for query in semantic.get("saved_queries", []):
-    if query["name"].startswith("segment_") and VERSIONED.search(query["name"]):
-        problems.append(f"saved query {query['name']}: segment ids have no _v<N> suffix")
 for column in engine_models["pocore__snapshot__person_month_end"]["columns"]:
     if column.startswith("is_std_") and VERSIONED.search(column):
         problems.append(f"column {column}: segment ids have no _v<N> suffix")

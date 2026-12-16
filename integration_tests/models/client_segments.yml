@@ -18,14 +18,32 @@ models:
         entity: {type: foreign, name: person}
       - name: month_end_date
       - name: is_cust_lapsed_100
+        description: "Lapsed, $100+ lifetime"
         dimension: {type: categorical}
+        config:
+          meta: {boxes: {lifecycle_stage: [lapsed], lifetime_giving_band: [$100 - $249, $250 - $999, '$1,000+']}, primary_kpi: gave, primary_window_days: 180}
       - name: is_cust_board
+        description: "Board members (who've served)"
         dimension: {type: categorical}
+        config:
+          meta: {primary_kpi: gave, primary_window_days: 180}
       - name: is_cust_could_go_monthly
+        description: "Not giving monthly yet"
         dimension: {type: categorical}
+        config:
+          meta: {primary_kpi: started_monthly, primary_window_days: 90}
       - name: is_cust_big_gift
+        description: "Gave $100+ in one gift"
         dimension: {type: categorical}
+        config:
+          meta: {primary_kpi: gave, primary_window_days: 180}
       - name: is_cust_givers
+        description: "Has given"
         dimension: {type: categorical}
+        config:
+          meta: {primary_kpi: gave, primary_window_days: 180}
       - name: is_cust_givers_web
+        description: "Has given, recruited on the web"
         dimension: {type: categorical}
+        config:
+          meta: {primary_kpi: gave, primary_window_days: 180}

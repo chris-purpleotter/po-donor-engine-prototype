@@ -1,2 +1,2 @@
 {#- The report checks this version. Keep in step with dbt_project.yml. -#}
-{% macro pocore_engine_config__version() %}{{ return('0.24.0') }}{% endmacro %}
+{% macro pocore_engine_config__version() %}{{ return('0.25.0') }}{% endmacro %}

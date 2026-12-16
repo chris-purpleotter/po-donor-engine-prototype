@@ -13,8 +13,7 @@ client conform models -> 1__input (contract checks) -> 2__base -> 3__rollup -> p
   -> client's foundation__<type>__<grain> views + semantic YAML, copied from integration_reference/ and owned by the client
 ```
 
-- The engine ships SQL only. Metrics, saved queries and segments' saved queries live in the client's copy of
-  `integration_reference/`. There are no summary tables: a report, BI tool or agent runs a saved query.
+- The engine ships SQL only. Metrics and saved queries live in the client's copy of `integration_reference/`. There are no summary tables: a report, BI tool or agent runs a saved query.
 - Finished tables and admin go to schema `pocore`; everything else to `pocore_internal` (visible, unsupported, may
   change in any release). Clients read `pocore` only, through their `foundation__*` views.
 - A failed contract test skips everything downstream. Rules are dbt tests, not `constraints:`. Every contract
@@ -232,17 +231,24 @@ never `Never given`. Same period = up to `as_of`'s date moved into that year.
 
 ## 8. Segments
 
-- A segment is a true / false column at person × month-end, `is_<id>`, plus a saved query `segment_<id>` whose
-  `where` is exactly `{{ Dimension('person_month__<column>') }} = true`. `config.meta`: `primary_kpi`,
-  `primary_window_days`, optional `boxes`.
+- A segment is a true / false column at person × month-end, `is_<id>`.
 - Standard (`std_`): engine columns on `pocore__snapshot__person_month_end`, one per lifecycle stage, starting from
-  `is_standard_segment_population` (not deceased, individuals). Saved queries in `_foundation__segments.yml`,
-  copied whole. Not editable per client.
+  `is_standard_segment_population` (not deceased, individuals). Their KPI and window are on the stage list
+  (`pocore_engine_config__lifecycle_stages`). Not editable per client.
 - Custom (`cust_`): the client's `client_segments` model (reads the foundation views, one row per person ×
-  month-end), each column `is_segment_population and <rule>` (not deceased, organisations included).
+  month-end; every column besides the keys is `is_cust_<id>`), each column `is_segment_population and <rule>` (not
+  deceased, organisations included). Every client has the model, even with no columns but the keys. In
+  `client_segments.yml`, the column's description is the label and its `config.meta` may set `primary_kpi`
+  (default `gave`), `primary_window_days` (default `module__insights.window_days`) and `boxes` (the report
+  checkboxes that select exactly the segment; tested).
 - Rules use as-of columns and person columns only, never outcomes. Overlap is allowed.
 - Ids are lowercase snake_case named for who is in them, with no version. A standard rule changes only in an engine
   release; to run two rules side by side, give the new one its own descriptive id.
+- Test planning: `foundation__entity__segment` (a reference model built by `pocore_sql__segment_planning`), one row
+  per segment: people now; the KPI pooled over finished month-ends (recent = last 3, typical = last 12, same season =
+  11–13 months before the latest), each weighted by its people; the planning rate (same season, else recent);
+  detectable lift = z · √(variance · (1/n_test + 1/n_holdout)), z for `alpha` (two-sided) plus `power`; testable when
+  the lift is at most `max_plausible_relative_lift` of the planning rate.
 - Review a segment's size and mix with the client before planning or testing on it.
 
 ## 9. Extending

@@ -13,7 +13,6 @@ from {{ ref('pocore__snapshot__person_month_end') }}
 where lifecycle_stage not in ({% for id in stage_ids %}'{{ id }}'{% if not loop.last %}, {% endif %}{% endfor %})
 
 
--- (a segment's primary_kpi, in its saved query's config.meta, is checked by pocore-insights planning.py)
 -- each measure is worded with its window
 {%- for m in measures if '{days}' not in m.phrase %}
 union all
