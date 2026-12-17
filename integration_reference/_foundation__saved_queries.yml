@@ -61,6 +61,7 @@ saved_queries:
         - overall_retention
       group_by:
         - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__fiscal_year_label')"
         - "Dimension('person_fiscal_year__is_partial_year')"
         - "Dimension('person_fiscal_year__has_full_history')"
         - "TimeDimension('person_fiscal_year__same_period_end_date', 'day')"
@@ -91,6 +92,7 @@ saved_queries:
       metrics: [fiscal_year_donors, fiscal_year_revenue]
       group_by:
         - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__fiscal_year_label')"
         - "Dimension('person_fiscal_year__donor_group')"
       where:
         - "{{ Dimension('person_fiscal_year__donor_group') }} is not null"
@@ -102,6 +104,7 @@ saved_queries:
       metrics: [fiscal_year_people, fiscal_year_revenue_change]
       group_by:
         - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__fiscal_year_label')"
         - "Dimension('person_fiscal_year__bridge_step')"
       where:
         - "{{ Dimension('person_fiscal_year__bridge_step') }} is not null"

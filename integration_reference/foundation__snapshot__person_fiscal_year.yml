@@ -31,6 +31,10 @@ models:
         granularity: day
         dimension:
           type: time
+      - name: fiscal_year_label
+        description: "The year as a report shows it: \"2026\", or \"2027 so far\" for the year in progress."
+        dimension:
+          type: categorical
       - name: cohort_year
         dimension:
           type: categorical

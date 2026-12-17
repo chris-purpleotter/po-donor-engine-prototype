@@ -66,19 +66,20 @@
 # The same years grouped: Returning = Second year (the fixture has no Continuing or Reactivated).
 - saved_query: donors_by_group_by_year
   sql: >-
-    select metric_time__fiscal_year as fiscal_year, person_fiscal_year__donor_group as donor_group,
+    select metric_time__fiscal_year as fiscal_year, person_fiscal_year__fiscal_year_label as fiscal_year_label,
+           person_fiscal_year__donor_group as donor_group,
            fiscal_year_donors as donors, fiscal_year_revenue as revenue
     from ({sql}) as metricflow_query
   keys: [fiscal_year, donor_group]
-  columns: [fiscal_year, donor_group, donors, revenue]
+  columns: [fiscal_year, fiscal_year_label, donor_group, donors, revenue]
   rows:
-    - [2021, New,       1,  30]
-    - [2023, New,       2,  75]
-    - [2024, New,       1, 100]
-    - [2024, Returning, 1,  75]
-    - [2025, New,       3, 290]
-    - [2025, Returning, 1, 150]
-    - [2026, New,       1,  60]
+    - [2021, '2021',         New,       1,  30]
+    - [2023, '2023',         New,       2,  75]
+    - [2024, '2024',         New,       1, 100]
+    - [2024, '2024',         Returning, 1,  75]
+    - [2025, '2025',         New,       3, 290]
+    - [2025, '2025',         Returning, 1, 150]
+    - [2026, '2026 so far',  New,       1,  60]
 
 # The whole bridge, by step: last year's revenue + the steps = this year's (2023: -$10 + $75 + $10 = $75; D09's
 # 2022 refund comes back as "other" because 2023 has no refund).

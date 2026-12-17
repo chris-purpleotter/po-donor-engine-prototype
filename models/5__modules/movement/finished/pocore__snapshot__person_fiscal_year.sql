@@ -11,6 +11,7 @@
   bridge_step, the dollar bridge from last year's revenue to this year's (amount_given - last_year_amount_given
   summed by step is exactly the change): up / same / down / stopped for last year's donors (giving_change), new,
   came_back; other for a refund outside a giving year (no gift either year, amount changed); else null.
+  fiscal_year_label: the year as a report shows it, "2027 so far" for the year in progress.
 #}
 
 with
@@ -201,6 +202,8 @@ with_giving as (
 select
     with_giving.person_id,
     with_giving.fiscal_year,
+    {{ dbt.concat(["cast(with_giving.fiscal_year as " ~ dbt.type_string() ~ ")",
+                   "case when with_giving.is_partial_year then ' so far' else '' end"]) }} as fiscal_year_label,
     with_giving.cohort_year,
     with_giving.fiscal_year - with_giving.cohort_year                           as years_since_first_gift,
     with_giving.gave,

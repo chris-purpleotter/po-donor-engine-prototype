@@ -44,8 +44,7 @@ The contract, the config vars and the rules are in [SPEC.md](SPEC.md).
 ```
 
 This builds the DuckDB fixture twice (calendar fiscal year, then April), checks the saved-query
-numbers against `saved_query_expectations.yml`, checks the naming and metric rules, and runs the
-pocore-insights check if that repo sits next to this one.
+numbers against `saved_query_expectations.yml`, and checks the naming and metric rules.
 
 ## Reading the code
 

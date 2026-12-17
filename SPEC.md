@@ -199,7 +199,7 @@ and last year, because the dollar bridge (`fiscal_year_revenue_change` split by 
   or a capped mean (`revenue_per_donor`). Averages, medians and survival curves are descriptive only.
 
 **Fiscal year** (`pocore__snapshot__person_fiscal_year`): individuals, from the year they first appear (created or
-first gift) to the current year, which is partial (`is_partial_year`). A giving year has a real eligible gift;
+first gift) to the current year, which is partial (`is_partial_year`; `fiscal_year_label` reads "2027 so far"). A giving year has a real eligible gift;
 refunds in other years still count in `amount_given`. `movement_status` in a giving year, by years since the previous
 giving year: none or 5+ `New`; 2–4 `Reactivated`; 1 then by the gap before that: none or 5+ `Second year`, 2–4
 `Reactivated - second year`, 1 `Continuing`. In a non-giving year: gave last year `Lost`, earlier `Not giving`,

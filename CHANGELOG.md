@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0
+
+- **`fiscal_year_label` on the fiscal-year table**: the year as a report shows it, "2026" or "2027 so far" for the
+  year in progress, so a report needs no wording of its own. `donor_file_by_year`, `donors_by_group_by_year` and
+  `revenue_bridge_by_year` group by it. Copy `foundation__snapshot__person_fiscal_year.yml` and
+  `_foundation__saved_queries.yml` again.
+
 ## 0.26.0
 
 - **The build's settings are a table: `pocore__entity__build`** (foundation view `foundation__entity__build`, saved

@@ -24,7 +24,7 @@ never capped.
 | **Month k (first-gift cohorts, payback)** | [first gift date, first gift date + k months). Includes the first gift. Finished ("observed") when the window's last day ≤ `as_of`. |
 | **Month k (monthly donors)** | Calendar month: month 1 = the calendar month of the donor's first recurring payment, month 2 = the next calendar month. Finished when the month has ended by `as_of`. |
 | **Donor status (by fiscal year)** | `movement_status` on `pocore__snapshot__person_fiscal_year`, years with at least one non-refund eligible gift. New: first gift ever, or 5+ years since the previous giving year. Reactivated: previous giving year 2-4 years ago. Second year: gave last year, and last year was New. Reactivated - second year: gave last year, and last year was Reactivated. Continuing: everything else that gave last year. `donor_group`: New; Came back (Reactivated); Returning (the other three). `bridge_step`: up / same / down / stopped for last year's donors, new, came_back, other (a refund in a year with no gift either side); `fiscal_year_revenue_change` by step adds up to the year's change. |
-| **"not yet"** | Shown when a window or year isn't over: `is_partial_year`, `people_observed < people_started`, null `raised_per_donor_*`, `not is_finished`, null `rate_same_season`. |
+| **"not yet"** | Shown when a window or year isn't over (`fiscal_year_label` reads "2027 so far"): `is_partial_year`, `people_observed < people_started`, null `raised_per_donor_*`, `not is_finished`, null `rate_same_season`. |
 | **test_z** | `pocore_client_config__test_z`, on `foundation__entity__build`: z(1 − alpha/2) + z(power) = 1.960 + 0.842 = 2.80 at the defaults (alpha 0.05 two-sided, power 0.8). |
 
 ## Scoreboard

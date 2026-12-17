@@ -25,6 +25,10 @@ models:
         description: The fiscal year's last day, or as_of for the year in progress.
         data_tests:
           - not_null
+      - name: fiscal_year_label
+        description: The year as a report shows it, e.g. "2026", or "2027 so far" for the year in progress.
+        data_tests:
+          - not_null
       - name: cohort_year
         description: Fiscal year of the first gift; null if they never gave.
       - name: years_since_first_gift
