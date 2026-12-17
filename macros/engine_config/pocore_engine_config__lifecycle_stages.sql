@@ -7,7 +7,7 @@
     {{ return([
         {'id': 'sustainer',   'label': 'Sustainers (active monthly)',      'primary_kpi': 'retained', 'primary_window_days': 365},
         {'id': 'new',         'label': 'New (first gift in last 90 days)', 'primary_kpi': 'gave',     'primary_window_days': 90},
-        {'id': 'active',      'label': 'Active (gave in last 12 months)',  'primary_kpi': 'gave',     'primary_window_days': 365},
+        {'id': 'active',      'label': 'Active, one-time (gave in last 12 months)', 'primary_kpi': 'gave',     'primary_window_days': 365},
         {'id': 'lapsed',      'label': 'Lapsed (13-24 months)',            'primary_kpi': 'gave',     'primary_window_days': 180},
         {'id': 'deep_lapsed', 'label': 'Deep lapsed (24+ months)',         'primary_kpi': 'gave',     'primary_window_days': 365},
         {'id': 'prospect',    'label': 'Prospects (no gifts yet)',         'primary_kpi': 'gave',     'primary_window_days': 365}
