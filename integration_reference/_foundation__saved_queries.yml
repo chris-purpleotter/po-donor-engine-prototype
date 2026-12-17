@@ -84,6 +84,17 @@ saved_queries:
         - "Dimension('person_fiscal_year__movement_status')"
         - "Dimension('person_fiscal_year__giving_change')"
 
+  - name: donors_by_group_by_year
+    label: Who gave each year
+    description: "Donors and revenue by fiscal year and donor_group (New, Returning, Came back)."
+    query_params:
+      metrics: [fiscal_year_donors, fiscal_year_revenue]
+      group_by:
+        - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__donor_group')"
+      where:
+        - "{{ Dimension('person_fiscal_year__donor_group') }} is not null"
+
   - name: monthly_donor_retention
     label: Monthly donors, still giving by month since start
     description: "The wedge: monthly-donor cohorts by start month and month number (1 = the start month); observed, still giving, revenue and survival rate. Finished months only."

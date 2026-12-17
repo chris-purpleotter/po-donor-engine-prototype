@@ -8,8 +8,7 @@
         {{ exceptions.raise_compiler_error("po_core: the insights module is switched off (module__insights.enabled: false)") }}
     {%- endif -%}
     {%- set insights = pocore_client_config__insights_settings() -%}
-    {%- set alpha = pocore_client_config__module('experiment').alpha | float -%}
-    {%- set test_z = pocore_helpers__z(1 - alpha / 2) + pocore_helpers__z(insights.power | float) -%}
+    {%- set test_z = pocore_client_config__test_z() -%}
     {%- set measures = [] -%}
     {%- for m in pocore_engine_config__measures() -%}
         {%- do measures.append({'kpi_id': m.id, 'phrase': m.phrase}) -%}

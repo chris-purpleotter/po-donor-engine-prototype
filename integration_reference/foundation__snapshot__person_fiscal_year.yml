@@ -43,6 +43,10 @@ models:
       - name: movement_status
         dimension:
           type: categorical
+      - name: donor_group
+        description: "New, Returning (gave last year too) or Came back (after 2-4 years); null in a year they didn't give."
+        dimension:
+          type: categorical
       - name: stage_date
         description: >
           The month-end the stage describes: the fiscal year's last month-end (the latest month-end for the current year).

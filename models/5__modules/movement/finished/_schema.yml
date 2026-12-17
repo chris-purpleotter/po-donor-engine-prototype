@@ -43,6 +43,12 @@ models:
                   - Lost
                   - Not giving
                   - Never given
+      - name: donor_group
+        description: "New, Returning (Second year, Continuing, Reactivated - second year) or Came back (Reactivated); null in a year they didn't give."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [New, Returning, Came back]
       - name: stage_date
         description: The month-end the stage describes - the fiscal year's last month-end, or the latest for the current year.
       - name: stage_1y_ago

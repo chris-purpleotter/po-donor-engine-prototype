@@ -67,7 +67,7 @@ models:
         dimension:
           type: categorical
       - name: people_holdout
-        description: "people_in_segment x holdout_pct / 100."
+        description: "people_in_segment x holdout_pct / 100, rounded up."
         dimension:
           type: categorical
       - name: people_test
@@ -75,7 +75,7 @@ models:
         dimension:
           type: categorical
       - name: detectable_lift
-        description: "The smallest difference from planning_rate a test could detect: z x sqrt(variance x (1/people_test + 1/people_holdout)), z for module__experiment.alpha (two-sided) and module__insights.power."
+        description: "The smallest difference from planning_rate a test could detect: z x sqrt(variance x (1/people_test + 1/people_holdout)), z for module__experiment.alpha (two-sided) and module__insights.power. Null when the planning rate has no variance (0 or 1) or either group is empty."
         dimension:
           type: categorical
       - name: is_testable

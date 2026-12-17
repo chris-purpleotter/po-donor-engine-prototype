@@ -249,9 +249,12 @@ never `Never given`. Same period = up to `as_of`'s date moved into that year.
   the same dates for every segment with that window), each weighted by its people; the planning rate (same season,
   else recent); worth of an extra success = successes' revenue ÷ successes − the rest's revenue ÷ the rest, over the
   recent month-ends; detectable lift = z · √(variance · (1/n_test + 1/n_holdout)), z for `alpha` (two-sided) plus
-  `power`; testable when the lift is at most `max_plausible_relative_lift` of the planning rate. The month-end table
+  `power`, n_holdout = `holdout_pct` of the people rounded up, null with no variance or an empty group; testable when the lift is at most `max_plausible_relative_lift` of the planning rate. The month-end table
   carries the same periods for the report window (`is_planning_now`, `_recent`, `_same_season`).
 - Review a segment's size and mix with the client before planning or testing on it.
+- The build's settings: `pocore__entity__build` (foundation view `foundation__entity__build`, saved query
+  `build_settings`), one row: `as_of_date`, engine version, report window, `holdout_pct`, `test_z` and the other
+  test-planning settings, so a report or a reviewer reads them from data.
 
 ## 9. Extending
 

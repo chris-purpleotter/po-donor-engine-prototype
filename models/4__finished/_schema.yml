@@ -231,6 +231,17 @@ models:
         description: "Created on or after the earliest first gift in the data. False = signed up before the gift history starts, so days_to_first_gift may be too long."
         data_tests: [not_null]
 
+  - name: pocore__entity__build
+    description: >
+      One row: the settings this build ran with. Columns: integration_reference/foundation__entity__build.yml.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['as_of_date']}
+    columns:
+      - name: as_of_date
+        data_tests: [not_null]
+      - name: test_z
+        data_tests: [not_null]
   - name: pocore__entity__segment
     description: >
       Test planning, one row per segment: size now, usual rates on its primary KPI, and how big a difference a test on

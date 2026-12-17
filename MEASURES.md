@@ -23,9 +23,9 @@ never capped.
 | **Cohort cap (`cap_amount`)** | Acquire's "capped value": per `cohort_year` x `age_months`, the 95th percentile (nearest rank: the smallest value with ≥ 95% of donors at or below it) of `given_to_date` among observed donors with `given_to_date > 0`, over the whole cohort (all channels share it). Each donor's giving is capped at it; $0 and net-negative donors untouched. |
 | **Month k (first-gift cohorts, payback)** | [first gift date, first gift date + k months). Includes the first gift. Finished ("observed") when the window's last day ≤ `as_of`. |
 | **Month k (monthly donors)** | Calendar month: month 1 = the calendar month of the donor's first recurring payment, month 2 = the next calendar month. Finished when the month has ended by `as_of`. |
-| **Donor status (by fiscal year)** | `movement_status` on `pocore__snapshot__person_fiscal_year`, years with at least one non-refund eligible gift. New: first gift ever, or 5+ years since the previous giving year. Reactivated: previous giving year 2-4 years ago. Second year: gave last year, and last year was New. Reactivated - second year: gave last year, and last year was Reactivated. Continuing: everything else that gave last year. |
+| **Donor status (by fiscal year)** | `movement_status` on `pocore__snapshot__person_fiscal_year`, years with at least one non-refund eligible gift. New: first gift ever, or 5+ years since the previous giving year. Reactivated: previous giving year 2-4 years ago. Second year: gave last year, and last year was New. Reactivated - second year: gave last year, and last year was Reactivated. Continuing: everything else that gave last year. `donor_group`: New; Came back (Reactivated); Returning (the other three). |
 | **"not yet"** | Shown when a window or year isn't over: `is_partial_year`, `people_observed < people_started`, null `raised_per_donor_*`, `not is_finished`, null `rate_same_season`. |
-| **test_z** | z(1 − alpha/2) + z(power) = 1.960 + 0.842 = 2.80 at the defaults (alpha 0.05 two-sided, power 0.8). |
+| **test_z** | `pocore_client_config__test_z`, on `foundation__entity__build`: z(1 − alpha/2) + z(power) = 1.960 + 0.842 = 2.80 at the defaults (alpha 0.05 two-sided, power 0.8). |
 
 ## Scoreboard
 
@@ -116,9 +116,10 @@ The full method is po_core SPEC §3.1.
 | Big enough to test | detectable lift ÷ planning rate ≤ `max_plausible_relative_lift` (0.5), at `holdout_pct` (15) | `is_testable` | Could a test give a clear answer | "Detectable lift 2.1 pts on 6.2% = 33% relative ≤ 50%: yes." |
 | ⚠ Unusual | recent differs from typical (the last `baseline_typical_months`, 12) by more than `baseline_instability_threshold` (0.25) relative, or the typical month-ends' rates vary more than 2× | `is_unstable` | Something changed: don't trust one number | "Recent 4.8% vs typical 6.9%: flagged." |
 
-Detectable lift: `test_z * sqrt(variance * (1/n_treatment + 1/n_holdout))`, with `n_holdout = n * h`,
-`n_treatment = n * (1 - h)`, h = `holdout_pct` / 100, and the variance pooled across month-ends (for a rate, exactly
-p(1 − p) of the pooled p). Example: 2.80 × sqrt(0.062 × 0.938 × (1/7,140 + 1/1,260)) = 0.021, i.e. 2.1 points.
+Detectable lift: `test_z * sqrt(variance * (1/n_treatment + 1/n_holdout))`, with `n_holdout = ceil(n * h)`
+(whole people, rounded up), `n_treatment = n - n_holdout`, h = `holdout_pct` / 100, and the variance pooled across
+month-ends (for a rate, exactly p(1 − p) of the pooled p). Null when the variance is 0 (a rate of 0 or 1) or either
+group is empty. Example: 2.80 × sqrt(0.062 × 0.938 × (1/7,140 + 1/1,260)) = 0.021, i.e. 2.1 points.
 
 **Try a different segment** re-sums `DATA.cube` in the browser for the ticked values. The cube always measures
 **gave** at `module__insights.window_days` (default 180), on the segment population (everyone who isn't deceased). Periods: `now` = the
@@ -132,7 +133,7 @@ latest month-end; `recent` = the last `baseline_recent_anchors` month-ends whose
 | Gave within W days, recent months | the same, period recent | cube | Today's normal | "8.0%." |
 | Worth of each extra donor | `sum(revenue_givers)/sum(gave) - sum(revenue_nongivers)/(sum(people) - sum(gave))`, period recent; revenue capped at `revenue_cap` | cube `revenue_givers`, `revenue_nongivers` | What one more giver has been worth | "$64,800/720 − $16,560/8,280 = $90 − $2 = $88." |
 | Worth of 1 more in 100 | `people_now * 0.01 * worth of each extra donor` | browser | Size of a 1-point gain | "3,000 × 0.01 × $88 = $2,640." |
-| Smallest change a test could prove | from p to p + `test_z * sqrt(p(1-p) * (1/(n(1-h)) + 1/(n*h)))`, p = same-season rate, else recent; n = people now; h = `holdout_pct` / 100; undefined at p = 0 or 1 | browser, `test_z` from `pocore_report__settings` | Is the segment big enough | "2.80 × sqrt(0.09 × (1/2,550 + 1/450)) = 4.3 pts: 10.0% to 14.3%." |
+| Smallest change a test could prove | from p to p + `test_z * sqrt(p(1-p) * (1/n_treatment + 1/n_holdout))`, as above; p = same-season rate, else recent; n = people now; undefined at p = 0 or 1 | browser, `test_z` from `foundation__entity__build` | Is the segment big enough | "2.80 × sqrt(0.09 × (1/2,550 + 1/450)) = 4.3 pts: 10.0% to 14.3%." |
 | Big enough to test | lift / p ≤ `max_plausible_relative_lift` | browser (`DATA.meta.max_relative_lift`) | | "4.3 / 10.0 = 43%: yes." |
 
 Note: "Worth of each extra donor" is null in the builder when everyone gave; planning treats the non-givers' mean as 0.

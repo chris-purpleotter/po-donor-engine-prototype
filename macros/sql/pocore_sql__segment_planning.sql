@@ -7,7 +7,9 @@
   month-ends pocore_sql__planning_periods picks for the segment's window (each weighted by its people):
     rate_recent              recent month-ends; rate_typical: typical; rate_same_season: same season
     planning rate            same season, else recent
-    detectable_lift          test_z * sqrt(variance * (1/people_test + 1/people_holdout))
+    people_holdout           holdout_pct of the people now, rounded up; people_test: the rest
+    detectable_lift          test_z * sqrt(variance * (1/people_test + 1/people_holdout)); null with no variance
+                             (a rate of 0 or 1) or nobody on either side
     revenue_per_extra_donor  over the recent month-ends: successes' revenue / successes minus the rest's revenue /
                              the rest (null with no successes or nobody else)
 #}
@@ -65,8 +67,7 @@
 
 {% macro pocore_sql__segment_planning(month_ends, client_segments) %}
 {%- set insights = po_core.pocore_client_config__module('insights') -%}
-{%- set alpha = po_core.pocore_client_config__module('experiment').alpha | float -%}
-{%- set test_z = po_core.pocore_helpers__z(1 - alpha / 2) + po_core.pocore_helpers__z(insights.power | float) -%}
+{%- set test_z = po_core.pocore_client_config__test_z() -%}
 {%- set segments = po_core.pocore_sql__segment_list(client_segments) -%}
 
 with
@@ -233,8 +234,7 @@ planned as (
         pooled.same_season_from,
         pooled.same_season_to,
         {{ insights.holdout_pct | float }}                                     as holdout_pct,
-        coalesce(pooled.people_now, 0) * {{ insights.holdout_pct | float }} / 100          as people_holdout,
-        coalesce(pooled.people_now, 0) * (100 - {{ insights.holdout_pct | float }}) / 100  as people_test
+        cast(ceil(coalesce(pooled.people_now, 0) * {{ insights.holdout_pct | float }} / 100) as {{ dbt.type_int() }})  as people_holdout
     from segments
     cross join planning_latest
     left join pooled
@@ -246,6 +246,7 @@ tested as (
 
     select
         planned.*,
+        people_in_segment - people_holdout                                     as people_test,
         case when planning_variance_raw < 0 then 0 else planning_variance_raw end    as planning_variance
     from planned
 
@@ -255,8 +256,8 @@ sized as (
 
     select
         tested.*,
-        case when planning_variance is not null and people_holdout >= 1 and people_test >= 1
-             then {{ test_z }} * sqrt(planning_variance * (1 / people_test + 1 / people_holdout))
+        case when planning_variance > 0 and people_holdout >= 1 and people_test >= 1
+             then {{ test_z }} * sqrt(planning_variance * (1.0 / people_test + 1.0 / people_holdout))
         end                                                                     as detectable_lift
     from tested
 

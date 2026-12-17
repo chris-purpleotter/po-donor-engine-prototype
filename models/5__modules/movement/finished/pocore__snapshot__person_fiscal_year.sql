@@ -7,6 +7,7 @@
     none or 5+ = New; 2-4 = Reactivated; 1 = decided by the gap before last year's gift:
       none or 5+ = Second year; 2-4 = Reactivated - second year; 1 = Continuing.
   In a year they didn't give: gave last year = Lost; gave in an earlier year = Not giving; never = Never given.
+  donor_group, in a year they gave: New; Came back (Reactivated); Returning (gave last year too).
 #}
 
 with
@@ -215,6 +216,12 @@ select
         when with_giving.last_gave_year_before is not null          then 'Not giving'
         else 'Never given'
     end                                                                         as movement_status,
+    case
+        when not with_giving.gave                                   then null
+        when with_giving.donor_status = 'New'                       then 'New'
+        when with_giving.donor_status = 'Reactivated'               then 'Came back'
+        else 'Returning'
+    end                                                                         as donor_group,
     case
         when with_giving.last_gave_year_before = with_giving.fiscal_year - 1 then
             case

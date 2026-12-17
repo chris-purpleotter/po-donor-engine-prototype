@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.0
+
+- **The build's settings are a table: `pocore__entity__build`** (foundation view `foundation__entity__build`, saved
+  query `build_settings`): data-through date, engine version, report window, `holdout_pct`, `test_z` and the other
+  test-planning settings, one row. Copy `foundation__entity__build.sql` / `.yml`.
+- **`donor_group` on the fiscal-year table**: New, Returning (gave last year too) or Came back (Reactivated); null in a
+  year they didn't give. Saved query `donors_by_group_by_year`. Copy `foundation__snapshot__person_fiscal_year.yml` and
+  `_foundation__saved_queries.yml` again.
+- **Fix: test sizes count whole people.** `people_holdout` is `holdout_pct` of the segment rounded up and
+  `people_test` the rest (they were fractions). `detectable_lift` moves slightly, and is null when the planning rate is
+  0 or 1 (it was 0, which made a segment where everyone or nobody acts look testable).
+
 ## 0.25.0
 
 - **Test planning is a table: `pocore__entity__segment`** (engine macro `pocore_sql__segment_planning`, foundation

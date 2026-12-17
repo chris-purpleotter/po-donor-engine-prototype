@@ -215,7 +215,7 @@ with no gifts before), then check it in `pocore__event__gift` (answer: `prospect
 1. SPEC §5a, §6.7 and §3.1.
 2. The standard segment columns (`is_std_*`) at the end of `models/4__finished/pocore__snapshot__person_month_end.sql`, `is_segment_population` in `models/2__base/pocore_base__person.sql`, then the stage list in `macros/engine_config/pocore_engine_config__lifecycle_stages.sql` (each stage's `primary_kpi`, `primary_window_days`).
 3. `integration_tests/models/client_segments.sql` + `client_segments.yml` (custom segments; label = description, settings in `config.meta`).
-4. `macros/sql/pocore_sql__segment_planning.sql` (`pocore_sql__segment_list`, then the CTEs: `segment_rows`, `segment_months`, `flagged`, `pooled`, `sized`), `macros/sql/pocore_sql__planning_periods.sql` (which month-ends are pooled) and `models/4__finished/pocore__entity__segment.sql`. Then `macros/client_config/pocore_report__settings.sql` (settings and `test_z`) and `macros/helpers/pocore_helpers__z.sql`.
+4. `macros/sql/pocore_sql__segment_planning.sql` (`pocore_sql__segment_list`, then the CTEs: `segment_rows`, `segment_months`, `flagged`, `pooled`, `sized`), `macros/sql/pocore_sql__planning_periods.sql` (which month-ends are pooled) and `models/4__finished/pocore__entity__segment.sql`. Then `macros/client_config/pocore_client_config__test_z.sql` and `macros/helpers/pocore_helpers__z.sql`; `models/4__finished/pocore__entity__build.sql` stores the settings.
 5. `integration_tests/explore/05_segments.sql`; `integration_tests/tests/assert_segment_membership_2026_09_30.sql`, `assert_segment_baselines.sql`, `assert_segment_planning.sql`; `pocore-insights/scripts/check_engine_fixture.py`.
 
 **What to look for**
