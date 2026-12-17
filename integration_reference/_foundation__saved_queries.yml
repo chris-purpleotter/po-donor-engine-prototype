@@ -179,15 +179,17 @@ saved_queries:
 
   - name: one_time_donors_by_cohort_year
     label: One-time donors, who gives again
-    description: "People whose first gift was one-time, by the fiscal year of that gift (cohort_year) and each fiscal year since: cohort size, how many gave, and the share. Any gift counts, so a one-time donor who later goes monthly is still giving."
+    description: "People whose first gift was one-time, by the fiscal year of that gift (cohort_year) and each fiscal year since: cohort size, how many gave, and the share; years_since_first_gift for the columns. Any gift counts, so a one-time donor who later goes monthly is still giving."
     query_params:
       metrics: [fiscal_year_cohort_members, fiscal_year_donors, cohort_retention_rate]
       group_by:
         - "Dimension('person_fiscal_year__cohort_year')"
         - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__years_since_first_gift')"
         - "Dimension('person_fiscal_year__is_partial_year')"
       where:
         - "{{ Dimension('person__started_monthly') }} = false"
+        - "{{ Dimension('person_fiscal_year__years_since_first_gift') }} >= 0"
 
   - name: lifecycle_by_month_end
     label: People by lifecycle stage at each month-end

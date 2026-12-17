@@ -11,6 +11,8 @@
 - **`bridge_step` on the fiscal-year table**: the dollar bridge in one column (up, same, down, stopped, new,
   came_back, and other for a refund in a year with no gift either side), so `fiscal_year_revenue_change` by step adds
   up exactly to this year's revenue minus last year's. Saved query `revenue_bridge_by_year`.
+- **`years_since_first_gift` on the fiscal-year table** (0 = the first gift's year). `one_time_donors_by_cohort_year`
+  groups by it and keeps the first gift's year onward.
 - **Fix: test sizes count whole people.** `people_holdout` is `holdout_pct` of the segment rounded up and
   `people_test` the rest (they were fractions). `detectable_lift` moves slightly, and is null when the planning rate is
   0 or 1 (it was 0, which made a segment where everyone or nobody acts look testable).

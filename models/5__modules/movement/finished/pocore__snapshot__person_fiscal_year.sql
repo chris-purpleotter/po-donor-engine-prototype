@@ -202,6 +202,7 @@ select
     with_giving.person_id,
     with_giving.fiscal_year,
     with_giving.cohort_year,
+    with_giving.fiscal_year - with_giving.cohort_year                           as years_since_first_gift,
     with_giving.gave,
     with_giving.gifts,
     with_giving.amount_given,

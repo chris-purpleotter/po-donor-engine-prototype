@@ -27,6 +27,8 @@ models:
           - not_null
       - name: cohort_year
         description: Fiscal year of the first gift; null if they never gave.
+      - name: years_since_first_gift
+        description: fiscal_year - cohort_year (0 = the first gift's year; negative before it); null if they never gave.
       - name: stage
       - name: is_partial_year
       - name: movement_status

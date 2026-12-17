@@ -129,27 +129,28 @@
 - saved_query: one_time_donors_by_cohort_year
   sql: >-
     select person_fiscal_year__cohort_year as cohort_year, metric_time__fiscal_year as fiscal_year,
+           person_fiscal_year__years_since_first_gift as years_since,
            fiscal_year_cohort_members as cohort_members, fiscal_year_donors as donors,
            cohort_retention_rate
     from ({sql}) as metricflow_query
   keys: [cohort_year, fiscal_year]
-  columns: [cohort_year, fiscal_year, cohort_members, donors, cohort_retention_rate]
+  columns: [cohort_year, fiscal_year, years_since, cohort_members, donors, cohort_retention_rate]
   rows:
-    - [2021, 2021, 1, 1, 1.0]
-    - [2021, 2022, 1, 0, 0.0]
-    - [2021, 2023, 1, 0, 0.0]
-    - [2021, 2024, 1, 0, 0.0]
-    - [2021, 2025, 1, 0, 0.0]
-    - [2021, 2026, 1, 0, 0.0]
-    - [2023, 2023, 2, 2, 1.0]
-    - [2023, 2024, 2, 1, 0.5]
-    - [2023, 2025, 2, 0, 0.0]
-    - [2023, 2026, 2, 0, 0.0]
-    - [2024, 2024, 1, 1, 1.0]
-    - [2024, 2025, 1, 1, 1.0]
-    - [2024, 2026, 1, 0, 0.0]
-    - [2025, 2025, 3, 3, 1.0]
-    - [2025, 2026, 3, 0, 0.0]
+    - [2021, 2021, 0, 1, 1, 1.0]
+    - [2021, 2022, 1, 1, 0, 0.0]
+    - [2021, 2023, 2, 1, 0, 0.0]
+    - [2021, 2024, 3, 1, 0, 0.0]
+    - [2021, 2025, 4, 1, 0, 0.0]
+    - [2021, 2026, 5, 1, 0, 0.0]
+    - [2023, 2023, 0, 2, 2, 1.0]
+    - [2023, 2024, 1, 2, 1, 0.5]
+    - [2023, 2025, 2, 2, 0, 0.0]
+    - [2023, 2026, 3, 2, 0, 0.0]
+    - [2024, 2024, 0, 1, 1, 1.0]
+    - [2024, 2025, 1, 1, 1, 1.0]
+    - [2024, 2026, 2, 1, 0, 0.0]
+    - [2025, 2025, 0, 3, 3, 1.0]
+    - [2025, 2026, 1, 3, 0, 0.0]
 
 # New donors' value by months since the first gift (checkpoints 3, 6, 12, 24, 36). A checkpoint is observed when
 # it ends on or before 2026-10-01. Second gifts: D01 in month 23, D03 in month 17. The 95th-percentile cap never

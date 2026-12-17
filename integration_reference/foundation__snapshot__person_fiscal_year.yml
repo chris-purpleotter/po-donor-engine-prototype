@@ -34,6 +34,10 @@ models:
       - name: cohort_year
         dimension:
           type: categorical
+      - name: years_since_first_gift
+        description: "fiscal_year - cohort_year: 0 = the year of the first gift. Null if they never gave."
+        dimension:
+          type: categorical
       - name: stage
         dimension:
           type: categorical
