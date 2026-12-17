@@ -3,13 +3,13 @@
   column of the client's client_segments model. A column's YAML meta may set primary_kpi and primary_window_days;
   its description is the label.
 
-  Per month-end, the segment's people, successes on its KPI within its window, and revenue. Then, over finished
-  month-ends only, most recent first:
-    rate_recent       the last baseline_recent_anchors month-ends, pooled (each weighted by its people)
-    rate_typical      the last baseline_typical_months month-ends, pooled
-    rate_same_season  the month-ends 11-13 months before the latest month-end, pooled
-    planning rate     same season, else recent
-    detectable_lift   test_z * sqrt(variance * (1/people_test + 1/people_holdout))
+  Per month-end, the segment's people, successes on its KPI within its window, and revenue. Then pooled over the
+  month-ends pocore_sql__planning_periods picks for the segment's window (each weighted by its people):
+    rate_recent              recent month-ends; rate_typical: typical; rate_same_season: same season
+    planning rate            same season, else recent
+    detectable_lift          test_z * sqrt(variance * (1/people_test + 1/people_holdout))
+    revenue_per_extra_donor  over the recent month-ends: successes' revenue / successes minus the rest's revenue /
+                             the rest (null with no successes or nobody else)
 #}
 
 {% macro pocore_sql__segment_list(client_segments) %}
@@ -75,7 +75,7 @@ month_ends as (select * from {{ month_ends }}),
 
 client_segments as (select * from {{ client_segments }}),
 
-latest as (select max(month_end_date) as month_end_date from month_ends),
+{{ po_core.pocore_sql__planning_periods('month_ends', segments | map(attribute='window') | list) }},
 
 segments as (
     {%- for s in segments %}
@@ -103,12 +103,7 @@ segment_rows as (
             {%- for s in segments %}
             when '{{ s.id }}' then coalesce(month_ends.revenue_{{ s.window }}d, 0)
             {%- endfor %}
-        end                                                                     as revenue,
-        case segments.segment_id
-            {%- for s in segments %}
-            when '{{ s.id }}' then case when month_ends.is_complete_{{ s.window }}d then 1 else 0 end
-            {%- endfor %}
-        end                                                                     as is_complete
+        end                                                                     as revenue
     from month_ends
     left join client_segments
         on  client_segments.person_id      = month_ends.person_id
@@ -128,7 +123,6 @@ segment_months as (
         segment_id,
         month_end_date,
         count(*)                                                                as people,
-        sum(is_complete)                                                        as people_complete,
         sum(success)                                                            as successes,
         sum(revenue)                                                            as revenue,
         sum(revenue * revenue)                                                  as revenue_squared,
@@ -138,48 +132,25 @@ segment_months as (
 
 ),
 
-month_values as (
+month_stats as (
 
     select
         segment_months.*,
         segments.primary_kpi,
-        segment_months.people_complete = segment_months.people                  as is_complete,
+        planning_periods.is_planning_now,
+        planning_periods.is_planning_recent,
+        planning_periods.is_planning_typical,
+        planning_periods.is_planning_same_season,
         case when segments.primary_kpi = 'revenue_per_donor'
              then 1.0 * segment_months.revenue / segment_months.people
              else 1.0 * segment_months.successes / segment_months.people
-        end                                                                     as value,
-        (extract(year from latest.month_end_date) * 12 + extract(month from latest.month_end_date))
-            - (extract(year from segment_months.month_end_date) * 12 + extract(month from segment_months.month_end_date))
-                                                                                as months_back,
-        segment_months.month_end_date = latest.month_end_date                   as is_latest
+        end                                                                     as value
     from segment_months
     inner join segments
         on segments.segment_id = segment_months.segment_id
-    cross join latest
-
-),
-
-month_stats as (
-
-    select
-        month_values.*,
-        case
-            when primary_kpi <> 'revenue_per_donor' then value * (1 - value)
-            when people < 2 then 0
-            when (revenue_squared - people * value * value) / (people - 1) < 0 then 0
-            else (revenue_squared - people * value * value) / (people - 1)
-        end                                                                     as variance,
-        case
-            when primary_kpi = 'revenue_per_donor' or successes = 0 then null
-            else 1.0 * revenue_successes / successes
-                 - case when people > successes
-                        then 1.0 * (revenue - revenue_successes) / (people - successes)
-                        else 0 end
-        end                                                                     as revenue_gap,
-        case when is_complete
-             then row_number() over (partition by segment_id, is_complete order by month_end_date desc)
-        end                                                                     as finished_rank
-    from month_values
+    inner join planning_periods
+        on  planning_periods.month_end_date = segment_months.month_end_date
+        and planning_periods.window_days    = segments.outcome_window_days
 
 ),
 
@@ -187,9 +158,15 @@ flagged as (
 
     select
         month_stats.*,
-        is_complete and finished_rank <= {{ insights.baseline_recent_anchors | int }}   as is_recent,
-        is_complete and finished_rank <= {{ insights.baseline_typical_months | int }}   as is_typical,
-        is_complete and months_back between 11 and 13                                   as is_same_season
+        case
+            when primary_kpi <> 'revenue_per_donor' then value * (1 - value)
+            when people < 2 then 0
+            when (revenue_squared - people * value * value) / (people - 1) < 0 then 0
+            else (revenue_squared - people * value * value) / (people - 1)
+        end                                                                     as variance,
+        is_planning_recent                                                      as is_recent,
+        is_planning_typical                                                     as is_typical,
+        is_planning_same_season                                                 as is_same_season
     from month_stats
 
 ),
@@ -198,7 +175,7 @@ pooled as (
 
     select
         segment_id,
-        max(case when is_latest then people end)                                                    as people_now,
+        max(case when is_planning_now then people end)                                              as people_now,
         sum(case when is_recent then value * people end)
             / nullif(sum(case when is_recent then people end), 0)                                   as rate_recent,
         sum(case when is_recent then people * (variance + value * value) end)
@@ -211,8 +188,12 @@ pooled as (
             / nullif(sum(case when is_same_season then people end), 0)                              as mean_square_same_season,
         min(case when is_typical then value end)                                                    as typical_lowest,
         max(case when is_typical then value end)                                                    as typical_highest,
-        sum(case when is_recent and revenue_gap is not null then revenue_gap * people end)
-            / nullif(sum(case when is_recent and revenue_gap is not null then people end), 0)       as revenue_per_extra_donor,
+        case when max(primary_kpi) <> 'revenue_per_donor'
+             then 1.0 * sum(case when is_recent then revenue_successes end)
+                      / nullif(sum(case when is_recent then successes end), 0)
+                  - 1.0 * sum(case when is_recent then revenue - revenue_successes end)
+                      / nullif(sum(case when is_recent then people - successes end), 0)
+        end                                                                                         as revenue_per_extra_donor,
         min(case when is_recent then month_end_date end)                                            as recent_from,
         max(case when is_recent then month_end_date end)                                            as recent_to,
         min(case when is_same_season then month_end_date end)                                       as same_season_from,
@@ -230,7 +211,7 @@ planned as (
         segments.segment_label,
         segments.primary_kpi,
         segments.outcome_window_days,
-        latest.month_end_date,
+        planning_latest.month_end_date,
         coalesce(pooled.people_now, 0)                                          as people_in_segment,
         pooled.rate_recent,
         pooled.rate_typical,
@@ -255,7 +236,7 @@ planned as (
         coalesce(pooled.people_now, 0) * {{ insights.holdout_pct | float }} / 100          as people_holdout,
         coalesce(pooled.people_now, 0) * (100 - {{ insights.holdout_pct | float }}) / 100  as people_test
     from segments
-    cross join latest
+    cross join planning_latest
     left join pooled
         on pooled.segment_id = segments.segment_id
 

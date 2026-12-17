@@ -8,6 +8,7 @@
 {%- set retained_windows = pocore_engine_config__kpi_windows('retained') -%}
 {%- set long_windows = pocore_engine_config__long_windows() -%}
 {%- set bands = pocore_engine_config__bands() -%}
+{%- set planning_window = pocore_client_config__module('insights').window_days | int -%}
 {%- set touch_channels = pocore_client_config__module('touches').channels if var('touches_model', none) is not none else [] -%}
 
 with
@@ -74,7 +75,9 @@ stage_tenure_columns as (
     inner join pocore__entity__person
         on pocore__entity__person.person_id = stage_tenure.person_id
 
-)
+),
+
+{{ pocore_sql__planning_periods('pocore_rollup__person__month_end_lookback', [planning_window]) }}
 
 select
     pocore_rollup__person__month_end_lookback.person_id,
@@ -102,6 +105,11 @@ select
     pocore_rollup__person__month_end_touch.{{ channel }}_count_12m,
     pocore_rollup__person__month_end_touch.days_since_last_{{ channel }},
     {%- endfor %}
+
+    -- the month-ends test planning pools for the report window (module__insights.window_days)
+    planning_periods.is_planning_now,
+    planning_periods.is_planning_recent,
+    planning_periods.is_planning_same_season,
 
     -- looking ahead
     pocore_rollup__person__month_end_lookahead.next_gave_date,
@@ -131,6 +139,9 @@ inner join stage_tenure_columns
     and stage_tenure_columns.month_end_date = pocore_rollup__person__month_end_lookback.month_end_date
 inner join pocore__entity__person
     on pocore__entity__person.person_id = pocore_rollup__person__month_end_lookback.person_id
+inner join planning_periods
+    on  planning_periods.month_end_date = pocore_rollup__person__month_end_lookback.month_end_date
+    and planning_periods.window_days    = {{ planning_window }}
 {%- if var('touches_model', none) is not none %}
 left join pocore_rollup__person__month_end_touch
     on  pocore_rollup__person__month_end_touch.person_id      = pocore_rollup__person__month_end_lookback.person_id

@@ -4,7 +4,7 @@
   Returns text, so it works in SQL and in dbt's date macros: {{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }}
 #}
 {% macro pocore_client_config__as_of_date() %}
-    {{ return("cast('" ~ pocore_client_config__as_of_text() ~ "' as date)") }}
+    {{ return("cast('" ~ po_core.pocore_client_config__as_of_text() ~ "' as date)") }}
 {% endmacro %}
 
 {#- The same date as plain text: '2026-10-31'. -#}

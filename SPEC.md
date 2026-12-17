@@ -243,11 +243,14 @@ never `Never given`. Same period = up to `as_of`'s date moved into that year.
 - Rules use as-of columns and person columns only, never outcomes. Overlap is allowed.
 - Ids are lowercase snake_case named for who is in them, with no version. A standard rule changes only in an engine
   release; to run two rules side by side, give the new one its own descriptive id.
-- Test planning: `foundation__entity__segment` (a reference model built by `pocore_sql__segment_planning`), one row
-  per segment: people now; the KPI pooled over finished month-ends (recent = last 3, typical = last 12, same season =
-  11–13 months before the latest), each weighted by its people; the planning rate (same season, else recent);
-  detectable lift = z · √(variance · (1/n_test + 1/n_holdout)), z for `alpha` (two-sided) plus `power`; testable when
-  the lift is at most `max_plausible_relative_lift` of the planning rate.
+- Test planning: `pocore__entity__segment` (`pocore_sql__segment_planning`, foundation view `foundation__entity__segment`),
+  one row per segment: people now; the KPI pooled over the month-ends `pocore_sql__planning_periods` picks for the
+  segment's window (finished ones: recent = last 3, typical = last 12, same season = 11–13 months before the latest;
+  the same dates for every segment with that window), each weighted by its people; the planning rate (same season,
+  else recent); worth of an extra success = successes' revenue ÷ successes − the rest's revenue ÷ the rest, over the
+  recent month-ends; detectable lift = z · √(variance · (1/n_test + 1/n_holdout)), z for `alpha` (two-sided) plus
+  `power`; testable when the lift is at most `max_plausible_relative_lift` of the planning rate. The month-end table
+  carries the same periods for the report window (`is_planning_now`, `_recent`, `_same_season`).
 - Review a segment's size and mix with the client before planning or testing on it.
 
 ## 9. Extending

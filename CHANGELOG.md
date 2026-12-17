@@ -2,9 +2,9 @@
 
 ## 0.25.0
 
-- **Test planning is a table: `foundation__entity__segment`** (new reference model, built by the engine macro
-  `pocore_sql__segment_planning`): one row per segment with its size, usual rates and detectable lift. It replaces pocore-insights' planning.py; the numbers are
-  the same.
+- **Test planning is a table: `pocore__entity__segment`** (engine macro `pocore_sql__segment_planning`, foundation
+  view `foundation__entity__segment`): one row per segment with its size, usual rates and detectable lift. It reads
+  the client's `client_segments` model. It replaces pocore-insights' planning.py.
 - **Breaking: no segment saved queries.** `_foundation__segments.yml` and the `segment_cust_*` saved queries are gone.
   A custom segment's settings move to its column in `client_segments.yml`: the label is the column's description, and
   `config.meta` holds `primary_kpi` and `primary_window_days`. Standard segments' settings are on the stage
@@ -15,6 +15,13 @@
 - Saved query `new_donor_value_by_channel_all_years` is gone (the report no longer shows a value index). Delete it
   from your `_foundation__saved_queries.yml`.
 - The insights settings' bands are `{label, value}` (no `sql`).
+- **The month-ends test planning pools are one macro, `pocore_sql__planning_periods`**: the same dates for every segment
+  with the same window (a segment with nobody in a month no longer reaches further back). The month-end table carries
+  them for the report window: `is_planning_now`, `is_planning_recent`, `is_planning_same_season`. Copy
+  `foundation__snapshot__person_month_end.yml` again.
+- Worth of an extra success (`revenue_per_extra_donor`) is pooled over the recent month-ends (successes' revenue ÷
+  successes − the rest's ÷ the rest), so the report's builder gives the same number; null when either side is
+  empty. On demo-client values move by under 0.5%.
 - `_foundation__metrics.yml` is gone: its 14 metrics moved to their home table's YAML (activity, gift, month-end
   snapshot). Names unchanged. Copy those three YAML files again and delete your `_foundation__metrics.yml`.
 

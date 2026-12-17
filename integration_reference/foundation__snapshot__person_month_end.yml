@@ -49,22 +49,22 @@ models:
         description: "The lifecycle stage at the previous month-end (null at the person's first). Where people who entered a stage came from."
         dimension: {type: categorical}
       - name: is_std_prospect
-        description: "Standard segment: Prospects (no gifts yet). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
+        description: "Standard segment: Prospects (no gifts yet). In the standard segment population (individuals who aren't deceased) at the month-end."
         dimension: {type: categorical}
       - name: is_std_new
-        description: "Standard segment: New donors (first gift < 90 days). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
+        description: "Standard segment: New donors (first gift < 90 days). In the standard segment population (individuals who aren't deceased) at the month-end."
         dimension: {type: categorical}
       - name: is_std_active
-        description: "Standard segment: Active donors (gave in the last 12 months). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
+        description: "Standard segment: Active donors (gave in the last 12 months). In the standard segment population (individuals who aren't deceased) at the month-end."
         dimension: {type: categorical}
       - name: is_std_lapsed
-        description: "Standard segment: Lapsed donors (13-24 months). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
+        description: "Standard segment: Lapsed donors (13-24 months). In the standard segment population (individuals who aren't deceased) at the month-end."
         dimension: {type: categorical}
       - name: is_std_deep_lapsed
-        description: "Standard segment: Deep lapsed donors (24+ months). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
+        description: "Standard segment: Deep lapsed donors (24+ months). In the standard segment population (individuals who aren't deceased) at the month-end."
         dimension: {type: categorical}
       - name: is_std_sustainer
-        description: "Standard segment: Sustainers (active monthly donors). In the segment population (everyone who isn't deceased, organisations included) at the month-end."
+        description: "Standard segment: Sustainers (active monthly donors). In the standard segment population (individuals who aren't deceased) at the month-end."
         dimension: {type: categorical}
       - name: months_since_stage_entered
         description: "Months in the current lifecycle stage (0 = entered at this month-end: who entered a stage is lifecycle_stage = X and months_since_stage_entered = 0). A minimum when is_stage_entered_before_data."
@@ -141,6 +141,15 @@ models:
         dimension: {type: categorical}
       - name: last_gift_amount
         description: "Amount of the latest gift on or before the month-end."
+        dimension: {type: categorical}
+      - name: is_planning_now
+        description: "The latest month-end (test planning's 'now')."
+        dimension: {type: categorical}
+      - name: is_planning_recent
+        description: "One of the last baseline_recent_anchors month-ends whose report window (module__insights.window_days) has finished: test planning's 'recent months'."
+        dimension: {type: categorical}
+      - name: is_planning_same_season
+        description: "A finished month-end 11-13 months before the latest, for the report window: test planning's 'this time last year'."
         dimension: {type: categorical}
       - name: is_complete_30d
         dimension: {type: categorical}

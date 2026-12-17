@@ -22,7 +22,11 @@ select
     people.is_segment_population and month_ends.largest_gift_lifetime >= 100                   as is_cust_big_gift,
     people.is_segment_population and month_ends.gift_count_lifetime > 0                        as is_cust_givers,
     people.is_segment_population
-        and month_ends.gift_count_lifetime > 0 and people.acquisition_channel = 'Web'          as is_cust_givers_web
+        and month_ends.gift_count_lifetime > 0 and people.acquisition_channel = 'Web'          as is_cust_givers_web,
+    -- the report builder with nothing ticked, and with Stage = Lapsed, on the report window: pocore-insights checks
+    -- its builder gives these two segments' numbers
+    people.is_standard_segment_population                                                      as is_cust_individuals,
+    people.is_standard_segment_population and month_ends.lifecycle_stage = 'lapsed'         as is_cust_lapsed_individuals
 from month_ends
 inner join people
     on people.person_id = month_ends.person_id

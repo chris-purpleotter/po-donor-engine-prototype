@@ -47,3 +47,13 @@ models:
         dimension: {type: categorical}
         config:
           meta: {primary_kpi: gave, primary_window_days: 180}
+      - name: is_cust_individuals
+        description: "All individuals, on the report window"
+        dimension: {type: categorical}
+        config:
+          meta: {primary_kpi: gave, primary_window_days: 90}
+      - name: is_cust_lapsed_individuals
+        description: "Lapsed individuals, on the report window"
+        dimension: {type: categorical}
+        config:
+          meta: {primary_kpi: gave, primary_window_days: 90}

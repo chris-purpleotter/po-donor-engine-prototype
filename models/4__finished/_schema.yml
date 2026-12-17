@@ -158,6 +158,13 @@ models:
       - name: is_reactivated
       - name: first_gift_band
       - name: lifetime_giving_band
+      - name: is_planning_now
+        description: "The latest month-end. With is_planning_recent and is_planning_same_season: the month-ends test planning pools for the report window (module__insights.window_days), from pocore_sql__planning_periods."
+        data_tests: [not_null]
+      - name: is_planning_recent
+        data_tests: [not_null]
+      - name: is_planning_same_season
+        data_tests: [not_null]
       - name: is_complete_30d
       - name: is_complete_90d
         description: "False while the 90 days after month_end_date haven't all passed by as_of: outcomes are partial. Same for each window."
@@ -222,4 +229,16 @@ models:
         data_tests: [not_null]
       - name: has_gift_history
         description: "Created on or after the earliest first gift in the data. False = signed up before the gift history starts, so days_to_first_gift may be too long."
+        data_tests: [not_null]
+
+  - name: pocore__entity__segment
+    description: >
+      Test planning, one row per segment: size now, usual rates on its primary KPI, and how big a difference a test on
+      it could detect. Standard segments are the lifecycle stages; custom ones are the is_cust_* columns of the client's
+      client_segments model. Columns: integration_reference/foundation__entity__segment.yml.
+    data_tests:
+      - pocore_unique_combination:
+          arguments: {columns: ['segment_id']}
+    columns:
+      - name: segment_id
         data_tests: [not_null]

@@ -13,6 +13,8 @@
 -- cust_givers (gift_count_lifetime > 0): D01-D06, D10 (D06's gift was refunded but still counts
 --   as a gift made; D07 has none).
 -- cust_givers_web (has given and acquisition_channel = 'Web'): D01, D04, D06.
+-- cust_individuals: every individual who isn't deceased (D01-D07, D10).
+-- cust_lapsed_individuals (individuals, stage lapsed): the same people as std_lapsed.
 -- cust_big_gift (largest_gift_lifetime >= 100): D03 ($100, $150) and D10 ($250);
 --   D08's $10,000 is a grant (not eligible).
 
@@ -48,12 +50,24 @@ with expected as (
     select 'cust_could_go_monthly', 'D10' union all
     select 'cust_givers_web', 'D01' union all
     select 'cust_givers_web', 'D04' union all
-    select 'cust_givers_web', 'D06'
+    select 'cust_givers_web', 'D06' union all
+    select 'cust_individuals', 'D01' union all
+    select 'cust_individuals', 'D02' union all
+    select 'cust_individuals', 'D03' union all
+    select 'cust_individuals', 'D04' union all
+    select 'cust_individuals', 'D05' union all
+    select 'cust_individuals', 'D06' union all
+    select 'cust_individuals', 'D07' union all
+    select 'cust_individuals', 'D10' union all
+    select 'cust_lapsed_individuals', 'D01' union all
+    select 'cust_lapsed_individuals', 'D04' union all
+    select 'cust_lapsed_individuals', 'D06' union all
+    select 'cust_lapsed_individuals', 'D10'
 ),
 
 -- every segment column, one row per member at 2026-09-30
 {%- set standard = ['std_prospect', 'std_new', 'std_active', 'std_lapsed', 'std_deep_lapsed', 'std_sustainer'] %}
-{%- set custom = ['cust_lapsed_100', 'cust_board', 'cust_could_go_monthly', 'cust_big_gift', 'cust_givers', 'cust_givers_web'] %}
+{%- set custom = ['cust_lapsed_100', 'cust_board', 'cust_could_go_monthly', 'cust_big_gift', 'cust_givers', 'cust_givers_web', 'cust_individuals', 'cust_lapsed_individuals'] %}
 actual as (
     {%- for id in standard %}
     select '{{ id }}' as segment_id, person_id from {{ ref('foundation__snapshot__person_month_end') }}

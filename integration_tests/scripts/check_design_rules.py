@@ -34,12 +34,12 @@ for name, node in engine_models.items():
     if not finished and not INTERNAL.match(name):
         problems.append(f"internal model {name}: not pocore_<input|base|rollup|admin>__<name>")
 
-# 2. Reference foundation models mirror a finished table of the same type and grain, or are built by an engine macro.
+# 2. Reference foundation models mirror a finished table of the same type and grain.
 for path in sorted((ENGINE / "integration_reference").glob("foundation__*.sql")):
     name = path.stem
     if not FOUNDATION.match(name):
         problems.append(f"reference view {name}: not foundation__<type>__<grain>")
-    elif "pocore__" + name.removeprefix("foundation__") not in engine_models and "pocore_sql__" not in path.read_text():
+    elif "pocore__" + name.removeprefix("foundation__") not in engine_models:
         problems.append(f"reference view {name}: no finished table pocore__{name.removeprefix('foundation__')}")
 
 # 3. Every model entry in the engine's _schema.yml files names a model that exists.

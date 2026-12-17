@@ -15,7 +15,7 @@ flowchart LR
     A["1 conform<br/>(client)"] --> B["2 input<br/>contract"] --> C["3-4 person, gift<br/>entity / event"]
     C --> D["5 lookback<br/>lifecycle_stage"] & E["6 lookahead<br/>gave_180d"]
     D & E --> F["7 pocore__snapshot__person_month_end<br/>is_std_lapsed"]
-    F --> G["8 foundation view<br/>+ semantic YAML (client)"] --> H["9 foundation__entity__segment<br/>pocore_sql__segment_planning"] --> I["10 template<br/>the sentence"]
+    F --> G["8 foundation view<br/>+ semantic YAML (client)"] --> H["9 pocore__entity__segment<br/>pocore_sql__segment_planning"] --> I["10 template<br/>the sentence"]
 ```
 
 Two questions decide the number: **who is in the segment at a month-end** (stops 3, 5, 7) and **did they give in
@@ -99,20 +99,18 @@ who they were at the month-end, and what they did after it.
 
 ## The report: arithmetic and wording
 
-**9. Planning.** [foundation__entity__segment.sql](../demo-client/models/foundation/foundation__entity__segment.sql)
-calls the engine macro [pocore_sql__segment_planning](macros/sql/pocore_sql__segment_planning.sql) (its header lists
-every rule):
+**9. Planning.** The engine table [pocore__entity__segment](models/4__finished/pocore__entity__segment.sql) is the
+macro [pocore_sql__segment_planning](macros/sql/pocore_sql__segment_planning.sql) (its header lists every rule):
 - `pocore_sql__segment_list` lists the segments: one per stage (`is_std_lapsed`, KPI and window from the stage list)
   and one per `is_cust_*` column of `client_segments`.
-- `segment_rows` / `segment_months` add up, per month-end, the people where `is_std_lapsed` is true: people,
-  successes (`gave_180d = 1`), and whether every window is finished.
-- `flagged` / `pooled`:
-  - keep the finished month-ends;
-  - take the ones 11-13 months before the latest month-end (2026-11-30), which are Oct, Nov and Dec 2025;
-  - pool them, each month-end weighted by its size, so the result is total successes ÷ total people.
+- `segment_rows` / `segment_months` add up, per month-end, the people where `is_std_lapsed` is true: people and
+  successes (`gave_180d = 1`).
+- [pocore_sql__planning_periods](macros/sql/pocore_sql__planning_periods.sql) picks the month-ends: for a 180-day
+  window, the finished ones 11-13 months before the latest month-end (2026-11-30), which are Oct, Nov and Dec 2025.
+- `pooled` adds them up, each month-end weighted by its size, so the result is total successes ÷ total people.
 
-  That gives `rate_same_season`, plus `same_season_from` / `same_season_to` for the label. The saved query
-  `segment_planning` reads the table.
+  That gives `rate_same_season`, plus `same_season_from` / `same_season_to` for the label. The client's
+  `foundation__entity__segment` view and the saved query `segment_planning` read the table.
 
 **10. The page.** [data.py](../pocore-insights/src/pocore_insights/data.py) (`_segments`) puts the rows in `DATA.segments`.
 [build.py](../pocore-insights/src/pocore_insights/build.py) inlines DATA into
