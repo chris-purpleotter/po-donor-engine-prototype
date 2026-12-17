@@ -13,6 +13,9 @@
   `cohort_donors_by_status`, `cohort_retention_by_year` (by channel group), `second_gift_by_signup_timing` and
   `one_time_donors_by_status`. The standard report now reads engine saved queries only. Copy
   `_foundation__saved_queries.yml` again and delete any client copies of these names.
+- **`channel_payback` and `segment_planning` say how to read them**: their numbers are worked out per row
+  (dimensions, not metrics), so the descriptions say never to add or average them across rows, and where to get
+  pooled numbers instead. Copy `foundation__entity__segment.yml` again.
 
 ## 0.31.0
 

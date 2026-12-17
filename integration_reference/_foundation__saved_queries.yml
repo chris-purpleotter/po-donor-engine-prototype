@@ -224,7 +224,7 @@ saved_queries:
 
   - name: channel_payback
     label: How recruitment costs come back, by channel
-    description: "One row per channel x recruiting year: new donors with a cost, cost per new donor, raised per donor and return per $1 of cost at 3 / 6 / 12 / 24 / 36 months, and the payback month. Finished numbers only (null = not yet). No rows without recruitment costs."
+    description: "One row per channel x recruiting year: new donors with a cost, cost per new donor, raised per donor and return per $1 of cost at 3 / 6 / 12 / 24 / 36 months, and the payback month. Finished numbers only (null = not yet). No rows without recruitment costs. The numbers are worked out per row, not metrics: read them one row at a time and never add or average them across channels or years (an average of ratios is not the pooled ratio). For several years together, divide summed spend (acquisition_spend_by_month) by summed new donors; for value by channel, use new_donor_value_by_age_and_channel."
     query_params:
       metrics: []
       group_by:

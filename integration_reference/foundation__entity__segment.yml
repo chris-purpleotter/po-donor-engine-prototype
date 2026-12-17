@@ -118,7 +118,7 @@ models:
 saved_queries:
   - name: segment_planning
     label: Test planning
-    description: "One row per segment: size now, usual rates and test size. Dimensions of the segment: shown, never summed."
+    description: "One row per segment: size now, usual rates and test size. The numbers are worked out per segment, not metrics: read them one row at a time and never add or average them across segments (segments overlap, so the same person is in several rows; rates and detectable lift don't pool)."
     query_params:
       metrics: []
       group_by:
