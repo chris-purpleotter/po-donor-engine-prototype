@@ -12,11 +12,9 @@
                 coverage_start          per channel, the date its history starts, e.g. {email: '2023-01-01'};
                                         before it, that channel's columns are null, not 0
     insights    enabled
-                client_name
                 window_days             30, 90, 180 or 365: the report's outcome window
                 holdout_pct             the share held back in test planning
                 min_group_size          the report hides groups smaller than this
-                dimensions              the "Try a different segment" checkboxes
                 power, baseline_recent_anchors, baseline_typical_months, baseline_instability_threshold,
                 max_plausible_relative_lift: test planning in the report
 #}
@@ -39,15 +37,9 @@
         },
         'insights': {
             'enabled': true,
-            'client_name': project_name,
             'window_days': 180,
             'holdout_pct': 15,
             'min_group_size': 5,
-            'dimensions': [
-                {'name': 'lifecycle_stage', 'label': 'Lifecycle stage'},
-                {'name': 'lifetime_giving_band', 'label': 'Lifetime giving'},
-                {'name': 'first_gift_band', 'label': 'First gift'}
-            ],
             'power': 0.8,
             'baseline_recent_anchors': 3,
             'baseline_typical_months': 12,

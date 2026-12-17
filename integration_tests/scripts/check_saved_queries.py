@@ -1,16 +1,13 @@
-"""Do the saved queries (and the report's own MetricFlow queries) give the hand-worked numbers? Run after `dbt build` in integration_tests, like
+"""Do the saved queries give the hand-worked numbers? Run after `dbt build` in integration_tests, like
 `mf validate-configs`:
 
   cd integration_tests && ../.venv/bin/dbt parse --profiles-dir . --no-partial-parse \
       && ../.venv/bin/python scripts/check_saved_queries.py --profiles-dir .
 
-Each check in saved_query_expectations.yml runs a saved query, or a `query` (metrics, group_by, where: what the
-report asks MetricFlow directly, e.g. the cube), through MetricFlow (optionally reshaped by its `sql`, where {sql}
-is MetricFlow's SQL), runs it in the warehouse through dbt Core's adapter, and compares
+Each check in saved_query_expectations.yml runs a saved query through MetricFlow (optionally reshaped by its
+`sql`, where {sql} is MetricFlow's SQL), runs it in the warehouse through dbt Core's adapter, and compares
 the rows with the expected ones by key. Money to the cent, rates to 1e-9. A row the saved query returns that isn't
 expected fails unless all its numbers are 0, or the check says `partial: true`.
-A `macro` check calls an engine macro the way the report does (adapter.execute_macro) and compares its result
-with `expect`: every key written there must match (lists item by item), others are ignored.
 Checks whose saved query is switched off (module off) are skipped. Exits 1 on any mismatch.
 """
 from __future__ import annotations
@@ -77,22 +74,6 @@ def compare(check, actual_rows):
     return not mismatches
 
 
-def subset_mismatches(expected, actual, path=""):
-    """Where `actual` differs from `expected`, comparing only what `expected` spells out."""
-    if isinstance(expected, dict):
-        if not isinstance(actual, dict):
-            return [(path, expected, actual)]
-        return [m for key, value in expected.items()
-                for m in subset_mismatches(value, actual.get(key), f"{path}.{key}")]
-    if isinstance(expected, list):
-        if not isinstance(actual, list) or len(actual) != len(expected):
-            return [(path, f"{len(expected)} items", actual)]
-        return [m for i, (e, a) in enumerate(zip(expected, actual)) for m in subset_mismatches(e, a, f"{path}[{i}]")]
-    if isinstance(expected, float) and isinstance(actual, (int, float)):
-        return [] if abs(expected - actual) <= 1e-4 else [(path, expected, actual)]
-    return [] if expected == actual else [(path, expected, actual)]
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project-dir", default=".")
@@ -114,15 +95,12 @@ def main():
     manifest = parsed.result
 
     from dbt.adapters.factory import get_adapter_by_type
-    from dbt.context.providers import generate_runtime_macro_context
     from dbt_metricflow.cli.dbt_connectors.adapter_backed_client import AdapterBackedSqlClient
     from metricflow.engine.metricflow_engine import MetricFlowEngine, MetricFlowQueryRequest
     from metricflow_semantics.model.dbt_manifest_parser import parse_manifest_from_dbt_generated_manifest
     from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifestLookup
 
     adapter = get_adapter_by_type(manifest.metadata.adapter_type)
-    adapter.set_macro_resolver(manifest)
-    adapter.set_macro_context_generator(generate_runtime_macro_context)
 
     semantic_json = json.loads((Path(work) / "semantic_manifest.json").read_text())
     saved_queries = {query["name"] for query in semantic_json["saved_queries"]}
@@ -134,19 +112,7 @@ def main():
     all_ok = True
     with adapter.connection_named("pocore-check"):
         for check in yaml.safe_load(EXPECTATIONS.read_text()):
-            if "macro" in check:
-                mismatches = subset_mismatches(check["expect"], adapter.execute_macro(check["macro"]))
-                print(f"{check.get('name') or check['macro']}: {'OK' if not mismatches else f'{len(mismatches)} MISMATCHES'}")
-                for mismatch in mismatches[:10]:
-                    print("   ", mismatch)
-                all_ok &= not mismatches
-                continue
-            if "query" in check:
-                query = check["query"]
-                request = MetricFlowQueryRequest.create(metric_names=query.get("metrics", []),
-                                                        group_by_names=query.get("group_by", []),
-                                                        where_constraints=query.get("where") or None)
-            elif check["saved_query"] in saved_queries:
+            if check["saved_query"] in saved_queries:
                 request = MetricFlowQueryRequest.create(saved_query_name=check["saved_query"])
             else:
                 print(f"{check.get('name') or check['saved_query']}: skipped (switched off)")

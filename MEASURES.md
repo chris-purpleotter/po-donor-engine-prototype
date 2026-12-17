@@ -2,9 +2,10 @@
 
 Every number in Supporter Insights comes from a MetricFlow saved query over the client's foundation (their copy of
 po_core's `integration_reference/`), picked with a filter and at most plain arithmetic. This file says what each
-number means and how it is worked out; `pocore-insights/RECIPES.md` maps each card to its saved query and the
-`data.py` reader. "Source" below is the field the page reads. Only finished numbers are shown: a number that doesn't
-yet cover everyone it describes reads "not yet", and "–" means fewer than `min_group_size` people (default 5).
+number means and how it is worked out; the client's report (demo-client: `report/charts/supporter_insights.yml`)
+maps each card to its saved query. "Source" below is the saved query's field. Only finished numbers are shown: a
+number that doesn't yet cover everyone it describes is blank ("not yet"), and groups of fewer than `min_group_size`
+people (default 5) are left out.
 Everything is "as of" yesterday (no gift after it counts) and counts individuals only, KPI-eligible gifts only.
 Years are fiscal years named by the year they end in (`fiscal_year_start_month`). Dollar figures used for planning
 are capped so a few large gifts don't swing averages; there are two different caps (below). Scoreboard dollars are
@@ -19,7 +20,7 @@ never capped.
 | **Retained** (sustainers) | A recurring payment in the `recurring_active_days` (45) days up to and including the window's last day, and after the start of the window. Only 90/180/365-day windows. |
 | **Month-end** | Each month-end on or before `as_of`. The latest is the last month-end on or before `as_of` (with `as_of` = 4 Dec, it's 30 Nov). |
 | **N-day window** | Gifts in (anchor, anchor + N days]. N is 30/90/180/365 (KPI windows) or 730/1095 (long run). Complete when anchor + N days ≤ `as_of`. |
-| **Revenue cap (`revenue_cap`, default $1,000)** | Segment outcomes, the builder cube and test results: each person's net window giving is floored at $0 and capped at `revenue_cap` (`revenue_<N>d`). `revenue_uncapped_<N>d` keeps the actual dollars. |
+| **Revenue cap (`revenue_cap`, default $1,000)** | Segment outcomes and test results: each person's net window giving is floored at $0 and capped at `revenue_cap` (`revenue_<N>d`). `revenue_uncapped_<N>d` keeps the actual dollars. |
 | **Cohort cap (`cap_amount`)** | Acquire's "capped value": per `cohort_year` x `age_months`, the 95th percentile (nearest rank: the smallest value with ≥ 95% of donors at or below it) of `given_to_date` among observed donors with `given_to_date > 0`, over the whole cohort (all channels share it). Each donor's giving is capped at it; $0 and net-negative donors untouched. |
 | **Month k (first-gift cohorts, payback)** | [first gift date, first gift date + k months). Includes the first gift. Finished ("observed") when the window's last day ≤ `as_of`. |
 | **Month k (monthly donors)** | Calendar month: month 1 = the calendar month of the donor's first recurring payment, month 2 = the next calendar month. Finished when the month has ended by `as_of`. |
@@ -121,23 +122,6 @@ Detectable lift: `test_z * sqrt(variance * (1/n_treatment + 1/n_holdout))`, with
 month-ends (for a rate, exactly p(1 − p) of the pooled p). Null when the variance is 0 (a rate of 0 or 1) or either
 group is empty. Example: 2.80 × sqrt(0.062 × 0.938 × (1/7,140 + 1/1,260)) = 0.021, i.e. 2.1 points.
 
-**Try a different segment** re-sums `DATA.cube` in the browser for the ticked values. The cube always measures
-**gave** at `module__insights.window_days` (default 180), on the segment population (everyone who isn't deceased). Periods: `now` = the
-latest month-end; `recent` = the last `baseline_recent_anchors` month-ends whose window is finished; `same_season`
-= month-ends 11-13 months before the latest, finished. `people` in recent / same_season are person-months.
-
-| Measure (as labelled on the page) | Maths (browser) | Source | What it answers | Example |
-|---|---|---|---|---|
-| People now | `sum(people)` where period = now | cube `people` | Size of the ticked population | "3,000 people now." |
-| Gave within W days, this time last year | `sum(gave) / sum(people)`, period same_season | cube `gave`, `people` | Seasonal baseline | "10.0% gave within 180 days." |
-| Gave within W days, recent months | the same, period recent | cube | Today's normal | "8.0%." |
-| Worth of each extra donor | `sum(revenue_givers)/sum(gave) - sum(revenue_nongivers)/(sum(people) - sum(gave))`, period recent; revenue capped at `revenue_cap` | cube `revenue_givers`, `revenue_nongivers` | What one more giver has been worth | "$64,800/720 − $16,560/8,280 = $90 − $2 = $88." |
-| Worth of 1 more in 100 | `people_now * 0.01 * worth of each extra donor` | browser | Size of a 1-point gain | "3,000 × 0.01 × $88 = $2,640." |
-| Smallest change a test could prove | from p to p + `test_z * sqrt(p(1-p) * (1/n_treatment + 1/n_holdout))`, as above; p = same-season rate, else recent; n = people now; undefined at p = 0 or 1 | browser, `test_z` from `foundation__entity__build` | Is the segment big enough | "2.80 × sqrt(0.09 × (1/2,550 + 1/450)) = 4.3 pts: 10.0% to 14.3%." |
-| Big enough to test | lift / p ≤ `max_plausible_relative_lift` | browser (`DATA.meta.max_relative_lift`) | | "4.3 / 10.0 = 43%: yes." |
-
-Note: "Worth of each extra donor" is null in the builder when everyone gave; planning treats the non-givers' mean as 0.
-
 ## Test results
 
 Saved query `experiment_results` (dimensions of `pocore__entity__experiment`, worked out by the engine), one row per configured test. Outcomes use the same definitions as above, anchored on
@@ -146,7 +130,7 @@ each person's `assigned_date`: gifts in (assigned_date, assigned_date + window_d
 
 | Measure (as labelled on the page) | Maths | Source | What it answers | Example |
 |---|---|---|---|---|
-| What was tested | `experiment_label`; `measure` + `window_days` worded by `pocore_report__settings`' measures | config | | "Autumn reactivation mailing: gave within 90 days." |
+| What was tested | `experiment_label`, `measure`, `window_days` | config | | "Autumn reactivation mailing: gave within 90 days." |
 | People: test / control | count of assignments per arm | `test_people` / `control_people` | Sample sizes | "20,000 / 2,000." |
 | Test, Control | outcomes / people per arm | `test_rate`, `control_rate` | What each side did | "8.4% vs 6.9%." |
 | Difference (hover: likely between) | `rate_difference = test_rate - control_rate`; low/high = difference ∓ z·se, z = z(1 − alpha/2) = 1.96, se = `sqrt(p(1-p)(1/test_people + 1/control_people))` with p = pooled rate of both sides | `rate_difference`, `difference_low`, `difference_high` | Size of the effect and its uncertainty | "+1.5 pts (likely between +0.2 and +2.8 pts)." |

@@ -42,12 +42,6 @@ vars:
         - {id: spring_2025, label: "Spring renewal (who's refunded)", window_days: 30, control_pct: 50}
         - {id: monthly_2026, label: "Monthly ask 2026", measure: started_monthly, window_days: 90, control_pct: 20}
         - {id: planned_2027, label: "Planned, nobody assigned yet", control_pct: 10}
-    # Supporter Insights export: client columns (one banded in conform), and an apostrophe on purpose (D10 trap 7).
+    # Test planning on a 90-day window.
     module__insights:
-      client_name: "Integration test (who's tested)"
       window_days: 90
-      dimensions:
-        - {name: lifecycle_stage, label: "Stage"}
-        - {name: is_board_member, label: "Board member"}
-        - {name: lifetime_giving_band, label: "Lifetime giving"}
-        - {name: acquisition_cost_band, label: "Recruitment cost", section: reach}

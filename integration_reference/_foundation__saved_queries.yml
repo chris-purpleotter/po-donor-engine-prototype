@@ -1,10 +1,9 @@
 version: 2
 
-# Saved queries: the standard questions, each a named MetricFlow query. A client picks which to publish
-# as tables (vars: po_core: saved_query_tables); the generate step turns each into a dbt model built by
-# a plain `dbt build`, for tools that read tables (Looker Studio, Excel, Power BI).
+# Saved queries: the standard questions, each a named MetricFlow query. A report fetches them with
+# `mf query --saved-query <name> --csv <file>`.
 #
-# Rules for every saved query, so the tables are safe in tools that add things up:
+# Rules for every saved query, so its rows are safe in tools that add things up:
 #   - one row per period x breakdown, with the period always in the table
 #   - counts of PEOPLE (donors, qualifying_donors) are correct per row but must not be added across a breakdown
 #     (someone in two rows is one person); dollars and gift counts add up freely

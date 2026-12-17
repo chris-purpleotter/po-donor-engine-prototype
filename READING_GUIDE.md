@@ -2,13 +2,12 @@
 
 [STUDY_GUIDE.md](STUDY_GUIDE.md) covers the code topic by topic. This guide follows **one number** from the client's
 source data to the page, so you see every layer once, in order, and what each one decides. Read it with the files
-open. Links to `../demo-client/` and `../pocore-insights/` assume the three repos sit side by side, as they do under
+open. Links to `../demo-client/` assume the two repos sit side by side, as they do under
 `~/Projects/po/`. They work in VS Code, not on GitHub.
 
-**The number.** In the demo client's report (as of 2026-12-14), the Test planning tab, segment *Lapsed donors (13-24
-months)*:
-
-> **This time last year:** of the people in this segment in Oct–Dec 2025, **8.3%** gave within the next 180 days.
+**The number.** In the demo client's report (as of 2026-12-16), the Test planning section, segment *Lapsed (13-24
+months)*: **This time last year 8.3%**, measure *gave*, within 180 days. That is: of the people in this segment in
+Oct–Dec 2025, 8.3% gave within the next 180 days.
 
 ```mermaid
 flowchart LR
@@ -112,14 +111,14 @@ macro [pocore_sql__segment_planning](macros/sql/pocore_sql__segment_planning.sql
   That gives `rate_same_season`, plus `same_season_from` / `same_season_to` for the label. The client's
   `foundation__entity__segment` view and the saved query `segment_planning` read the table.
 
-**10. The page.** [data.py](../pocore-insights/src/pocore_insights/data.py) (`_segments`) puts the rows in `DATA.segments`.
-[build.py](../pocore-insights/src/pocore_insights/build.py) inlines DATA into
-[template.html](../pocore-insights/src/pocore_insights/template.html). Then `renderFocus` writes the sentence:
-- "Oct–Dec 2025" comes from `same_season_month_ends` (`same_season_from` / `same_season_to`);
-- "8.3%" is `rate_same_season`;
-- "gave within the next 180 days" is the engine's own wording for the KPI (`measurePhrase`).
+**10. The page.** [fetch.sh](../demo-client/report/fetch.sh) saves the saved query as `report/data/segment_planning.csv`
+(`mf query --saved-query segment_planning`). The `segments` query in
+[supporter_insights.yml](../demo-client/report/charts/supporter_insights.yml) renames its columns for the table:
+- "8.3%" is `rate_same_season`, formatted as a percent;
+- "gave" and "180" are `primary_kpi` (worded by the query) and `outcome_window_days`;
+- Oct–Dec 2025 is `same_season_from` / `same_season_to`, in the CSV though the table doesn't show it.
 
-The page works out no numbers.
+dbt Charts draws the table. The page works out no numbers.
 
 ---
 

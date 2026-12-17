@@ -6,6 +6,10 @@
   year in progress, so a report needs no wording of its own. `donor_file_by_year`, `donors_by_group_by_year` and
   `revenue_bridge_by_year` group by it. Copy `foundation__snapshot__person_fiscal_year.yml` and
   `_foundation__saved_queries.yml` again.
+- **Breaking: the pocore-insights report is retired.** The report is now the client's own dbt Charts board over
+  `mf query` CSVs (see demo-client). Gone: the `pocore_report__settings` macro, the `module__insights` settings
+  `client_name` and `dimensions` (delete them from your `dbt_project.yml`), the measures' report wording, and the
+  `saved_query_tables` list (delete it; nothing reads it).
 
 ## 0.26.0
 

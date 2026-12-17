@@ -41,7 +41,7 @@ settings and their defaults in `macros/client_config/pocore_client_config__modul
 - `as_of` = data through = the build day minus one. Nothing dated later enters the engine (reconciliation still
   counts it). Report periods are query filters; past month-ends stay in the tables, so nothing re-runs "as of" a date.
 - Modules: movement and cohort always build. Experiment builds only with `experiment_assignments_model` and
-  `enabled` not false. Insights has no tables (report settings, `pocore_report__settings`). Switching a module off
+  `enabled` not false. Insights is settings (`module__insights`) for test planning and the build table. Switching a module off
   doesn't drop its old tables. Nothing outside a module may `ref()` into it.
 - The client controls schema, alias, materialization and database from `models: po_core:`. Engine model files
   set only `enabled`. Select engine models with `tag:pocore`.

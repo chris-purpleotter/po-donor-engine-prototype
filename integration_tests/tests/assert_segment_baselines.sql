@@ -1,5 +1,5 @@
 -- Hand-calculated baselines at month-end 2025-09-30 (as_of = 2026-09-30), from the segment columns and the
--- month-end outcomes: what pocore-insights pools into each segment's usual rate. Zero rows = pass.
+-- month-end outcomes: what test planning pools into each segment's usual rate. Zero rows = pass.
 --
 -- Stages at 2025-09-30: D01 active (294d), D03 lapsed (477d), D06 active (268d),
 -- D10 active (121d; capital gift later is excluded), D04 new, D05 prospect;

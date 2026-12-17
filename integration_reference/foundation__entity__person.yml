@@ -32,7 +32,7 @@ models:
         description: "Everyone who isn't deceased, organisations included: who a client's own segments start from."
         dimension: {type: categorical}
       - name: is_standard_segment_population
-        description: "The individuals in is_segment_population: who the standard segments start from, and the report's group builder counts."
+        description: "The individuals in is_segment_population: who the standard segments start from."
         dimension: {type: categorical}
       - name: region
         dimension: {type: categorical}

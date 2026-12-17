@@ -23,8 +23,7 @@ select
     people.is_segment_population and month_ends.gift_count_lifetime > 0                        as is_cust_givers,
     people.is_segment_population
         and month_ends.gift_count_lifetime > 0 and people.acquisition_channel = 'Web'          as is_cust_givers_web,
-    -- the report builder with nothing ticked, and with Stage = Lapsed, on the report window: pocore-insights checks
-    -- its builder gives these two segments' numbers
+    -- everyone in the standard population, and its lapsed stage: planning on the whole population and on one stage
     people.is_standard_segment_population                                                      as is_cust_individuals,
     people.is_standard_segment_population and month_ends.lifecycle_stage = 'lapsed'         as is_cust_lapsed_individuals
 from month_ends
