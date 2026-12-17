@@ -8,6 +8,9 @@
       none or 5+ = Second year; 2-4 = Reactivated - second year; 1 = Continuing.
   In a year they didn't give: gave last year = Lost; gave in an earlier year = Not giving; never = Never given.
   donor_group, in a year they gave: New; Came back (Reactivated); Returning (gave last year too).
+  bridge_step, the dollar bridge from last year's revenue to this year's (amount_given - last_year_amount_given
+  summed by step is exactly the change): up / same / down / stopped for last year's donors (giving_change), new,
+  came_back; other for a refund outside a giving year (no gift either year, amount changed); else null.
 #}
 
 with
@@ -231,6 +234,18 @@ select
                 else 'down'
             end
     end                                                                         as giving_change,
+    case
+        when with_giving.last_gave_year_before = with_giving.fiscal_year - 1 then
+            case
+                when not with_giving.gave                                           then 'stopped'
+                when with_giving.amount_given > with_giving.last_year_amount_given  then 'up'
+                when with_giving.amount_given = with_giving.last_year_amount_given  then 'same'
+                else 'down'
+            end
+        when with_giving.gave and with_giving.donor_status = 'New'  then 'new'
+        when with_giving.gave                                       then 'came_back'
+        when with_giving.amount_given <> coalesce(with_giving.last_year_amount_given, 0) then 'other'
+    end                                                                         as bridge_step,
     fiscal_year_ends.fiscal_year_end_date,
     year_dates.stage_date,
     stages_now.lifecycle_stage                                                  as stage,

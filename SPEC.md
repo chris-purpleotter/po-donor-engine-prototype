@@ -148,7 +148,7 @@ the spine (not tied to a person).
 
 A value worked out per segment, test or channel (testable, the readout, the payback month) is a dimension of that
 entity, never a metric. One exception to rules 1 and 6: `person_fiscal_year` carries each person's giving this year
-and last year, because the dollar bridge (change split by movement status) needs both on one row. A test ties
+and last year, because the dollar bridge (`fiscal_year_revenue_change` split by `bridge_step`) needs both on one row. A test ties
 `fiscal_year_revenue` to the gift metric.
 
 ## 7. Definitions

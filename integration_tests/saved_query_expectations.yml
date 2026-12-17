@@ -80,6 +80,29 @@
     - [2025, Returning, 1, 150]
     - [2026, New,       1,  60]
 
+# The whole bridge, by step: last year's revenue + the steps = this year's (2023: -$10 + $75 + $10 = $75; D09's
+# 2022 refund comes back as "other" because 2023 has no refund).
+- saved_query: revenue_bridge_by_year
+  sql: >-
+    select metric_time__fiscal_year as fiscal_year, person_fiscal_year__bridge_step as bridge_step,
+           fiscal_year_people as people, fiscal_year_revenue_change as revenue_change
+    from ({sql}) as metricflow_query
+  keys: [fiscal_year, bridge_step]
+  columns: [fiscal_year, bridge_step, people, revenue_change]
+  rows:
+    - [2021, new,      1,   30]
+    - [2022, stopped,  1,  -40]
+    - [2023, new,      2,   75]
+    - [2023, other,    1,   10]
+    - [2024, up,       1,   25]
+    - [2024, stopped,  1,  -25]
+    - [2024, new,      1,  100]
+    - [2025, up,       1,   50]
+    - [2025, stopped,  1,  -75]
+    - [2025, new,      3,  290]
+    - [2026, stopped,  4, -440]
+    - [2026, new,      1,   60]
+
 # The dollar bridge: people who gave last year, by how their giving changed.
 #   2022 D09 $30 -> -$10 (refund) | 2024 D01 $50 -> $75 up, D02 $25 -> 0 | 2025 D03 $100 -> $150 up, D01 $75 -> 0
 #   2026 (so far) D03 $150, D04 $40, D06 $0, D10 $250 -> 0. No downgrades in the fixture.

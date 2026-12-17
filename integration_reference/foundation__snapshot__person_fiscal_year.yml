@@ -43,6 +43,13 @@ models:
       - name: movement_status
         dimension:
           type: categorical
+      - name: bridge_step
+        description: >
+          The dollar bridge: up / same / down / stopped for last year's donors, new, came_back, and other for a refund
+          in a year with no gift either side. fiscal_year_revenue_change split by it adds up exactly to this year's
+          revenue minus last year's. Null for people with no gift and no change.
+        dimension:
+          type: categorical
       - name: donor_group
         description: "New, Returning (gave last year too) or Came back (after 2-4 years); null in a year they didn't give."
         dimension:
