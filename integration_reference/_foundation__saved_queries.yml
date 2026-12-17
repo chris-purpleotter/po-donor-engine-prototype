@@ -69,7 +69,7 @@ saved_queries:
     label: Donor file by fiscal year and recruitment channel
     description: "donor_file_by_year's main numbers split by acquisition_channel (one channel per person, so rows add up to the year)."
     query_params:
-      metrics: [fiscal_year_donors, fiscal_year_revenue, fiscal_year_new_donors, fiscal_year_reactivated_donors, fiscal_year_retained_donors, fiscal_year_last_year_donors, overall_retention]
+      metrics: [fiscal_year_donors, fiscal_year_revenue, fiscal_year_new_donors, fiscal_year_new_donor_share, fiscal_year_reactivated_donors, fiscal_year_retained_donors, fiscal_year_last_year_donors, overall_retention]
       group_by:
         - "TimeDimension('metric_time', 'fiscal_year')"
         - "Dimension('person__acquisition_channel')"
@@ -172,7 +172,7 @@ saved_queries:
 
   - name: lead_conversion_by_age
     label: How many sign-ups became donors, by months since sign-up
-    description: "Leads (signed up before giving) by the fiscal year they signed up and months since (3, 6, 12, 24, 36, 60): leads, observed (finished when equal), converted and the conversion rate. Observed leads only in the rate. Only leads who signed up after the gift history starts (has_gift_history)."
+    description: "Leads (signed up before giving) by the fiscal year they signed up and months since (1, 3, 6, 12, 24, 36, 60): leads, observed (finished when equal), converted and the conversion rate. Observed leads only in the rate. Only leads who signed up after the gift history starts (has_gift_history)."
     query_params:
       metrics: [leads, leads_observed, leads_converted, lead_conversion_rate]
       group_by:

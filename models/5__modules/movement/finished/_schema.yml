@@ -54,6 +54,8 @@ models:
           - accepted_values:
               arguments:
                 values: [up, same, down, stopped, new, came_back, other]
+      - name: new_donor_share_of_year
+        description: 1 / the fiscal year's new donors, on each new donor's row (null otherwise). Summed over a group, the group's share of the year's new donors.
       - name: donor_group
         description: "New, Returning (Second year, Continuing, Reactivated - second year) or Came back (Reactivated); null in a year they didn't give."
         data_tests:

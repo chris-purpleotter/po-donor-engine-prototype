@@ -58,6 +58,8 @@ models:
           revenue minus last year's. Null for people with no gift and no change.
         dimension:
           type: categorical
+      - name: new_donor_share_of_year
+        description: 1 / the fiscal year's new donors, on each new donor's row (null otherwise). Sum it for fiscal_year_new_donor_share.
       - name: donor_group
         description: "New, Returning (gave last year too) or Came back (after 2-4 years); null in a year they didn't give."
         dimension:
@@ -134,6 +136,15 @@ models:
         type: simple
         agg: sum
         expr: case when movement_status = 'New' then 1 else 0 end
+      - name: fiscal_year_new_donor_share
+        label: Share of the year's new donors
+        description: >
+          A group's new donors / all new donors that fiscal year (each new donor's row carries 1 / the year's new
+          donors). Group by metric_time__fiscal_year and a person column such as acquisition_channel; the shares add up
+          to 1. The largest is how much recruitment leans on one route.
+        type: simple
+        agg: sum
+        expr: coalesce(new_donor_share_of_year, 0)
       - name: fiscal_year_reactivated_donors
         label: Reactivated donors
         type: simple

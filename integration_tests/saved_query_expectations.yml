@@ -208,6 +208,22 @@
     - [2023, 24, Web,         1, 1, 125, 125, 1.666666667]
     - [2023, 24, Direct Mail, 1, 1,  25,  25, 0.333333333]
 
+# Each channel's share of the year's new donors: 2025 Web (D04, D06) 2 of 3, Major Gifts (D10) 1 of 3;
+# 2023 Web (D01) and Direct Mail (D02) 1 of 2 each.
+- saved_query: donor_file_by_year_and_channel
+  partial: true
+  sql: >-
+    select metric_time__fiscal_year as fiscal_year, person__acquisition_channel as channel,
+           fiscal_year_new_donors as new_donors, fiscal_year_new_donor_share as share
+    from ({sql}) as metricflow_query
+  keys: [fiscal_year, channel]
+  columns: [fiscal_year, channel, new_donors, share]
+  rows:
+    - [2025, Web,         2, 0.666666667]
+    - [2025, Major Gifts, 1, 0.333333333]
+    - [2023, Web,         1, 0.5]
+    - [2023, Direct Mail, 1, 0.5]
+
 # Time to first gift (created date to first gift): D10 663 days (2025), D05 862 days (2026); everyone else the same day.
 - saved_query: time_to_first_gift_by_year
   sql: >-
@@ -234,18 +250,21 @@
   keys: [signup_year, age_months]
   columns: [signup_year, age_months, leads, leads_observed, leads_converted, lead_conversion_rate]
   rows:
+    - [2023,  1, 1, 1, 0, 0.0]
     - [2023,  3, 1, 1, 0, 0.0]
     - [2023,  6, 1, 1, 0, 0.0]
     - [2023, 12, 1, 1, 0, 0.0]
     - [2023, 24, 1, 1, 1, 1.0]
     - [2023, 36, 1, 1, 1, 1.0]
     - [2023, 60, 1, 0, 0, null]
+    - [2024,  1, 1, 1, 0, 0.0]
     - [2024,  3, 1, 1, 0, 0.0]
     - [2024,  6, 1, 1, 0, 0.0]
     - [2024, 12, 1, 1, 0, 0.0]
     - [2024, 24, 1, 1, 0, 0.0]
     - [2024, 36, 1, 0, 0, null]
     - [2024, 60, 1, 0, 0, null]
+    - [2026,  1, 1, 1, 0, 0.0]
     - [2026,  3, 1, 1, 0, 0.0]
     - [2026,  6, 1, 0, 0, null]
     - [2026, 12, 1, 0, 0, null]

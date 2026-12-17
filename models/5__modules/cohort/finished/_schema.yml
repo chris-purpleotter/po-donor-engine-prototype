@@ -85,7 +85,7 @@ models:
           for the value index. Null until a donor in the cohort is observed.
   - name: pocore__cohort__person_lead_age
     description: >
-      One row per lead x age (3, 6, 12, 24, 36, 60 months since sign-up). A lead is an individual with a created
+      One row per lead x age (1, 3, 6, 12, 24, 36, 60 months since sign-up). A lead is an individual with a created
       date and no gift on or before it. Every lead has a row for every age.
     data_tests:
       - pocore_unique_combination:

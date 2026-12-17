@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.31.0
+
+- **Each group's share of the year's new donors**: `new_donor_share_of_year` on the fiscal-year table (1 / the
+  year's new donors, on each new donor's row) and the `fiscal_year_new_donor_share` metric; grouped by channel the
+  shares add up to 1, and the largest is how much recruitment leans on one route. In
+  `donor_file_by_year_and_channel`. Copy `foundation__snapshot__person_fiscal_year.yml` and
+  `_foundation__saved_queries.yml` again.
+- **Lead conversion at 1 month**: the lead-age table has a month-1 row (ages 1, 3, 6, 12, 24, 36, 60), so
+  `lead_conversion_by_age` shows how many sign-ups give within their first month. Copy
+  `foundation__cohort__person_lead_age.yml` again.
+
 ## 0.30.0
 
 - **Return per $1 on the payback table**: `return_per_dollar_3m` / `_6m` / `_12m` / `_24m` / `_36m` (raised per

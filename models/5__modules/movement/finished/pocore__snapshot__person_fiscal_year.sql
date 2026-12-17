@@ -250,6 +250,12 @@ select
         when with_giving.gave                                       then 'came_back'
         when with_giving.amount_given <> coalesce(with_giving.last_year_amount_given, 0) then 'other'
     end                                                                         as bridge_step,
+    -- 1 / the year's new donors on each new donor's row: summed over any group, the group's share of the year's
+    -- new donors (the shares of all groups add up to 1)
+    case when with_giving.gave and with_giving.donor_status = 'New' then
+        cast(1 as {{ dbt.type_float() }}) / count(case when with_giving.gave and with_giving.donor_status = 'New' then 1 end)
+            over (partition by with_giving.fiscal_year)
+    end                                                                         as new_donor_share_of_year,
     fiscal_year_ends.fiscal_year_end_date,
     year_dates.stage_date,
     stages_now.lifecycle_stage                                                  as stage,
