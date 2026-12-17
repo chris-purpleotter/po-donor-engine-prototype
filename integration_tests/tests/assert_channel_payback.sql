@@ -33,3 +33,10 @@ where expected.acquisition_channel is null or actual.acquisition_channel is null
    or (actual.raised_per_donor_24m is null) != (expected.r24 is null) or abs(coalesce(actual.raised_per_donor_24m, 0) - coalesce(expected.r24, 0)) > 0.001
    or (actual.payback_months is null) != (expected.payback is null) or coalesce(actual.payback_months, -1) != coalesce(expected.payback, -1)
    or actual.months_finished != expected.finished
+   -- return per $1 = raised / cost wherever raised is finished; 36 months: only Direct Mail 2023 (finished to 42)
+   or (actual.return_per_dollar_12m is null) != (expected.r12 is null)
+   or abs(coalesce(actual.return_per_dollar_12m, 0) - coalesce(expected.r12 / expected.cost, 0)) > 0.0001
+   or abs(coalesce(actual.return_per_dollar_3m, 0) - coalesce(expected.r3 / expected.cost, 0)) > 0.0001
+   or (actual.raised_per_donor_36m is null) != (expected.acquisition_channel != 'Direct Mail')
+   or (actual.return_per_dollar_36m is null) != (expected.acquisition_channel != 'Direct Mail')
+   or abs(coalesce(actual.return_per_dollar_36m, 0) - case when expected.acquisition_channel = 'Direct Mail' then 25.0 / 80 else 0 end) > 0.0001

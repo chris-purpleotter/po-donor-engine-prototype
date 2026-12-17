@@ -190,22 +190,23 @@
     - [2026, 24, 1, 0, null, null, null]
     - [2026, 36, 1, 0, null, null, null]
 
-# By channel, the rows the report's value index uses (channel value / whole cohort's): 2025 month 12
-# Web (D04 $40 + D06 $0) / 2 = 20, Major Gifts (D10) 250; 2023 month 24 Web (D01) 125, Direct Mail (D02) 25.
+# By channel, with the value index (channel value / whole cohort's): 2025 month 12 Web (D04 $40 + D06 $0) / 2 = 20,
+# Major Gifts (D10) 250, whole cohort 96.67 -> 0.2069 and 2.5862; 2023 month 24 Web (D01) 125, Direct Mail (D02) 25,
+# whole cohort 75 -> 1.6667 and 0.3333.
 - saved_query: new_donor_value_by_age_and_channel
   partial: true
   sql: >-
     select person_donor_age__first_gift_date__fiscal_year as cohort_year, person_donor_age__age_months as age_months,
            person__acquisition_channel as channel, cohort_donors, cohort_donors_observed, value_to_date,
-           capped_value_to_date
+           capped_value_to_date, value_index
     from ({sql}) as metricflow_query
   keys: [cohort_year, age_months, channel]
-  columns: [cohort_year, age_months, channel, cohort_donors, cohort_donors_observed, value_to_date, capped_value_to_date]
+  columns: [cohort_year, age_months, channel, cohort_donors, cohort_donors_observed, value_to_date, capped_value_to_date, value_index]
   rows:
-    - [2025, 12, Web,         2, 2,  20,  20]
-    - [2025, 12, Major Gifts, 1, 1, 250, 250]
-    - [2023, 24, Web,         1, 1, 125, 125]
-    - [2023, 24, Direct Mail, 1, 1,  25,  25]
+    - [2025, 12, Web,         2, 2,  20,  20, 0.206896552]
+    - [2025, 12, Major Gifts, 1, 1, 250, 250, 2.586206897]
+    - [2023, 24, Web,         1, 1, 125, 125, 1.666666667]
+    - [2023, 24, Direct Mail, 1, 1,  25,  25, 0.333333333]
 
 # Time to first gift (created date to first gift): D10 663 days (2025), D05 862 days (2026); everyone else the same day.
 - saved_query: time_to_first_gift_by_year

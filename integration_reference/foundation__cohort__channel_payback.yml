@@ -56,6 +56,30 @@ models:
         description: As raised_per_donor_12m, 24 months.
         dimension:
           type: categorical
+      - name: raised_per_donor_36m
+        description: As raised_per_donor_12m, 36 months.
+        dimension:
+          type: categorical
+      - name: return_per_dollar_3m
+        description: "raised_per_donor_3m / cost_per_new_donor, the return per $1 of recruitment cost (1.0 = paid back). Null until every donor has reached 3 months."
+        dimension:
+          type: categorical
+      - name: return_per_dollar_6m
+        description: As return_per_dollar_3m, 6 months.
+        dimension:
+          type: categorical
+      - name: return_per_dollar_12m
+        description: As return_per_dollar_3m, 12 months.
+        dimension:
+          type: categorical
+      - name: return_per_dollar_24m
+        description: As return_per_dollar_3m, 24 months.
+        dimension:
+          type: categorical
+      - name: return_per_dollar_36m
+        description: As return_per_dollar_3m, 36 months.
+        dimension:
+          type: categorical
       - name: payback_months
         description: >
           The first month (since the first gift) by which raised per donor reached cost_per_new_donor. Null = not paid

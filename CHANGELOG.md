@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.30.0
+
+- **Return per $1 on the payback table**: `return_per_dollar_3m` / `_6m` / `_12m` / `_24m` / `_36m` (raised per
+  donor / cost per new donor; 1.0 = paid back) and `raised_per_donor_36m`, finished numbers only. In
+  `channel_payback`. Copy `foundation__cohort__channel_payback.yml` and `_foundation__saved_queries.yml` again.
+- **Value index against the same year's new donors**: `cohort_capped_value_per_donor` on the donor-age table (the
+  whole cohort's capped value per observed donor, on every row) and the `value_index` metric (a group's capped value
+  per donor / the whole cohort's; works by channel or any person column). In `new_donor_value_by_age_and_channel`.
+  Copy `foundation__cohort__person_donor_age.yml` again.
+
 ## 0.29.0
 
 - **Sustainer LTV: `amount_to_date` on the sustainer-month table and the `sustainer_value_to_date` metric**:

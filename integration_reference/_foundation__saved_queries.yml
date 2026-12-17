@@ -151,9 +151,9 @@ saved_queries:
 
   - name: new_donor_value_by_age_and_channel
     label: What new donors were worth, by recruitment channel
-    description: "new_donor_value_by_age split by acquisition_channel (blank = unknown)."
+    description: "new_donor_value_by_age split by acquisition_channel (blank = unknown), with the value index against the whole cohort."
     query_params:
-      metrics: [cohort_donors, cohort_donors_observed, value_to_date, capped_value_to_date, second_gift_rate]
+      metrics: [cohort_donors, cohort_donors_observed, value_to_date, capped_value_to_date, second_gift_rate, value_index]
       group_by:
         - "TimeDimension('person_donor_age__first_gift_date', 'fiscal_year')"
         - "Dimension('person_donor_age__age_months')"
@@ -224,7 +224,7 @@ saved_queries:
 
   - name: channel_payback
     label: How recruitment costs come back, by channel
-    description: "One row per channel x recruiting year: new donors with a cost, cost per new donor, raised per donor at 3 / 6 / 12 / 24 months and the payback month. Finished numbers only (null = not yet). No rows without recruitment costs."
+    description: "One row per channel x recruiting year: new donors with a cost, cost per new donor, raised per donor and return per $1 of cost at 3 / 6 / 12 / 24 / 36 months, and the payback month. Finished numbers only (null = not yet). No rows without recruitment costs."
     query_params:
       metrics: []
       group_by:
@@ -236,5 +236,11 @@ saved_queries:
         - "Dimension('channel_year__raised_per_donor_6m')"
         - "Dimension('channel_year__raised_per_donor_12m')"
         - "Dimension('channel_year__raised_per_donor_24m')"
+        - "Dimension('channel_year__raised_per_donor_36m')"
+        - "Dimension('channel_year__return_per_dollar_3m')"
+        - "Dimension('channel_year__return_per_dollar_6m')"
+        - "Dimension('channel_year__return_per_dollar_12m')"
+        - "Dimension('channel_year__return_per_dollar_24m')"
+        - "Dimension('channel_year__return_per_dollar_36m')"
         - "Dimension('channel_year__payback_months')"
         - "Dimension('channel_year__months_finished')"

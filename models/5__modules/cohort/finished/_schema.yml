@@ -79,6 +79,10 @@ models:
         description: given_to_date lowered to cap_amount where above it.
         data_tests:
           - not_null
+      - name: cohort_capped_value_per_donor
+        description: >
+          The whole cohort's (cohort_year x age) capped_given_to_date per observed donor, on every row: the benchmark
+          for the value index. Null until a donor in the cohort is observed.
   - name: pocore__cohort__person_lead_age
     description: >
       One row per lead x age (3, 6, 12, 24, 36, 60 months since sign-up). A lead is an individual with a created
@@ -144,6 +148,18 @@ models:
         description: As raised_per_donor_3m, 12 months.
       - name: raised_per_donor_24m
         description: As raised_per_donor_12m, 24 months.
+      - name: raised_per_donor_36m
+        description: As raised_per_donor_12m, 36 months.
+      - name: return_per_dollar_3m
+        description: raised_per_donor_3m / cost_per_new_donor, the return per $1 of recruitment cost (1.0 = paid back).
+      - name: return_per_dollar_6m
+        description: As return_per_dollar_3m, 6 months.
+      - name: return_per_dollar_12m
+        description: As return_per_dollar_3m, 12 months.
+      - name: return_per_dollar_24m
+        description: As return_per_dollar_3m, 24 months.
+      - name: return_per_dollar_36m
+        description: As return_per_dollar_3m, 36 months.
       - name: payback_months
         description: First finished month in which raised per donor reached cost_per_new_donor. Null = not paid back yet.
       - name: months_finished

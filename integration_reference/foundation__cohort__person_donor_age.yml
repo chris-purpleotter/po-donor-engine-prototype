@@ -47,6 +47,10 @@ models:
           more than $0 (nearest rank). Null until someone has given.
       - name: capped_given_to_date
         description: given_to_date lowered to cap_amount where above it.
+      - name: cohort_capped_value_per_donor
+        description: >
+          The whole cohort's (first-gift year x age) capped value per observed donor, on every row: the benchmark for
+          value_index.
     metrics:
       - name: cohort_donors
         label: New donors in the cohort
@@ -91,11 +95,26 @@ models:
       - name: capped_value_to_date
         label: Value per new donor (capped)
         description: >
-          Given to date per observed new donor, each donor capped at the cohort's 95th percentile. A channel's value
-          index = its capped_value_to_date / the whole cohort's (the same cap for both).
+          Given to date per observed new donor, each donor capped at the cohort's 95th percentile. For a channel
+          against the whole cohort, use value_index.
         type: ratio
         numerator: cohort_capped_given_to_date
         denominator: cohort_donors_observed
+      - name: cohort_benchmark_given_to_date
+        label: Given to date at the whole cohort's rate
+        description: Observed donors x the whole cohort's capped value per donor (cohort_capped_value_per_donor).
+        type: simple
+        agg: sum
+        expr: case when is_observed then cohort_capped_value_per_donor else 0 end
+      - name: value_index
+        label: Value index (against the same year's new donors)
+        description: >
+          A group's capped value per new donor / the whole cohort's (all new donors with a first gift the same year,
+          same age, same cap). 1.0 = as valuable as the year's average new donor. Group by first-gift fiscal year
+          and age_months, then by channel or any person column.
+        type: ratio
+        numerator: cohort_capped_given_to_date
+        denominator: cohort_benchmark_given_to_date
       - name: second_gift_rate
         label: Gave a second gift
         description: Share of observed new donors who gave again within the window.

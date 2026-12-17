@@ -129,7 +129,9 @@ caps as (
     from observed_values_ranked
     group by cohort_year, age_months
 
-)
+),
+
+capped as (
 
 select
     donor_ages.*,
@@ -140,3 +142,13 @@ from donor_ages
 left join caps
     on  caps.cohort_year = donor_ages.cohort_year
     and caps.age_months  = donor_ages.age_months
+
+)
+
+-- The whole cohort's capped value per observed donor, on every row: the benchmark for the value index
+-- (a group's capped value per donor / this, the same donors on both sides).
+select
+    capped.*,
+    avg(case when capped.is_observed then cast(capped.capped_given_to_date as {{ float }}) end) over (
+        partition by capped.cohort_year, capped.age_months)                                   as cohort_capped_value_per_donor
+from capped

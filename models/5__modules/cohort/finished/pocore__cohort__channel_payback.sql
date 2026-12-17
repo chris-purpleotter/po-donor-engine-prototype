@@ -121,8 +121,12 @@ select
     recruiting_year,
     max(new_donors)                                                                  as new_donors,
     max(cost_per_new_donor)                                                          as cost_per_new_donor,
-    {%- for m in [3, 6, 12, 24] %}
+    {%- for m in [3, 6, 12, 24, 36] %}
     max(case when month_number = {{ m }} and is_finished then raised_per_donor end)  as raised_per_donor_{{ m }}m,
+    {%- endfor %}
+    -- return per $1 of recruitment cost: raised per donor / cost per new donor (1.0 = paid back)
+    {%- for m in [3, 6, 12, 24, 36] %}
+    max(case when month_number = {{ m }} and is_finished then raised_per_donor / cost_per_new_donor end) as return_per_dollar_{{ m }}m,
     {%- endfor %}
     min(case when is_finished and raised_per_donor >= cost_per_new_donor then month_number end) as payback_months,
     coalesce(max(case when is_finished then month_number end), 0)                    as months_finished
