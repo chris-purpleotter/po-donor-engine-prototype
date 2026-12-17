@@ -274,14 +274,14 @@
            person_sustainer_month__month_number as month_number,
            sustainers_started as started, sustainer_months_observed as observed,
            sustainer_months_giving as giving, sustainer_month_revenue as revenue,
-           sustainer_survival_rate as survival_rate
+           sustainer_survival_rate as survival_rate, sustainer_value_to_date as value_to_date
     from ({sql}) as metricflow_query
   keys: [start_year, month_number]
-  columns: [start_year, month_number, started, observed, giving, revenue, survival_rate]
+  columns: [start_year, month_number, started, observed, giving, revenue, survival_rate, value_to_date]
   rows:
-    - [2026, 1, 1, 1, 1, 20, 1.0]
-    - [2026, 2, 0, 1, 1, 20, 1.0]
-    - [2026, 3, 0, 1, 1, 20, 1.0]
+    - [2026, 1, 1, 1, 1, 20, 1.0, 20]
+    - [2026, 2, 0, 1, 1, 20, 1.0, 40]
+    - [2026, 3, 0, 1, 1, 20, 1.0, 60]
 
 - saved_query: monthly_donor_retention_by_year_and_channel
   sql: >-
@@ -289,14 +289,14 @@
            person_sustainer_month__month_number as month_number, person__acquisition_channel as channel,
            sustainers_started as started, sustainer_months_observed as observed,
            sustainer_months_giving as giving, sustainer_month_revenue as revenue,
-           sustainer_survival_rate as survival_rate
+           sustainer_survival_rate as survival_rate, sustainer_value_to_date as value_to_date
     from ({sql}) as metricflow_query
   keys: [start_year, month_number, channel]
-  columns: [start_year, month_number, channel, started, observed, giving, revenue, survival_rate]
+  columns: [start_year, month_number, channel, started, observed, giving, revenue, survival_rate, value_to_date]
   rows:
-    - [2026, 1, Face to Face, 1, 1, 1, 20, 1.0]
-    - [2026, 2, Face to Face, 0, 1, 1, 20, 1.0]
-    - [2026, 3, Face to Face, 0, 1, 1, 20, 1.0]
+    - [2026, 1, Face to Face, 1, 1, 1, 20, 1.0, 20]
+    - [2026, 2, Face to Face, 0, 1, 1, 20, 1.0, 40]
+    - [2026, 3, Face to Face, 0, 1, 1, 20, 1.0, 60]
 
 # Touches on the spine (seeds/raw_touches.csv, as_of 2026-09-30). D01 gave 2023-01-15 and 2024-12-10.
 #   2024-11 email T01 (next gift 35 days later) and T02 (20 days): both watched 30 and 90 days; 1 of 2 within 30,

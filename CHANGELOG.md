@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.0
+
+- **Sustainer LTV: `amount_to_date` on the sustainer-month table and the `sustainer_value_to_date` metric**:
+  everything a monthly donor gave from month 1 to month N / the monthly donors who have reached month N (only
+  finished months, never an estimate). In `monthly_donor_retention_by_year` and `..._by_year_and_channel`. Copy
+  `foundation__cohort__person_sustainer_month.yml` and `_foundation__saved_queries.yml` again.
+
 ## 0.28.0
 
 - **The active stage's label says it excludes monthly donors:** "Active, one-time (gave in last 12 months)"

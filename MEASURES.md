@@ -93,6 +93,7 @@ payers look like gaps.
 |---|---|---|---|---|
 | Monthly donors: Donors | starters in the calendar month of their first recurring payment | `people_started` (month 1's observed) | Cohort size | "64 donors started giving monthly in March 2025." |
 | Monthly donors: cell M1, M2 … (and colour) | `people_giving / people_observed` at `age_months`; only finished months have rows, so `people_observed = people_started` | `sustainer_survival_rate` | Are monthly donors staying, month by month | "Of 64 March 2025 starters, 47 made a payment in month 6: 73%." |
+| What a monthly donor is worth: 12 / 24 / 60 months | everything given from month 1 to month N (`amount_to_date`) / the starters who have reached month N; only finished months, so a start year shows — until all its starters reach N | `sustainer_value_to_date` (`monthly_donor_retention_by_year`) | Sustainer LTV, observed, never estimated | "Monthly donors who started in 2022 gave $410 each in their first 24 months." |
 | One-time donors: Donors | individuals whose first-ever gift was in `cohort_year` and was one-time | `cohort_size` (`fiscal_year_cohort_members`) | Cohort size | "1,100 people made a first, one-time gift in 2022." |
 | One-time donors: Y1, Y2 … (and colour) | `total_donors / cohort_size` at `years_since_acquisition` = 0, 1 …; total_donors = cohort members with any non-refund eligible gift that fiscal year (including monthly payments if they've since gone monthly) | `pct_of_cohort` (`cohort_retention_rate`) | Do one-time donors come back each year | "Of 1,100 first-time one-time donors in 2022, 297 gave in 2023: Y2 = 27%." |
 | One-time donors: blank | `is_partial_year` and Y2+ (the fiscal year isn't over) | `is_partial_year` | | "2026's Y1 column is blank for 2025 recruits." |
@@ -150,7 +151,6 @@ qualifying gifts).
 |---|---|---|---|
 | Overall and new-donor retention | kept donors / last year's donors; second-year / last year's new | `overall_retention` metric; `donor_file_by_year` | Retention as one number |
 | Value to date (uncapped), cap amount | `cohort_given_to_date / cohort_donors_observed`; the 95th-percentile `cap_amount` | `value_to_date` metric, `foundation__cohort__person_donor_age` | Gap to capped = a few big donors |
-| Monthly revenue and LTV per starter | `sustainer_month_revenue`, cumulative over months | `monthly_donor_retention` | Recurring LTV per starter |
 | A segment's rates by month | `snapshot_gave_<N>d / snapshot_complete_<N>d` (or `retained`, `started_monthly`), filtered to `is_<segment>`, by month-end | `mf query` with the month-end metrics, `--where` the segment column | Trend of a segment's behaviour |
 | Revenue per person, capped and actual | `snapshot_revenue_<N>d` / `snapshot_revenue_uncapped_<N>d` over `snapshot_people` | month-end metrics | Planning vs actual dollars |
 | Long run (2-3 years) | `gave_730d` / `gave_1095d`, `revenue_uncapped_*` on `pocore__snapshot__person_month_end` | foundation | Follow a segment 2-3 years |

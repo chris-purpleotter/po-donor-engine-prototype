@@ -38,6 +38,8 @@ models:
       - name: gave
         dimension:
           type: categorical
+      - name: amount_to_date
+        description: Net recurring revenue from month 1 to this month.
       - name: month_start
         granularity: day
         dimension:
@@ -84,9 +86,22 @@ models:
         label: Revenue per monthly donor (survival-weighted)
         description: >
           Revenue in month N / the monthly donors observed at month N (= average gift x share still giving). Group by
-          month_number; the running sum over month_number is value to date per monthly donor (sustainer LTV to date).
-          Months not yet reached are left out, not counted as zero.
+          month_number. For value to date (sustainer LTV) use sustainer_value_to_date.
         type: ratio
         numerator: sustainer_month_revenue
+        denominator: sustainer_months_observed
+      - name: sustainer_value_to_date_total
+        label: Monthly donor revenue to date
+        description: Everything the observed monthly donors gave from month 1 to month N. Group by month_number.
+        type: simple
+        agg: sum
+        expr: case when is_observed then amount_to_date else 0 end
+      - name: sustainer_value_to_date
+        label: Value per monthly donor, to date (sustainer LTV)
+        description: >
+          Everything they gave from month 1 to month N / the monthly donors who have reached month N. Group by
+          month_number. Only donors who have reached month N count, so it's a finished number, never an estimate.
+        type: ratio
+        numerator: sustainer_value_to_date_total
         denominator: sustainer_months_observed
 

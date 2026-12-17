@@ -79,6 +79,10 @@ select
     sustainer_months.month_start,
     coalesce(gift_months.payments, 0) > 0                                         as gave,
     coalesce(gift_months.amount, 0)                                               as amount,
+    -- months 1 to this one: sustainer LTV to date
+    sum(coalesce(gift_months.amount, 0)) over (
+        partition by sustainer_months.person_id order by sustainer_months.month_number
+        rows between unbounded preceding and current row)                         as amount_to_date,
     -- observed = the month's last day is on or before as_of
     cast({{ dbt.dateadd('month', 1, 'sustainer_months.month_start') }} as date)
         <= cast({{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }} as date)          as is_observed

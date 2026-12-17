@@ -121,9 +121,10 @@ saved_queries:
 
   - name: monthly_donor_retention_by_year
     label: Monthly donors, still giving, by start year
-    description: "monthly_donor_retention by the fiscal year of the start instead of the month. Monthly donors started = the month 1 row's count (0 on later months). Every month that has started; observed, still giving and revenue count finished months only (0 observed = not finished yet)."
+    description: "monthly_donor_retention by the fiscal year of the start instead of the month. Monthly donors started = the month 1 row's count (0 on later months). Every month that has started; observed, still giving and revenue count finished months only (0 observed = not finished yet). Value to date = sustainer LTV through month N."
     query_params:
-      metrics: [sustainers_started, sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate]
+      metrics: [sustainers_started, sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate,
+                sustainer_value_to_date]
       group_by:
         - "TimeDimension('person_sustainer_month__start_month', 'fiscal_year')"
         - "Dimension('person_sustainer_month__month_number')"
@@ -132,7 +133,8 @@ saved_queries:
     label: Monthly donors, still giving, by start year and recruitment channel
     description: "monthly_donor_retention_by_year split by acquisition_channel (blank = unknown). One channel per person, so channels add up to the year."
     query_params:
-      metrics: [sustainers_started, sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate]
+      metrics: [sustainers_started, sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate,
+                sustainer_value_to_date]
       group_by:
         - "TimeDimension('person_sustainer_month__start_month', 'fiscal_year')"
         - "Dimension('person_sustainer_month__month_number')"
