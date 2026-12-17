@@ -7,7 +7,7 @@
 
 {% macro pocore_client_config__contract_columns(input) %}
     {%- set contract = {
-        'people': ['person_id', 'created_at', 'region', 'acquisition_channel', 'acquisition_theme', 'person_type',
+        'people': ['person_id', 'created_at', 'region', 'acquisition_channel', 'acquisition_channel_group', 'acquisition_theme', 'person_type',
                    'household_id', 'is_deceased', 'source_system', 'source_record_id'],
         'gifts': ['gift_id', 'person_id', 'gift_date', 'amount', 'gift_type', 'recurring_schedule_id', 'is_refund',
                   'gift_category', 'is_kpi_eligible', 'exclusion_reason', 'source_system', 'source_record_id'],

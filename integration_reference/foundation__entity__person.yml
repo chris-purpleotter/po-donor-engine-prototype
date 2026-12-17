@@ -39,6 +39,9 @@ models:
       - name: acquisition_channel
         description: "How the person was recruited, in the client's own words (one per person)."
         dimension: {type: categorical}
+      - name: acquisition_channel_group
+        description: "The client's reporting group for acquisition_channel (one group per channel). Report by this when there are many channels."
+        dimension: {type: categorical}
       - name: acquisition_theme
         dimension: {type: categorical}
       - name: source_system

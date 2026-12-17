@@ -6,6 +6,15 @@ select
     cast(CreatedDate as date)            as created_at,
     MailingState                         as region,
     LeadSource                           as acquisition_channel,
+    -- reporting groups for the channels (one group per channel)
+    case
+        when LeadSource is null then 'Not recorded'
+        when LeadSource = 'Web' then 'Online'
+        when LeadSource = 'Direct Mail' then 'Mail'
+        when LeadSource in ('Event', 'Face to Face') then 'In person'
+        when LeadSource = 'Petition' then 'Sign-ups'
+        else 'Other'
+    end                                  as acquisition_channel_group,
     Theme                                as acquisition_theme,
     case RecordType
         when 'Organization' then 'organization'

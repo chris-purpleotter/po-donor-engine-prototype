@@ -244,3 +244,108 @@ saved_queries:
         - "Dimension('channel_year__return_per_dollar_36m')"
         - "Dimension('channel_year__payback_months')"
         - "Dimension('channel_year__months_finished')"
+
+  # ---- by acquisition_channel_group (the client's reporting groups) and other report breakdowns
+
+  - name: new_donors_by_year_and_channel_group
+    label: New donors by year and channel group
+    description: "One row per fiscal year x channel group (x partial year or not): new donors that year and the group's share of them (the shares of a year add up to 1; the largest is how much recruitment leans on one route)."
+    query_params:
+      metrics: [fiscal_year_new_donors, fiscal_year_new_donor_share]
+      group_by:
+        - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__is_partial_year')"
+        - "Dimension('person__acquisition_channel_group')"
+
+  - name: giving_by_year_and_channel_group
+    label: Gift size and gifts per donor, by year, channel group and gift type
+    description: "One row per fiscal year x channel group x gift type (one_time, recurring): donors, gifts, net giving, average gift and gifts per donor. Donors are distinct people: never add them across rows."
+    query_params:
+      metrics: [donors, eligible_gifts, eligible_gift_amount, average_gift, gifts_per_donor]
+      group_by:
+        - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person__acquisition_channel_group')"
+        - "Dimension('gift__gift_type')"
+
+  - name: sustainer_value_by_month
+    label: Monthly donors, month by month since they started
+    description: "One row per start year x month since the start x first gift type x paid or not x channel group: survival, average gift, revenue per monthly donor observed, value to date (sustainer LTV) and value to cost (LTV:CPA). A month counts only for people who have reached it."
+    query_params:
+      metrics: [sustainer_months_observed, sustainer_months_giving, sustainer_month_revenue, sustainer_survival_rate,
+                sustainer_average_gift, sustainer_revenue_per_observed, sustainer_value_to_date, sustainer_value_to_cost]
+      group_by:
+        - "Dimension('person_sustainer_month__start_year')"
+        - "Dimension('person_sustainer_month__month_number')"
+        - "Dimension('person__started_monthly')"
+        - "Dimension('person__is_paid_acquisition')"
+        - "Dimension('person__acquisition_channel_group')"
+
+  - name: sustainer_starts_and_cost
+    label: Monthly donors started, and what they cost
+    description: "One row per first monthly year x first gift type (started monthly or converted) x paid or not x channel group: monthly donors started and their acquisition cost (one cost per donor). Cost per new monthly donor = total_acquisition_cost / new_donors_with_cost."
+    query_params:
+      metrics: [sustainers_started, new_donors_with_cost, total_acquisition_cost, average_acquisition_cost]
+      group_by:
+        - "Dimension('person__first_monthly_year')"
+        - "Dimension('person__started_monthly')"
+        - "Dimension('person__is_paid_acquisition')"
+        - "Dimension('person__acquisition_channel_group')"
+      where:
+        - "{{ Dimension('person__first_monthly_year') }} is not null"
+
+  - name: cohort_donors_by_status
+    label: First-gift cohorts, donors each year by status
+    description: "One row per cohort year (first gift) x fiscal year x movement status x first gift type x first gift band x channel group: donors that year. Total donors in a year = the sum over statuses. New in a later year = back after 5+ years without a gift."
+    query_params:
+      metrics: [fiscal_year_donors]
+      group_by:
+        - "Dimension('person_fiscal_year__cohort_year')"
+        - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__movement_status')"
+        - "Dimension('person_fiscal_year__is_partial_year')"
+        - "Dimension('person__started_monthly')"
+        - "Dimension('person__first_gift_band')"
+        - "Dimension('person__acquisition_channel_group')"
+      where:
+        - "{{ Dimension('person_fiscal_year__cohort_year') }} is not null"
+
+  - name: cohort_retention_by_year
+    label: First-gift cohorts, share still giving each year
+    description: "As cohort_donors_by_status without the status: cohort size, donors, and the share who gave each year. Pool rows as sum(fiscal_year_donors) / sum(fiscal_year_cohort_members)."
+    query_params:
+      metrics: [fiscal_year_cohort_members, fiscal_year_donors, cohort_retention_rate]
+      group_by:
+        - "Dimension('person_fiscal_year__cohort_year')"
+        - "TimeDimension('metric_time', 'fiscal_year')"
+        - "Dimension('person_fiscal_year__is_partial_year')"
+        - "Dimension('person__started_monthly')"
+        - "Dimension('person__first_gift_band')"
+        - "Dimension('person__acquisition_channel_group')"
+      where:
+        - "{{ Dimension('person_fiscal_year__cohort_year') }} is not null"
+
+  - name: second_gift_by_signup_timing
+    label: Second-gift rate, by how long people were on the list before their first gift
+    description: "new_donor_value_by_age split by time_to_first_gift_band: 'Gift before sign-up' and 'Same day' arrived as donors; the other bands joined the list first. Only people created after the gift history starts (has_gift_history)."
+    query_params:
+      metrics: [cohort_donors, cohort_donors_observed, second_gift_rate]
+      group_by:
+        - "TimeDimension('person_donor_age__first_gift_date', 'fiscal_year')"
+        - "Dimension('person_donor_age__age_months')"
+        - "Dimension('person__time_to_first_gift_band')"
+      where:
+        - "{{ Dimension('person__has_gift_history') }} = true"
+
+  - name: one_time_donors_by_status
+    label: One-time donors, who gives again, by status
+    description: "one_time_donors_by_cohort_year's donors split by movement_status: Second year and Continuing kept giving; Reactivated and Reactivated - second year came back after a year or more without a gift."
+    query_params:
+      metrics: [fiscal_year_donors]
+      group_by:
+        - "Dimension('person_fiscal_year__cohort_year')"
+        - "Dimension('person_fiscal_year__years_since_first_gift')"
+        - "Dimension('person_fiscal_year__is_partial_year')"
+        - "Dimension('person_fiscal_year__movement_status')"
+      where:
+        - "{{ Dimension('person__started_monthly') }} = false"
+        - "{{ Dimension('person_fiscal_year__years_since_first_gift') }} >= 0"

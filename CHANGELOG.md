@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.32.0
+
+- **`acquisition_channel_group` is a required people column**: the client's reporting group for
+  `acquisition_channel` (a handful of groups, one per channel; the new `pocore_one_group_per_channel` test fails the
+  build otherwise). Conform writes it, usually a `case` on the channel; a client with few clean channels sets it to
+  `acquisition_channel`. On `pocore__entity__person` and the `person` semantic model (`person__acquisition_channel_group`).
+  A client that already had this column as its own: delete its `dimension:` line under `# ---- client columns ----`
+  and copy `foundation__entity__person.yml` again.
+- **Eight more standard saved queries**, with hand-worked CI expectations: `new_donors_by_year_and_channel_group`,
+  `giving_by_year_and_channel_group`, `sustainer_value_by_month`, `sustainer_starts_and_cost`,
+  `cohort_donors_by_status`, `cohort_retention_by_year` (by channel group), `second_gift_by_signup_timing` and
+  `one_time_donors_by_status`. The standard report now reads engine saved queries only. Copy
+  `_foundation__saved_queries.yml` again and delete any client copies of these names.
+
 ## 0.31.0
 
 - **Each group's share of the year's new donors**: `new_donor_share_of_year` on the fiscal-year table (1 / the

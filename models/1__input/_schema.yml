@@ -5,6 +5,8 @@ models:
     description: "One row per person at the client's chosen grain (contact or household), prospects included."
     config:
       contract: {enforced: true}
+    data_tests:
+      - pocore_one_group_per_channel
     columns:
       - name: person_id
         data_type: string
@@ -19,6 +21,9 @@ models:
       - name: acquisition_channel
         data_type: string
         description: "Current value, not history. Must match the spend channel values."
+      - name: acquisition_channel_group
+        data_type: string
+        description: "The client's reporting group for acquisition_channel (a handful of groups). One group per channel."
       - name: acquisition_theme
         data_type: string
       - name: household_id

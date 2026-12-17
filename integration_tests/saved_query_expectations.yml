@@ -355,3 +355,157 @@
   columns: [window_days, holdout_pct, test_z, max_relative_lift, min_group_size]
   rows:
     - [90, 15, 2.801585, 0.5, 5]
+
+# ---- By channel group. The fixture's conform groups LeadSource: Web -> Online, Direct Mail -> Mail,
+# Event / Face to Face -> In person, Petition -> Sign-ups, anything else (Major Gifts, Corporate) -> Other.
+# Individuals: D09 Mail, D01 D04 D06 D11 Online, D02 Mail, D03 D05 In person, D07 Sign-ups, D10 Other.
+
+# New donors by year and group: the same people as donor_file_by_year_and_channel, grouped. Shares add up to 1.
+- saved_query: new_donors_by_year_and_channel_group
+  sql: >-
+    select metric_time__fiscal_year as fiscal_year, person__acquisition_channel_group as channel_group,
+           fiscal_year_new_donors as new_donors, fiscal_year_new_donor_share as share
+    from ({sql}) as metricflow_query
+  keys: [fiscal_year, channel_group]
+  columns: [fiscal_year, channel_group, new_donors, share]
+  rows:
+    - [2021, Mail,      1, 1.0]
+    - [2023, Mail,      1, 0.5]
+    - [2023, Online,    1, 0.5]
+    - [2024, In person, 1, 1.0]
+    - [2025, Online,    2, 0.6667]
+    - [2025, Other,     1, 0.3333]
+    - [2026, In person, 1, 1.0]
+
+# Gift size by group and type. 2025 Online: D04 $40 and D06 $60 refunded (one gift, net $0): 2 donors, 2 gifts, $40.
+# 2022 Mail: D09's $10 refund only (no gift, no donor). 2026 In person: D05's three $20 monthly gifts.
+- saved_query: giving_by_year_and_channel_group
+  sql: >-
+    select metric_time__fiscal_year as fiscal_year, person__acquisition_channel_group as channel_group,
+           gift__gift_type as gift_type, donors, eligible_gifts as gifts, eligible_gift_amount as amount,
+           average_gift, gifts_per_donor
+    from ({sql}) as metricflow_query
+  keys: [fiscal_year, channel_group, gift_type]
+  columns: [fiscal_year, channel_group, gift_type, donors, gifts, amount, average_gift, gifts_per_donor]
+  rows:
+    - [2021, Mail,      one_time,  1, 1,  30,  30, 1]
+    - [2022, Mail,      one_time,  0, 0, -10, null, null]
+    - [2023, Mail,      one_time,  1, 1,  25,  25, 1]
+    - [2023, Online,    one_time,  1, 1,  50,  50, 1]
+    - [2024, In person, one_time,  1, 1, 100, 100, 1]
+    - [2024, Online,    one_time,  1, 1,  75,  75, 1]
+    - [2025, In person, one_time,  1, 1, 150, 150, 1]
+    - [2025, Online,    one_time,  2, 2,  40,  20, 1]
+    - [2025, Other,     one_time,  1, 1, 250, 250, 1]
+    - [2026, In person, recurring, 1, 3,  60,  20, 3]
+
+# D05 (Face to Face -> In person, paid: $500) is the only monthly donor: $20 a month for 3 months.
+- saved_query: sustainer_value_by_month
+  sql: >-
+    select person_sustainer_month__start_year as start_year, person_sustainer_month__month_number as month_number,
+           person__started_monthly as started_monthly, person__is_paid_acquisition as is_paid,
+           person__acquisition_channel_group as channel_group, sustainer_months_observed as observed,
+           sustainer_months_giving as giving, sustainer_month_revenue as revenue,
+           sustainer_survival_rate as survival_rate, sustainer_average_gift as average_gift,
+           sustainer_revenue_per_observed as revenue_per_observed, sustainer_value_to_date as value_to_date,
+           sustainer_value_to_cost as value_to_cost_rate
+    from ({sql}) as metricflow_query
+  keys: [start_year, month_number, started_monthly, is_paid, channel_group]
+  columns: [start_year, month_number, started_monthly, is_paid, channel_group, observed, giving, revenue,
+            survival_rate, average_gift, revenue_per_observed, value_to_date, value_to_cost_rate]
+  rows:
+    - [2026, 1, true, true, In person, 1, 1, 20, 1.0, 20, 20, 20, 0.04]
+    - [2026, 2, true, true, In person, 1, 1, 20, 1.0, 20, 20, 40, 0.08]
+    - [2026, 3, true, true, In person, 1, 1, 20, 1.0, 20, 20, 60, 0.12]
+
+- saved_query: sustainer_starts_and_cost
+  sql: >-
+    select person__first_monthly_year as first_monthly_year, person__started_monthly as started_monthly,
+           person__is_paid_acquisition as is_paid, person__acquisition_channel_group as channel_group,
+           sustainers_started, new_donors_with_cost, total_acquisition_cost, average_acquisition_cost
+    from ({sql}) as metricflow_query
+  keys: [first_monthly_year, started_monthly, is_paid, channel_group]
+  columns: [first_monthly_year, started_monthly, is_paid, channel_group, sustainers_started, new_donors_with_cost,
+            total_acquisition_cost, average_acquisition_cost]
+  rows:
+    - [2026, true, true, In person, 1, 1, 500, 500]
+
+# Donors by first-gift cohort, year and status, summed over the other breakdowns (first gift type, band, group).
+- saved_query: cohort_donors_by_status
+  sql: >-
+    select person_fiscal_year__cohort_year as cohort_year, metric_time__fiscal_year as fiscal_year,
+           person_fiscal_year__movement_status as movement_status, person__acquisition_channel_group as channel_group,
+           sum(fiscal_year_donors) as donors
+    from ({sql}) as metricflow_query
+    group by 1, 2, 3, 4
+  keys: [cohort_year, fiscal_year, movement_status, channel_group]
+  columns: [cohort_year, fiscal_year, movement_status, channel_group, donors]
+  rows:
+    - [2021, 2021, New,         Mail,      1]
+    - [2023, 2023, New,         Mail,      1]
+    - [2023, 2023, New,         Online,    1]
+    - [2023, 2024, Second year, Online,    1]
+    - [2024, 2024, New,         In person, 1]
+    - [2024, 2025, Second year, In person, 1]
+    - [2025, 2025, New,         Online,    2]
+    - [2025, 2025, New,         Other,     1]
+    - [2026, 2026, New,         In person, 1]
+
+# Cohort size, donors and the share who gave, by cohort and year. Only rows with cohort members (a person-year
+# before the first gift has no members and no rate).
+- saved_query: cohort_retention_by_year
+  partial: true
+  sql: >-
+    select person_fiscal_year__cohort_year as cohort_year, metric_time__fiscal_year as fiscal_year,
+           person__acquisition_channel_group as channel_group, fiscal_year_cohort_members as members,
+           fiscal_year_donors as donors, cohort_retention_rate
+    from ({sql}) as metricflow_query
+    where fiscal_year_cohort_members > 0
+  keys: [cohort_year, fiscal_year, channel_group]
+  columns: [cohort_year, fiscal_year, channel_group, members, donors, cohort_retention_rate]
+  rows:
+    - [2021, 2021, Mail,      1, 1, 1.0]
+    - [2021, 2022, Mail,      1, 0, 0.0]
+    - [2023, 2023, Online,    1, 1, 1.0]
+    - [2023, 2024, Online,    1, 1, 1.0]
+    - [2023, 2025, Online,    1, 0, 0.0]
+    - [2024, 2025, In person, 1, 1, 1.0]
+    - [2025, 2025, Online,    2, 2, 1.0]
+    - [2025, 2026, Other,     1, 0, 0.0]
+    - [2026, 2026, In person, 1, 1, 1.0]
+
+# Second-gift rate by time from sign-up to first gift: new_donor_value_by_age's cohorts, split by band.
+# D04 joined 1 - 2 years before giving, D05 2 years+; the others gave on the day they were created.
+- saved_query: second_gift_by_signup_timing
+  partial: true
+  sql: >-
+    select person_donor_age__first_gift_date__fiscal_year as cohort_year, person_donor_age__age_months as age_months,
+           person__time_to_first_gift_band as band, cohort_donors, cohort_donors_observed, second_gift_rate
+    from ({sql}) as metricflow_query
+    where person_donor_age__age_months in (12, 24)
+  keys: [cohort_year, age_months, band]
+  columns: [cohort_year, age_months, band, cohort_donors, cohort_donors_observed, second_gift_rate]
+  rows:
+    - [2023, 12, Same day,    2, 2, 0.0]
+    - [2023, 24, Same day,    2, 2, 0.5]
+    - [2024, 24, Same day,    1, 1, 1.0]
+    - [2025, 12, 1 - 2 years, 1, 1, 0.0]
+    - [2025, 12, Same day,    2, 2, 0.0]
+    - [2025, 24, Same day,    2, 0, null]
+    - [2026, 12, 2 years+,    1, 0, null]
+
+# One-time donors (D05 started monthly: left out) by cohort, years since the first gift and status.
+- saved_query: one_time_donors_by_status
+  sql: >-
+    select person_fiscal_year__cohort_year as cohort_year, person_fiscal_year__years_since_first_gift as years_since,
+           person_fiscal_year__movement_status as movement_status, fiscal_year_donors as donors
+    from ({sql}) as metricflow_query
+  keys: [cohort_year, years_since, movement_status]
+  columns: [cohort_year, years_since, movement_status, donors]
+  rows:
+    - [2021, 0, New,         1]
+    - [2023, 0, New,         2]
+    - [2023, 1, Second year, 1]
+    - [2024, 0, New,         1]
+    - [2024, 1, Second year, 1]
+    - [2025, 0, New,         3]

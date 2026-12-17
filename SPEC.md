@@ -61,6 +61,10 @@ Columns, types and tests per input: `models/1__input/_schema.yml`. These are the
 - `household_id` is optional; null, blank or missing = `person_id`. It is today's membership, for counts only.
 - `region`, `acquisition_channel`, `acquisition_theme` are current values. Allowed because they rarely change and not
   because of giving. Never add a field that changes because of giving (donor status, major-donor flag, stage).
+- `acquisition_channel_group` is required: the client's reporting group for `acquisition_channel`, one group per
+  channel (tested), a handful of groups. Conform writes it, usually a `case` on the channel; a client with few clean
+  channels sets it to `acquisition_channel`. The standard report shows channel mix, gift size and sustainer value
+  by group.
 - Any other column is the client's own: copied unchanged onto `pocore__entity__person`, nowhere else. A name that
   clashes with an engine column fails the build. Bands on client data are a `case` in conform.
 

@@ -15,6 +15,7 @@ select
     pocore_input__people.is_deceased,
     pocore_input__people.region,
     pocore_input__people.acquisition_channel,
+    pocore_input__people.acquisition_channel_group,
     pocore_input__people.acquisition_theme,
     pocore_input__people.source_system,
     pocore_input__people.source_record_id,
