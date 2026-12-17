@@ -253,7 +253,7 @@
     - [2026, 60, 1, 0, 0, null]
 
 # Monthly donors: the only one, D05 (Face to Face), paid $20 on Jul 1, Aug 1 and Sep 1 2026. Month 4 (Oct)
-# hasn't started. D01 never paid monthly: not a monthly donor.
+# hasn't started. D05 cost $500 (2026 Face to Face spend / its one new donor): value to cost 20/500, 40/500, 60/500. D01 never paid monthly: not a monthly donor.
 - saved_query: monthly_donor_retention
   sql: >-
     select person_sustainer_month__start_month__month as start_month,
@@ -274,14 +274,15 @@
            person_sustainer_month__month_number as month_number,
            sustainers_started as started, sustainer_months_observed as observed,
            sustainer_months_giving as giving, sustainer_month_revenue as revenue,
-           sustainer_survival_rate as survival_rate, sustainer_value_to_date as value_to_date
+           sustainer_survival_rate as survival_rate, sustainer_value_to_date as value_to_date,
+           sustainer_value_to_cost as value_to_cost
     from ({sql}) as metricflow_query
   keys: [start_year, month_number]
-  columns: [start_year, month_number, started, observed, giving, revenue, survival_rate, value_to_date]
+  columns: [start_year, month_number, started, observed, giving, revenue, survival_rate, value_to_date, value_to_cost]
   rows:
-    - [2026, 1, 1, 1, 1, 20, 1.0, 20]
-    - [2026, 2, 0, 1, 1, 20, 1.0, 40]
-    - [2026, 3, 0, 1, 1, 20, 1.0, 60]
+    - [2026, 1, 1, 1, 1, 20, 1.0, 20, 0.04]
+    - [2026, 2, 0, 1, 1, 20, 1.0, 40, 0.08]
+    - [2026, 3, 0, 1, 1, 20, 1.0, 60, 0.12]
 
 - saved_query: monthly_donor_retention_by_year_and_channel
   sql: >-
@@ -289,14 +290,15 @@
            person_sustainer_month__month_number as month_number, person__acquisition_channel as channel,
            sustainers_started as started, sustainer_months_observed as observed,
            sustainer_months_giving as giving, sustainer_month_revenue as revenue,
-           sustainer_survival_rate as survival_rate, sustainer_value_to_date as value_to_date
+           sustainer_survival_rate as survival_rate, sustainer_value_to_date as value_to_date,
+           sustainer_value_to_cost as value_to_cost
     from ({sql}) as metricflow_query
   keys: [start_year, month_number, channel]
-  columns: [start_year, month_number, channel, started, observed, giving, revenue, survival_rate, value_to_date]
+  columns: [start_year, month_number, channel, started, observed, giving, revenue, survival_rate, value_to_date, value_to_cost]
   rows:
-    - [2026, 1, Face to Face, 1, 1, 1, 20, 1.0, 20]
-    - [2026, 2, Face to Face, 0, 1, 1, 20, 1.0, 40]
-    - [2026, 3, Face to Face, 0, 1, 1, 20, 1.0, 60]
+    - [2026, 1, Face to Face, 1, 1, 1, 20, 1.0, 20, 0.04]
+    - [2026, 2, Face to Face, 0, 1, 1, 20, 1.0, 40, 0.08]
+    - [2026, 3, Face to Face, 0, 1, 1, 20, 1.0, 60, 0.12]
 
 # Touches on the spine (seeds/raw_touches.csv, as_of 2026-09-30). D01 gave 2023-01-15 and 2024-12-10.
 #   2024-11 email T01 (next gift 35 days later) and T02 (20 days): both watched 30 and 90 days; 1 of 2 within 30,

@@ -14,13 +14,22 @@ pocore__event__gift as (select * from {{ ref('pocore__event__gift') }}),
 
 pocore__entity__person as (select * from {{ ref('pocore__entity__person') }}),
 
-pocore__cohort__person_sustainer_month as (select * from {{ ref('pocore__cohort__person_sustainer_month') }}),
-
+-- The month of the first recurring payment: month 1 of pocore__cohort__person_sustainer_month, which reads its
+-- cost from here (a refund alone never starts anyone).
 sustainer_starts as (
 
-    select person_id, start_month as first_monthly_month, start_year as first_monthly_year
-    from pocore__cohort__person_sustainer_month
-    where month_number = 1
+    select
+        pocore__event__gift.person_id,
+        cast({{ dbt.date_trunc('month', 'min(pocore__event__gift.gift_date)') }} as date)   as first_monthly_month
+    from pocore__event__gift
+    inner join pocore__entity__person
+        on pocore__entity__person.person_id = pocore__event__gift.person_id
+    where pocore__event__gift.gift_type = 'recurring'
+      and pocore__event__gift.is_kpi_eligible
+      and not pocore__event__gift.is_refund
+      and pocore__event__gift.amount > 0
+      and pocore__entity__person.person_type = 'individual'
+    group by pocore__event__gift.person_id
 
 ),
 
@@ -99,7 +108,7 @@ select
     costed.acquisition_channel,
     costed.started_monthly,
     sustainer_starts.first_monthly_month,
-    sustainer_starts.first_monthly_year,
+    {{ pocore_helpers__fiscal_year('sustainer_starts.first_monthly_month') }}       as first_monthly_year,
     costed.acquisition_cost,
     coalesce(costed.acquisition_cost > 0, false)                                     as is_paid_acquisition,
     costed.days_to_first_gift,

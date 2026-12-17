@@ -36,6 +36,8 @@ models:
         description: Net recurring revenue from month 1 to this month.
         data_tests:
           - not_null
+      - name: acquisition_cost
+        description: pocore__cohort__person_acquisition.acquisition_cost, on every month. Null without spend.
       - name: month_start
   - name: pocore__cohort__person_donor_age
     description: >

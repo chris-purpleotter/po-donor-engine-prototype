@@ -6,6 +6,11 @@
   everything a monthly donor gave from month 1 to month N / the monthly donors who have reached month N (only
   finished months, never an estimate). In `monthly_donor_retention_by_year` and `..._by_year_and_channel`. Copy
   `foundation__cohort__person_sustainer_month.yml` and `_foundation__saved_queries.yml` again.
+- **LTV:CPA: `acquisition_cost` on the sustainer-month table and the `sustainer_value_to_cost` metric**: value to
+  date / recruitment cost for the same monthly donors (those with a known cost who have reached month N); 1.0 = paid
+  back. In the same two saved queries.
+- The acquisition table works out `first_monthly_month` from gifts itself (it no longer reads the sustainer-month
+  table, which now reads its cost from it); a fixture test checks the two agree.
 
 ## 0.28.0
 

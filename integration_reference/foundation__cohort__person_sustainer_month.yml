@@ -40,6 +40,8 @@ models:
           type: categorical
       - name: amount_to_date
         description: Net recurring revenue from month 1 to this month.
+      - name: acquisition_cost
+        description: What recruiting them cost (person_acquisition's acquisition_cost), on every month. Null without spend.
       - name: month_start
         granularity: day
         dimension:
@@ -104,4 +106,25 @@ models:
         type: ratio
         numerator: sustainer_value_to_date_total
         denominator: sustainer_months_observed
+      - name: sustainer_value_to_date_with_cost
+        label: Monthly donor revenue to date (donors with a cost)
+        description: sustainer_value_to_date_total for the monthly donors whose acquisition_cost is known.
+        type: simple
+        agg: sum
+        expr: case when is_observed and acquisition_cost is not null then amount_to_date else 0 end
+      - name: sustainer_cost_observed
+        label: Recruitment cost (monthly donors observed)
+        description: What recruiting the observed monthly donors with a known cost cost. Group by month_number.
+        type: simple
+        agg: sum
+        expr: case when is_observed then acquisition_cost else 0 end
+      - name: sustainer_value_to_cost
+        label: Value to date / cost (LTV:CPA)
+        description: >
+          Everything the monthly donors with a known cost gave from month 1 to month N / what recruiting them cost.
+          The same donors on both sides: those who have reached month N. 1.0 = paid back. Group by month_number;
+          filter started_monthly = true for donors recruited as monthly donors.
+        type: ratio
+        numerator: sustainer_value_to_date_with_cost
+        denominator: sustainer_cost_observed
 

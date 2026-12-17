@@ -13,6 +13,8 @@ pocore__event__gift as (select * from {{ ref('pocore__event__gift') }}),
 
 pocore__entity__person as (select * from {{ ref('pocore__entity__person') }}),
 
+pocore__cohort__person_acquisition as (select * from {{ ref('pocore__cohort__person_acquisition') }}),
+
 recurring_gifts as (
 
     select
@@ -83,6 +85,8 @@ select
     sum(coalesce(gift_months.amount, 0)) over (
         partition by sustainer_months.person_id order by sustainer_months.month_number
         rows between unbounded preceding and current row)                         as amount_to_date,
+    -- what recruiting them cost (their first gift's channel-year), on every month: for value to date / cost
+    pocore__cohort__person_acquisition.acquisition_cost,
     -- observed = the month's last day is on or before as_of
     cast({{ dbt.dateadd('month', 1, 'sustainer_months.month_start') }} as date)
         <= cast({{ dbt.dateadd('day', 1, pocore_client_config__as_of_date()) }} as date)          as is_observed
@@ -90,5 +94,7 @@ from sustainer_months
 left join gift_months
     on  gift_months.person_id    = sustainer_months.person_id
     and gift_months.month_start = sustainer_months.month_start
+left join pocore__cohort__person_acquisition
+    on pocore__cohort__person_acquisition.person_id = sustainer_months.person_id
 -- the current month is kept (is_observed = false), so this month's starters count
 where sustainer_months.month_start <= {{ pocore_client_config__as_of_date() }}
