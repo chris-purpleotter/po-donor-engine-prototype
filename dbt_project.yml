@@ -4,7 +4,7 @@ name: 'po_core'
 version: '0.33.0'
 config-version: 2
 
-require-dbt-version: [">=1.12.0", "<3.0.0"]
+require-dbt-version: [">=1.12.0", "<2.0.0"]
 
 model-paths: ["models"]
 macro-paths: ["macros"]
