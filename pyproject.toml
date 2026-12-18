@@ -4,7 +4,7 @@ version = "0.0.0"  # Python tooling only; the package version is in dbt_project.
 description = "Dev tooling for the po_core dbt package (not needed by clients installing the package)"
 requires-python = ">=3.12"
 dependencies = [
-    # The engine supports dbt Core >=1.12 and dbt v2 (Fusion); dev and CI test on Core 1.12.
+    # The engine supports dbt Core 1.12 and later 1.x releases; the engine tests (ci.sh) run on Core 1.12.
     "dbt-core>=1.12,<1.13",
     # DuckDB adapter: integration_tests/ run against a local file, no cloud credentials needed.
     "dbt-duckdb",
