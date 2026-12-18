@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.35.0
+
+- **`gave_every_year_since_first_gift`** on the person x fiscal year table: gave this year and in every fiscal year
+  since their first gift (never missed a year); false otherwise. Unlike `donor_group`, someone who missed a year and
+  came back stays false in the years after. Test `assert_gave_every_year` works it out a second way.
+- **Breaking: `one_time_donors_by_status` is now `one_time_donors_kept_or_came_back`**, grouped by the new column
+  instead of `movement_status`: two groups that add up to the year's donors, in place of five statuses. Copy
+  `_foundation__saved_queries.yml` and `foundation__snapshot__person_fiscal_year.yml` again, and rename the saved
+  query in your fetch list.
+- `dbt_project.yml` no longer has a `version:` line: dbt doesn't use it for a git package. The version lives in
+  `pocore_engine_config__version()` only (it is written into every build as `engine_version`).
+
 ## 0.34.0
 
 - **Last 12 months now come from the month-end snapshot**: `snapshot_donors_12m` (people with a gift in the 12

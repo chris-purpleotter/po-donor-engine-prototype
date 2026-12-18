@@ -8,6 +8,8 @@
       none or 5+ = Second year; 2-4 = Reactivated - second year; 1 = Continuing.
   In a year they didn't give: gave last year = Lost; gave in an earlier year = Not giving; never = Never given.
   donor_group, in a year they gave: New; Came back (Reactivated); Returning (gave last year too).
+  gave_every_year_since_first_gift: gave this year and in every fiscal year since their first gift (false otherwise,
+  including a year they didn't give).
   bridge_step, the dollar bridge from last year's revenue to this year's (amount_given - last_year_amount_given
   summed by step is exactly the change): up / same / down / stopped for last year's donors (giving_change), new,
   came_back; other for a refund outside a giving year (no gift either year, amount changed); else null.
@@ -185,6 +187,9 @@ with_giving as (
             partition by person_years.person_id order by person_years.fiscal_year)   as last_year_gave_same_period,
         -- across everyone, not per person
         min(person_years.cohort_year) over ()                                        as first_giving_year,
+        sum(case when giving.person_id is not null then 1 else 0 end) over (
+            partition by person_years.person_id order by person_years.fiscal_year
+            rows between unbounded preceding and current row)                   as giving_years_to_date,
         max(case when giving.person_id is not null then person_years.fiscal_year end) over (
             partition by person_years.person_id order by person_years.fiscal_year
             rows between unbounded preceding and 1 preceding)                   as last_gave_year_before,
@@ -229,6 +234,9 @@ select
         when with_giving.donor_status = 'Reactivated'               then 'Came back'
         else 'Returning'
     end                                                                         as donor_group,
+    coalesce(with_giving.gave
+             and with_giving.giving_years_to_date = with_giving.fiscal_year - with_giving.cohort_year + 1, false)
+                                                                                as gave_every_year_since_first_gift,
     case
         when with_giving.last_gave_year_before = with_giving.fiscal_year - 1 then
             case

@@ -64,6 +64,13 @@ models:
         description: "New, Returning (gave last year too) or Came back (after 2-4 years); null in a year they didn't give."
         dimension:
           type: categorical
+      - name: gave_every_year_since_first_gift
+        description: >
+          Gave this year and in every fiscal year since their first gift: never missed a year. False otherwise
+          (missed a year and came back, or didn't give this year). Unlike donor_group, a person who came back stays
+          false in the years after.
+        dimension:
+          type: categorical
       - name: stage_date
         description: >
           The month-end the stage describes: the fiscal year's last month-end (the latest month-end for the current year).

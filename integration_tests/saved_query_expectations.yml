@@ -494,21 +494,24 @@
     - [2025, 24, Same day,    2, 0, null]
     - [2026, 12, 2 years+,    1, 0, null]
 
-# One-time donors (D05 started monthly: left out) by cohort, years since the first gift and status.
-- saved_query: one_time_donors_by_status
+# One-time donors (D05 started monthly: left out) by cohort, years since the first gift and whether they gave every
+# year since it. Everyone here did: D01 and D03 gave the year after their first gift; nobody misses a year and comes
+# back (assert_gave_every_year covers that case).
+- saved_query: one_time_donors_kept_or_came_back
   sql: >-
     select person_fiscal_year__cohort_year as cohort_year, person_fiscal_year__years_since_first_gift as years_since,
-           person_fiscal_year__movement_status as movement_status, fiscal_year_donors as donors
+           person_fiscal_year__gave_every_year_since_first_gift as every_year, fiscal_year_donors as donors
     from ({sql}) as metricflow_query
-  keys: [cohort_year, years_since, movement_status]
-  columns: [cohort_year, years_since, movement_status, donors]
+    where fiscal_year_donors > 0
+  keys: [cohort_year, years_since, every_year]
+  columns: [cohort_year, years_since, every_year, donors]
   rows:
-    - [2021, 0, New,         1]
-    - [2023, 0, New,         2]
-    - [2023, 1, Second year, 1]
-    - [2024, 0, New,         1]
-    - [2024, 1, Second year, 1]
-    - [2025, 0, New,         3]
+    - [2021, 0, true, 1]
+    - [2023, 0, true, 2]
+    - [2023, 1, true, 1]
+    - [2024, 0, true, 1]
+    - [2024, 1, true, 1]
+    - [2025, 0, true, 3]
 
 # ---- Last 12 months, from the month-end snapshot (an mf query, not a saved query): people with a gift in the 12
 # months up to each month-end, and their net giving. Every month from 2021-04 to 2026-09 was worked out by hand; these

@@ -336,16 +336,16 @@ saved_queries:
       where:
         - "{{ Dimension('person__has_gift_history') }} = true"
 
-  - name: one_time_donors_by_status
-    label: One-time donors, who gives again, by status
-    description: "one_time_donors_by_cohort_year's donors split by movement_status: Second year and Continuing kept giving; Reactivated and Reactivated - second year came back after a year or more without a gift."
+  - name: one_time_donors_kept_or_came_back
+    label: One-time donors, never missed a year or came back
+    description: "one_time_donors_by_cohort_year's donors split in two: gave every year since their first gift (true), or missed a year or more and came back (false). The two add up to the year's donors."
     query_params:
       metrics: [fiscal_year_donors]
       group_by:
         - "Dimension('person_fiscal_year__cohort_year')"
         - "Dimension('person_fiscal_year__years_since_first_gift')"
         - "Dimension('person_fiscal_year__is_partial_year')"
-        - "Dimension('person_fiscal_year__movement_status')"
+        - "Dimension('person_fiscal_year__gave_every_year_since_first_gift')"
       where:
         - "{{ Dimension('person__started_monthly') }} = false"
         - "{{ Dimension('person_fiscal_year__years_since_first_gift') }} >= 0"

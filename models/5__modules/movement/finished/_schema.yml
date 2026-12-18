@@ -62,6 +62,10 @@ models:
           - accepted_values:
               arguments:
                 values: [New, Returning, Came back]
+      - name: gave_every_year_since_first_gift
+        description: Gave this fiscal year and in every fiscal year since their first gift. False otherwise, including a year they didn't give.
+        data_tests:
+          - not_null
       - name: stage_date
         description: The month-end the stage describes - the fiscal year's last month-end, or the latest for the current year.
       - name: stage_1y_ago
