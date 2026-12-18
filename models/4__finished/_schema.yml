@@ -235,7 +235,7 @@ models:
 
   - name: pocore__entity__build
     description: >
-      One row: the settings this build ran with. Columns: integration_reference/foundation__entity__build.yml.
+      One row: the settings this build ran with. Columns: foundation_template/foundation__entity__build.yml.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['as_of_date']}
@@ -248,7 +248,7 @@ models:
     description: >
       Test planning, one row per segment: size now, usual rates on its primary KPI, and how big a difference a test on
       it could detect. Standard segments are the lifecycle stages; custom ones are the is_cust_* columns of the client's
-      client_segments model. Columns: integration_reference/foundation__entity__segment.yml.
+      client_segments model. Columns: foundation_template/foundation__entity__segment.yml.
     data_tests:
       - pocore_unique_combination:
           arguments: {columns: ['segment_id']}

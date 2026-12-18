@@ -10,10 +10,10 @@ engine does the same maths for every client; numbers come out through MetricFlow
 
 ```
 client conform models -> 1__input (contract checks) -> 2__base -> 3__rollup -> pocore__<type>__<grain>
-  -> client's foundation__<type>__<grain> views + semantic YAML, copied from integration_reference/ and owned by the client
+  -> client's foundation__<type>__<grain> views + semantic YAML, copied from foundation_template/ and owned by the client
 ```
 
-- The engine ships SQL only. Metrics and saved queries live in the client's copy of `integration_reference/`. There are no summary tables: a report, BI tool or agent runs a saved query.
+- The engine ships SQL only. Metrics and saved queries live in the client's copy of `foundation_template/`. There are no summary tables: a report, BI tool or agent runs a saved query.
 - Finished tables and admin go to schema `pocore`; everything else to `pocore_internal` (visible, unsupported, may
   change in any release). Clients read `pocore` only, through their `foundation__*` views.
 - A failed contract test skips everything downstream. Rules are dbt tests, not `constraints:`. Every contract

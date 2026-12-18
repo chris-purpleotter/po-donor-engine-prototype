@@ -1,0 +1,148 @@
+# Copied from po_core's foundation_template/.
+version: 2
+models:
+  - name: foundation__entity__segment
+    description: >
+      One row per segment: its size now, its usual rate on its primary KPI, and how big a difference a test on it could
+      detect. Standard segments are the lifecycle stages; custom ones are the is_cust_* columns of client_segments.
+    data_tests:
+      - po_core.pocore_unique_combination:
+          arguments: {columns: [segment_id]}
+    semantic_model:
+      enabled: true
+      name: segment
+    columns:
+      - name: segment_id
+        description: "std_<stage> for a standard segment (is_std_<stage> on the month-end table), else the is_cust_<id> column of client_segments without its is_ prefix."
+        entity:
+          type: primary
+          name: segment
+      - name: segment_kind
+        description: "standard or custom."
+        dimension:
+          type: categorical
+      - name: segment_label
+        description: "The stage label, or the column's description in client_segments.yml."
+        dimension:
+          type: categorical
+      - name: primary_kpi
+        description: "What a test on the segment would aim to move: gave, started_monthly, retained or revenue_per_donor (column meta primary_kpi; default gave)."
+        dimension:
+          type: categorical
+      - name: outcome_window_days
+        description: "The KPI's window in days (column meta primary_window_days; default module__insights.window_days)."
+        dimension:
+          type: categorical
+      - name: month_end_date
+        description: "The latest month-end: people_in_segment is counted here."
+        granularity: day
+        dimension:
+          type: time
+      - name: people_in_segment
+        description: "People in the segment at month_end_date."
+        dimension:
+          type: categorical
+      - name: rate_recent
+        description: "The KPI over the last baseline_recent_anchors finished month-ends, pooled (each month-end weighted by its people). Null if none."
+        dimension:
+          type: categorical
+      - name: rate_typical
+        description: "The KPI over the last baseline_typical_months finished month-ends, pooled."
+        dimension:
+          type: categorical
+      - name: rate_same_season
+        description: "The KPI over the finished month-ends 11-13 months before month_end_date, pooled."
+        dimension:
+          type: categorical
+      - name: planning_basis
+        description: "same_season when rate_same_season exists, else recent; null when neither."
+        dimension:
+          type: categorical
+      - name: planning_rate
+        description: "rate_same_season, else rate_recent: the usual rate a test is sized on."
+        dimension:
+          type: categorical
+      - name: holdout_pct
+        description: "The share held back (module__insights.holdout_pct)."
+        dimension:
+          type: categorical
+      - name: people_holdout
+        description: "people_in_segment x holdout_pct / 100, rounded up."
+        dimension:
+          type: categorical
+      - name: people_test
+        description: "people_in_segment - people_holdout."
+        dimension:
+          type: categorical
+      - name: detectable_lift
+        description: "The smallest difference from planning_rate a test could detect: z x sqrt(variance x (1/people_test + 1/people_holdout)), z for module__experiment.alpha (two-sided) and module__insights.power. Null when the planning rate has no variance (0 or 1) or either group is empty."
+        dimension:
+          type: categorical
+      - name: is_testable
+        description: "detectable_lift is at most max_plausible_relative_lift of planning_rate."
+        dimension:
+          type: categorical
+      - name: is_unstable
+        description: "rate_recent differs from rate_typical by more than baseline_instability_threshold (relative), or the best typical month-end is more than double the worst."
+        dimension:
+          type: categorical
+      - name: revenue_per_extra_donor
+        description: "Yes / no KPIs: average revenue in the window of people who succeeded minus of those who didn't, pooled over the recent month-ends."
+        dimension:
+          type: categorical
+      - name: value_per_point
+        description: "people_in_segment x 0.01 x revenue_per_extra_donor: what +1 point on the KPI is worth."
+        dimension:
+          type: categorical
+      - name: recent_from
+        description: "First month-end pooled into rate_recent."
+        granularity: day
+        dimension:
+          type: time
+      - name: recent_to
+        description: "Last month-end pooled into rate_recent."
+        granularity: day
+        dimension:
+          type: time
+      - name: same_season_from
+        description: "First month-end pooled into rate_same_season."
+        granularity: day
+        dimension:
+          type: time
+      - name: same_season_to
+        description: "Last month-end pooled into rate_same_season."
+        granularity: day
+        dimension:
+          type: time
+
+saved_queries:
+  - name: segment_planning
+    label: Test planning
+    description: "One row per segment: size now, usual rates and test size. The numbers are worked out per segment, not metrics: read them one row at a time and never add or average them across segments (segments overlap, so the same person is in several rows; rates and detectable lift don't pool)."
+    query_params:
+      metrics: []
+      group_by:
+        - "Entity('segment')"
+        - "Dimension('segment__segment_kind')"
+        - "Dimension('segment__segment_label')"
+        - "Dimension('segment__primary_kpi')"
+        - "Dimension('segment__outcome_window_days')"
+        - "TimeDimension('segment__month_end_date', 'day')"
+        - "Dimension('segment__people_in_segment')"
+        - "Dimension('segment__rate_recent')"
+        - "Dimension('segment__rate_typical')"
+        - "Dimension('segment__rate_same_season')"
+        - "Dimension('segment__planning_basis')"
+        - "Dimension('segment__planning_rate')"
+        - "Dimension('segment__holdout_pct')"
+        - "Dimension('segment__people_holdout')"
+        - "Dimension('segment__people_test')"
+        - "Dimension('segment__detectable_lift')"
+        - "Dimension('segment__is_testable')"
+        - "Dimension('segment__is_unstable')"
+        - "Dimension('segment__revenue_per_extra_donor')"
+        - "Dimension('segment__value_per_point')"
+        - "TimeDimension('segment__recent_from', 'day')"
+        - "TimeDimension('segment__recent_to', 'day')"
+        - "TimeDimension('segment__same_season_from', 'day')"
+        - "TimeDimension('segment__same_season_to', 'day')"

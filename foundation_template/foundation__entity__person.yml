@@ -1,0 +1,59 @@
+# Copied from po_core's foundation_template/.
+# Replace this file whole when the reference changes, except your own column lines: they go at the end of `columns:`,
+# under a `# ---- client columns ----` comment, and are carried over by hand.
+version: 2
+models:
+  - name: foundation__entity__person
+    description: >
+      DIMENSION. One row per person: everyone in the `people` contract, with or without gifts.
+      Who they are now (contract attributes, current values) and
+      where the record came from (source_system, source_record_id). No state or measures.
+    semantic_model:
+      enabled: true
+      name: person
+    agg_time_dimension: created_at
+    columns:
+      - name: person_id
+        entity:
+          type: primary
+          name: person
+      - name: created_at
+        description: "When the person was added: created_at from the client's people input."
+        granularity: day
+        dimension: {type: time}
+      - name: person_type
+        dimension: {type: categorical}
+      - name: is_deceased
+        dimension: {type: categorical}
+      - name: household_id
+        description: "The person's household (today's membership; a household of one when the client has none). Count households with count distinct; household-level stage is a second run with person_id = household id."
+        dimension: {type: categorical}
+      - name: is_segment_population
+        description: "Everyone who isn't deceased, organisations included: who a client's own segments start from."
+        dimension: {type: categorical}
+      - name: is_standard_segment_population
+        description: "The individuals in is_segment_population: who the standard segments start from."
+        dimension: {type: categorical}
+      - name: region
+        dimension: {type: categorical}
+      - name: acquisition_channel
+        description: "How the person was recruited, in the client's own words (one per person)."
+        dimension: {type: categorical}
+      - name: acquisition_channel_group
+        description: "The client's reporting group for acquisition_channel (one group per channel). Report by this when there are many channels."
+        dimension: {type: categorical}
+      - name: acquisition_theme
+        dimension: {type: categorical}
+      - name: source_system
+        description: "Lineage: the system this person record came from."
+        dimension: {type: categorical}
+      - name: source_record_id
+        description: "Lineage: the record's id in source_system."
+    metrics:
+      - name: people
+        label: People
+        description: "People in the people input (donors and prospects), counted when their record was created."
+        type: simple
+        agg: sum
+        expr: "1"
+

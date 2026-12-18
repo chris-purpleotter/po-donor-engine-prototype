@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.0
+
+- **`integration_reference/` is now `foundation_template/`**: same files, a name that says what it is (the template
+  for the client's `models/foundation/`), not part of the tests. Nothing to copy again; update any notes or scripts
+  that name the old folder.
+- The repo holds only the package, its template, its tests and SPEC: design notes, guides and MEASURES are no
+  longer in the repo. No change to any model, macro or YAML.
+
 ## 0.32.0
 
 - **`acquisition_channel_group` is a required people column**: the client's reporting group for

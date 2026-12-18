@@ -35,7 +35,7 @@ for name, node in engine_models.items():
         problems.append(f"internal model {name}: not pocore_<input|base|rollup|admin>__<name>")
 
 # 2. Reference foundation models mirror a finished table of the same type and grain.
-for path in sorted((ENGINE / "integration_reference").glob("foundation__*.sql")):
+for path in sorted((ENGINE / "foundation_template").glob("foundation__*.sql")):
     name = path.stem
     if not FOUNDATION.match(name):
         problems.append(f"reference view {name}: not foundation__<type>__<grain>")

@@ -1,0 +1,5 @@
+{{ config(materialized='view') }}
+-- Your foundation: po_core's pocore__event__spend, unchanged. Copied from po_core's foundation_template/.
+-- Change config (materialization, schema, tags) if you like; never the SQL: the YAML beside it describes the
+-- engine's table column for column, so this must stay a plain select *
+select * from {{ ref('pocore__event__spend') }}
