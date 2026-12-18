@@ -151,25 +151,6 @@ models:
           alias: recurring_gift_amount   # required: the same metric twice without an alias gives wrong SQL (both columns named eligible_gift_amount)
           filter: "{{ Dimension('gift__gift_type') }} = 'recurring'"
         denominator: eligible_gift_amount
-      - name: eligible_gift_amount_rolling_12m
-        label: Net giving, last 12 months
-        description: >
-          Net giving in the 12 months up to the period's end. Group by month; the first 11 months of history have
-          less than a year. MetricFlow counts back 12 months from the last day, so the February after a leap year
-          also includes 29 February of the year before (one extra day).
-        type: cumulative
-        input_metric: eligible_gift_amount
-        window: 12 months
-        period_agg: last   # the window ending on the period's LAST day (MetricFlow's default, first, ends it on the first day)
-      - name: donors_rolling_12m
-        label: Donors, last 12 months
-        description: >
-          Distinct donors in the 12 months up to the period's end (the usual 'active donors' count). Group by month.
-          As for net giving, the February after a leap year also includes 29 February of the year before.
-        type: cumulative
-        input_metric: donors
-        window: 12 months
-        period_agg: last   # the window ending on the period's LAST day (MetricFlow's default, first, ends it on the first day)
       # Against last year: *_vs_last_year by month (by fiscal year it is off by a leap day);
       # *_vs_last_fiscal_year by metric_time__fiscal_year. The latest period may be partial.
       - name: eligible_gift_amount_vs_last_year

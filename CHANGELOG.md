@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.34.0
+
+- **Last 12 months now come from the month-end snapshot**: `snapshot_donors_12m` (people with a gift in the 12
+  months up to the month-end: active donors) and `snapshot_net_giving_12m`, on the engine's `gift_count_12m` and
+  `net_giving_12m` columns. They replace `donors_rolling_12m` and `eligible_gift_amount_rolling_12m`, MetricFlow
+  cumulative metrics that went wrong when a window emptied: MetricFlow drops the days with nothing in the window, so
+  such a month showed an earlier day's number or had no row. The new metrics are 0 then, and a year shows its last
+  month-end. Copy `foundation__event__gift.yml` and `foundation__snapshot__person_month_end.yml` again, and use the
+  new names. (The two OSI warnings at parse came from the old metrics and are gone.)
+- A check in `saved_query_expectations.yml` can be an `mf query` (`metrics:` / `group_by:` / `where:`) instead of a
+  saved query. The 12-month metrics are checked by month and by year.
+
 ## 0.33.0
 
 - **`integration_reference/` is now `foundation_template/`**: same files, a name that says what it is (the template

@@ -4,7 +4,8 @@
   cd integration_tests && ../.venv/bin/dbt parse --profiles-dir . --no-partial-parse \
       && ../.venv/bin/python scripts/check_saved_queries.py --profiles-dir .
 
-Each check in saved_query_expectations.yml runs a saved query through MetricFlow (optionally reshaped by its
+Each check in saved_query_expectations.yml runs a saved query (or, with `metrics:` / `group_by:` / `where:` in
+place of `saved_query:`, the query `mf query --metrics ... --group-by ...` would run) through MetricFlow (optionally reshaped by its
 `sql`, where {sql} is MetricFlow's SQL), runs it in the warehouse through dbt Core's adapter, and compares
 the rows with the expected ones by key. Money to the cent, rates to 1e-9. A row the saved query returns that isn't
 expected fails unless all its numbers are 0, or the check says `partial: true`.
@@ -112,7 +113,12 @@ def main():
     all_ok = True
     with adapter.connection_named("pocore-check"):
         for check in yaml.safe_load(EXPECTATIONS.read_text()):
-            if check["saved_query"] in saved_queries:
+            if "metrics" in check:
+                # an mf query written as YAML: metrics, group_by and an optional where
+                request = MetricFlowQueryRequest.create(
+                    metric_names=check["metrics"], group_by_names=check.get("group_by", []),
+                    where_constraints=check.get("where"))
+            elif check["saved_query"] in saved_queries:
                 request = MetricFlowQueryRequest.create(saved_query_name=check["saved_query"])
             else:
                 print(f"{check.get('name') or check['saved_query']}: skipped (switched off)")

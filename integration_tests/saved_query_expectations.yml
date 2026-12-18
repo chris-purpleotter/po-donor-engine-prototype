@@ -509,3 +509,45 @@
     - [2024, 0, New,         1]
     - [2024, 1, Second year, 1]
     - [2025, 0, New,         3]
+
+# ---- Last 12 months, from the month-end snapshot (an mf query, not a saved query): people with a gift in the 12
+# months up to each month-end, and their net giving. Every month from 2021-04 to 2026-09 was worked out by hand; these
+# are the telling ones:
+#   2022-04  D09's $10 refund only (Feb 2022): no donor, -$10
+#   2024-02  D02's 2 March 2023 gift is still in the window
+#   2024-03 .. 2024-05  nobody gave in the 12 months: 0 (MetricFlow's own rolling window showed March as $25 and
+#            dropped April and May, so these are snapshot metrics, not cumulative ones)
+#   2025-01  D03 $100, D01 $75, D06 $60 refunded in the same month (a donor, $0): 3 donors, $175
+#   2025-11  Dec 2024 - Nov 2025: D01 $75, D06 $0, D10 $250, D04 $40, D03 $150: 5 donors, $515
+#   2025-12  calendar 2025, the same as donor_file_by_year: 4 donors, $440
+#   2026-09  as_of: D03 $150, D05 $60; D10 (June 2025) and D04 (1 Sep 2025) have left the window
+- name: last 12 months by month (snapshot_donors_12m, snapshot_net_giving_12m)
+  metrics: [snapshot_donors_12m, snapshot_net_giving_12m]
+  group_by: [metric_time__month]
+  partial: true
+  keys: [metric_time__month]
+  columns: [metric_time__month, snapshot_donors_12m, snapshot_net_giving_12m]
+  rows:
+    - ['2022-04-01', 0, -10]
+    - ['2024-02-01', 1, 25]
+    - ['2024-03-01', 0, 0]
+    - ['2024-04-01', 0, 0]
+    - ['2024-05-01', 0, 0]
+    - ['2025-01-01', 3, 175]
+    - ['2025-11-01', 5, 515]
+    - ['2025-12-01', 4, 440]
+    - ['2026-09-01', 2, 210]
+
+# By year: a moment, so each year shows its last month-end (December; 2026 is as_of, 30 September), never a sum.
+- name: last 12 months by year (a year is its last month-end)
+  metrics: [snapshot_donors_12m, snapshot_net_giving_12m]
+  group_by: [metric_time__fiscal_year]
+  keys: [metric_time__fiscal_year]
+  columns: [metric_time__fiscal_year, snapshot_donors_12m, snapshot_net_giving_12m]
+  rows:
+    - [2021, 1,  30]
+    - [2022, 0, -10]
+    - [2023, 2,  75]
+    - [2024, 2, 175]
+    - [2025, 4, 440]
+    - [2026, 2, 210]

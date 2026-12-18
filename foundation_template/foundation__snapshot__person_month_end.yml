@@ -193,6 +193,24 @@ models:
         agg: sum
         expr: "1"
         non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_donors_12m
+        label: Donors, last 12 months
+        description: >
+          People with an eligible gift in the 12 months up to the month-end: the usual 'active donors' count. A
+          moment: never add month-ends together (a year shows its last month-end). 0 when nobody gave.
+        type: simple
+        agg: sum
+        expr: "case when gift_count_12m > 0 then 1 else 0 end"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
+      - name: snapshot_net_giving_12m
+        label: Net giving, last 12 months
+        description: >
+          Net giving (refunds subtracted) in the 12 months up to the month-end: the trend without seasonal swings.
+          A moment: never add month-ends together (a year shows its last month-end).
+        type: simple
+        agg: sum
+        expr: "net_giving_12m"
+        non_additive_dimension: {name: month_end_date, window_agg: max}
       - name: snapshot_gave_30d
         label: Gave within 30 days
         description: "People who gave a qualifying gift in the 30 days after the month-end. Filter is_complete_30d = true for final numbers."
