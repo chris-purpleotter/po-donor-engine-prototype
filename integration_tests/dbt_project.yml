@@ -5,6 +5,12 @@ name: 'pocore_integration_tests'
 version: '0.1.0'
 config-version: 2
 
+flags:
+  # FLOAT as 8 bytes, like BigQuery, Snowflake and Postgres (DuckDB's own FLOAT is 4 bytes)
+  duckdb_float_as_double: true
+  # po_core refs the client's client_segments model by name: every client sets this
+  require_ref_searches_node_package_before_root: true
+
 profile: 'pocore_integration_tests'   # defined in ./profiles.yml (local DuckDB file)
 
 # models/ = this test client's own conform models; ../foundation_template = the files a real client copies

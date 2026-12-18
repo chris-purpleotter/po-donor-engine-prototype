@@ -24,6 +24,8 @@ packages:
     revision: <tag>
 
 # dbt_project.yml
+flags:
+  require_ref_searches_node_package_before_root: true   # po_core refs your client_segments model
 vars:
   po_core:
     people_model: conform_people

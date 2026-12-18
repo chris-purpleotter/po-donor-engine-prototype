@@ -3,6 +3,7 @@
 # Needs uv. DuckDB only: no warehouse, no credentials.
 set -euo pipefail
 cd "$(dirname "$0")"
+unset VIRTUAL_ENV   # use this repo's .venv, not an environment active in the shell
 dbt() { uv run --project .. dbt "$@" --profiles-dir .; }
 python() { uv run --project .. python "$@"; }
 
